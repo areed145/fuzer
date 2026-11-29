@@ -49,3 +49,8 @@ export function scheduleRequest<T>(run: () => Promise<T>, readKey?: string, firs
   }
   return result;
 }
+
+// The signal is back: a read asked for from now on goes out, never joined to one that started without signal and
+// fails with it. The session check asked for when the signal returns did, and the phone said No signal until the
+// next read (#1434).
+if (typeof window !== "undefined") window.addEventListener("online", () => reads.clear());
