@@ -10135,6 +10135,9 @@ test("P5.14d With no signal the installed app opens to My work with the kept job
   // The signal returns: the session is checked with the server again and the notice goes.
   offline = false;
   await context.setOffline(false);
+  // A phone says so with an `online` event. Chromium in a sandbox with no network interface (only loopback) never
+  // does, nor sets navigator.onLine back: say it for the phone there.
+  await page.evaluate(() => { if (!navigator.onLine) window.dispatchEvent(new Event("online")); });
   await page.getByRole("status").filter({ hasText: "No signal" }).waitFor({ state: "detached", timeout: 10_000 });
 });
 

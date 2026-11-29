@@ -6,13 +6,14 @@ const { runInNewContext } = require("node:vm");
 const ts = require("typescript");
 
 function queue() {
-  const exports = {}, timers = new Map();
+  const exports = {}, timers = new Map(), listeners = {};
   let id = 0;
   runInNewContext(ts.transpileModule(readFileSync(resolve(__dirname, "../src/requestQueue.ts"), "utf8"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS },
   }).outputText, { exports, setTimeout: (fn) => { timers.set(++id, fn); return id; },
-    clearTimeout: (key) => timers.delete(key) });
-  return { schedule: exports.scheduleRequest, timers };
+    clearTimeout: (key) => timers.delete(key),
+    window: { addEventListener: (type, fn) => { listeners[type] = fn; } } });
+  return { schedule: exports.scheduleRequest, timers, fire: (type) => listeners[type]() };
 }
 const turn = () => new Promise((resolve) => setImmediate(resolve));
 
@@ -74,6 +75,22 @@ test("a read asked for after a write finishes is read again, not joined to one s
   while (releases.length) releases.shift()();
   await Promise.all([before, after]);
   assert.equal(schedule(run, "session:/work/inbox") === after, false);
+});
+
+test("a read asked for once the signal is back goes out, not joined to one started without signal (#1434)", async () => {
+  const { schedule, fire } = queue();
+  const releases = [];
+  let calls = 0;
+  const run = () => new Promise((resolve) => { calls++; releases.push(() => resolve(calls)); });
+  const before = schedule(run, "session:/auth/me");
+  assert.equal(schedule(run, "session:/auth/me"), before);
+  fire("online");
+  const after = schedule(run, "session:/auth/me");
+  assert.notEqual(after, before);
+  await turn();
+  assert.equal(calls, 2);
+  while (releases.length) releases.shift()();
+  await Promise.all([before, after]);
 });
 
 test("a read the page can't draw without goes ahead of the reads already waiting (#27)", async () => {
