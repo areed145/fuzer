@@ -35,7 +35,8 @@ def test_a_trip_is_logged_raised_and_deferred_as_its_time_comes():
                 and relative_dates.resolve(r["timestamp"]) >= start.isoformat(sep=" ", timespec="minutes")]
     logs = [r for r in n("oplogs", end + timedelta(hours=1)) if "tripped" in r["text"] or "restarted" in r["text"]]
     assert logs and set(logs[0]) == {"entry_id", "timestamp", "facility", "author", "text"}
-    down = [r for r in n("ec_downtime", end + timedelta(hours=3)) if r["event_id"].startswith("KRDT-LIVE-")]
+    # past the longest lag: one day in seven the row is entered the next day (live_rows.LATE), up to 30 h after
+    down = [r for r in n("ec_downtime", end + timedelta(hours=31)) if r["event_id"].startswith("KRDT-LIVE-")]
     assert down and float(down[-1]["lost_gas_mscf"]) > 0 and down[-1]["object_code"] == "KRGP"
     assert not [r for r in n("ec_downtime", end) if r["event_id"] == down[-1]["event_id"]]  # EC has it after the lag
     notes = live_rows.rows("sap_notifications", KESTREL, now=end + timedelta(hours=3), spec=spec)
