@@ -8,6 +8,8 @@ Answers are saved in assistant_answer so engineers can rate them.
 import asyncio
 import hashlib
 import json
+import logging
+import re
 import time
 import uuid
 
@@ -20,6 +22,36 @@ _purged_at = 0.0
 _jobs: dict[str, dict] = {}
 _tasks: set[asyncio.Task] = set()
 MAX_JOBS = 200
+
+
+log = logging.getLogger(__name__)
+
+# A failed model call is shown to the person who asked in plain words; the exception itself goes to the server log.
+_FAILURES = (
+    (re.compile(r"(?i)invalidauth|authentication_error|invalid x-api-key|\b401\b|permission_error|\b403\b"),
+     "Ops IQ can't reach its AI model: the service's key was not accepted. Ask an administrator to check the AI "
+     "provider key on Settings."),
+    (re.compile(r"(?i)credit balance|billing|quota"),
+     "Ops IQ can't reach its AI model: the AI provider account is out of credit. Ask an administrator to check it."),
+    (re.compile(r"(?i)rate.?limit|\b429\b|overloaded|\b529\b|\b50[0234]\b|timed? ?out|connection|unavailable"),
+     "The AI model is busy or unreachable right now. Try again in a minute."),
+)
+FAILED = "Ops IQ couldn't answer this question. Try again, and report it if it keeps happening."
+
+
+def failure_message(error: BaseException | str) -> str:
+    """What the person who asked sees when the model call fails: no exception names, codes or request ids."""
+    text = error if isinstance(error, str) else " ".join(
+        f"{type(e).__name__} {e}" for e in _chain(error))
+    return next((said for pattern, said in _FAILURES if pattern.search(text)), FAILED)
+
+
+def _chain(error: BaseException):
+    seen = set()
+    while error is not None and id(error) not in seen:
+        seen.add(id(error))
+        yield error
+        error = error.__cause__ or error.__context__
 
 
 class Unavailable(RuntimeError):
@@ -87,8 +119,9 @@ def start(question: str, conversation_id: str | None = None, by: str = "anonymou
                        specialists=out["specialists"], tools=out["tools"], recalled=out["recalled"])
         except TimeoutError:
             job.update(status="error", error="This question exceeded the time limit. Try a narrower question or time window.")
-        except Exception as e:  # shown on the page; the conversation can carry on
-            job.update(status="error", error=f"{type(e).__name__}: {e}")
+        except Exception as e:  # shown on the page in plain words; the conversation can carry on
+            log.exception("assistant job %s failed", job_id)
+            job.update(status="error", error=failure_message(e))
         _save(job, by)
 
     task = asyncio.get_running_loop().create_task(run())
@@ -141,6 +174,13 @@ def owner(job_id: str) -> dict | None:
     return {"by_user": job["by_user"]} if job else None
 
 
+def _shown(error: str | None) -> str | None:
+    """A saved error as the page shows it: answers saved before plain messages kept the raw exception text."""
+    if not error or not re.match(r"[A-Za-z_][\w.]*(Error|Exception|Exceeded): ", error):
+        return error
+    return failure_message(error)
+
+
 def _saved(job_id: str) -> dict | None:
     """A finished job from assistant_answer (after a restart the in-memory job is gone)."""
     with db.connect() as conn:
@@ -149,6 +189,7 @@ def _saved(job_id: str) -> dict | None:
         return None
     steps = [{"agent": t["agent"], "tool": t["tool"], "args": t.get("args") or {}} for t in a["tools"] or []]
     return {"id": a["id"], "conversation_id": a["conversation_id"], "question": a["question"],
-            "status": "error" if a["error"] else "done", "answer": a["answer"], "error": a["error"],
+            "status": "error" if a["error"] else "done", "answer": a["answer"],
+            "error": _shown(a["error"]),
             "usage": a["usage"], "seconds": float(a["seconds"]) if a["seconds"] is not None else None,
             "specialists": a["specialists"], "recalled": a["recalled"], "steps": steps, "model_calls": (a["usage"] or {}).get("model_calls", 0)}
