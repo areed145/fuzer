@@ -90,7 +90,7 @@ def test_each_form_is_read_and_checked(c):
 
 
 def test_a_phrase_it_cannot_read_names_the_forms_and_a_name_not_on_the_plan_is_refused(c):
-    with pytest.raises(PlanError, match="Fuzer reads five forms: A0130 done by 15 Apr; no job longer than 36 h"):
+    with pytest.raises(PlanError, match="Write a rule as one of: <job> done by 15 Apr; no job longer than 36 h"):
         plan_rules.read(c, "keep the fitters happy")
     with pytest.raises(PlanError, match="nothing on the plan is called A9999"):
         plan_rules.read(c, "A9999 done by 15 Apr")
@@ -99,3 +99,27 @@ def test_a_phrase_it_cannot_read_names_the_forms_and_a_name_not_on_the_plan_is_r
     with pytest.raises(PlanError, match="named person"):
         plan_rules.add(c, "no overlap on crane", "agent:planner")
     c.rollback()
+
+
+def test_a_job_is_named_in_plain_words_as_plan_shows_it(c):
+    """Tour G, G9: a planner names a job by the title Plan shows, not only by an activity or order id. Words that match
+    two jobs are refused, naming each by its SAP order."""
+    pm = c.execute("select * from plan_item where source = 'sap' and title = 'Preventive maintenance crude cooler'"
+                   ).fetchone()
+    day = (pm["end_at"] - timedelta(days=2)).strftime("%d %b")
+    r = plan_rules.read(c, f"Preventive maintenance crude cooler done by {day}")
+    assert r["form"] == "deadline" and r["ref"] == pm["source_key"]
+    assert r["say"].startswith("Preventive maintenance crude cooler done by ")
+    assert [h["item_id"] for h in plan_rules.check(r, plan_rules._jobs(c))] == [pm["id"]]
+    # the words in any case, as long as each is in the title
+    assert plan_rules.read(c, f"preventive maintenance CRUDE cooler done by {day}")["ref"] == pm["source_key"]
+    with pytest.raises(PlanError, match=r"jobs on the plan match Preventive maintenance 1st stage after-cooler: "
+                                        r".*\(500\d+\).*Name one by its SAP order"):
+        plan_rules.read(c, f"Preventive maintenance 1st stage after-cooler done by {day}")
+    s = plan_rules.read(c, "Preventive maintenance crude cooler before A0130")
+    assert s["form"] == "sequence" and s["first"] == pm["source_key"] and s["then"] == "A0130"
+    assert s["say"] == "A0130 starts once Preventive maintenance crude cooler is done"
+    # a plan change's constraint names a job the same way
+    from fuzer.ops import replan
+    k = replan.read(c, "keep Preventive maintenance crude cooler on 13 Apr", pm["start_at"])
+    assert k["form"] == "keep" and k["item_ids"] == [pm["id"]]

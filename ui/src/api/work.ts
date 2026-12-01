@@ -921,7 +921,8 @@ export interface RoundDetail extends Omit<RoundRun, "points"> { points: RoundPoi
 
 /** Production at risk from planned shutdowns over a horizon (P5.9a), per window of overlapping outages. */
 export interface AtRisk {
-  start: string; end: string; days: number; basis: string;
+  /** `plant_wells`: how many wells the plant has; none on a pipeline, so nothing is at risk and Plan leaves the card out. */
+  start: string; end: string; days: number; basis: string; plant_wells: number;
   windows: {
     start: string; end: string; assumptions: string[]; untested: string[];
     items: { id: number; title: string; kind: string; hours: number; assumed: string | null; start: string; end: string;
@@ -945,7 +946,9 @@ export interface Outages {
   by_asset: { id: string; label: string; kind: string | null; outages: string[] }[];
   by_person: { who: string; name: string; crew: boolean; outages: string[]; over_capacity: Outage["over_capacity"] }[];
   by_customer: { customer: string; customer_type: string | null; contracts: string[]; outages: string[]; times: number;
-    flagged: boolean; volume_bbl: number | null; usd: number | null }[];
+    flagged: boolean; volume_bbl: number | null; usd: number | null;
+    /** What each outage alone takes from this customer, by outage key: the volume its notice for that outage says. */
+    lost: Record<string, { volume_bbl: number | null; usd: number | null }> }[];
 }
 
 /** A schedule on the integrated plan (P5.18): a turnaround, project or campaign with activities, links and resources. */
@@ -1001,7 +1004,8 @@ export interface PlanMove {
   case: number | null; order: string | null; released: boolean;
   before: { start: string; end: string }; after: { start: string; end: string }; hours: number; because: string;
 }
-export interface PlanKpis { finish: string | null; deferred_oil: number; deferred_unit: string; overloads: number }
+/** `deferred_oil` is null on a plant with no wells (a pipeline): there is no oil to defer. */
+export interface PlanKpis { finish: string | null; deferred_oil: number | null; deferred_unit: string; overloads: number }
 /** A plan change (GET /plan/changes/{id}): what broke, the constraint it puts on the work, and the plan levelled
  * again around it, with what the planner typed. */
 export interface PlanNotice {
@@ -1037,7 +1041,9 @@ export interface PlanChange {
 }
 export interface OutageWindow {
   n: number; start: string; end: string; hours: number; usd: number; volume_bbl: number; reasons: string[];
-  alongside: string[]; hits: OutageHit[]; customers: { customer: string; times: number; flagged: boolean }[];
+  alongside: string[]; hits: OutageHit[];
+  /** Each customer it hits: how many separate times, and what this window alone takes from it (its notice's volume). */
+  customers: { customer: string; times: number; flagged: boolean; volume_bbl: number | null; usd: number | null }[];
 }
 export type PlanChanged =
   | { what: "job"; id: number; title: string; code: string | null; case: number | null; fields: Record<string, [unknown, unknown]> }
@@ -1343,7 +1349,8 @@ export const workApi = {
     request<PlanChange>("POST", `/plan/changes/${id}/constraints`, undefined, { by, text }),
   planConstraintRemove: (id: number, by: string, n: number) =>
     request<PlanChange>("DELETE", `/plan/changes/${id}/constraints/${n}`, { by }),
-  planAutoAssign: (by: string, start: string, end: string) =>
+  /** With no `end`, Fuzer looks twelve weeks ahead of `start`. */
+  planAutoAssign: (by: string, start: string, end?: string) =>
     request<PlanChange>("POST", "/plan/auto-assign", undefined, { by, start, end }),
   planAssignPick: (id: number, by: string, item: number, crew: string | null) =>
     request<PlanChange>("PUT", `/plan/changes/${id}/assign/${item}`, undefined, { by, crew }),

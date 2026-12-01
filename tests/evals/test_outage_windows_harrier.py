@@ -1,11 +1,13 @@
 """Three proposed windows for an outage on Harrier (P5.22c, #1253), approved through a plan change that drafts the
 crews' and the customers' notices, from its bundle alone. One story: ask, pick, approve, send, revert."""
 
+import re
+from datetime import datetime
 from itertools import pairwise
 
 import pytest
 
-from fuzer.core import work
+from fuzer.core import clock, work
 from fuzer.core.plan import PlanError
 from fuzer.ops import outages, pipeline, replan
 
@@ -57,7 +59,6 @@ def test_the_outage_shows_the_lines_flow_and_pressure_with_its_window_shaded(c, 
     """P5.22d: the outage's case trends the line where it takes it down, the origin station and the terminal's receipt,
     opened on their flow and pressure: values up to now, the time axis on to the outage's end with the outage shaded."""
     from fuzer.analysis import trend_spec
-    from fuzer.core import clock
     from fuzer.ops import around
 
     o = asked["proposal"]["outage"]
@@ -108,9 +109,9 @@ def test_approving_a_window_moves_the_outage_and_drafts_the_crews_and_customers_
     c.commit()
     assert got["state"] == "approved"
     start = c.execute("select start_at from plan_project where code = %s", (PIG,)).fetchone()["start_at"]
-    assert start.isoformat() == window["start"]
+    assert clock.wall(start).isoformat() == window["start"]  # the window on the plant's clock (tour G, G8)
     row = c.execute("select min(start_at) as a from plan_item where project = %s", (PIG,)).fetchone()
-    assert row["a"].isoformat() == window["start"]
+    assert clock.wall(row["a"]).isoformat() == window["start"]
     customers = {n["name"]: n for n in got["notices"] if n["audience"] == "customer"}
     assert set(customers) == {"Northgate Crude Marketing", "Prairie Basin Producers"}
     assert "HR-TSA-102 (transportation) at A1-FT-1010" in customers["Prairie Basin Producers"]["text"]
@@ -134,4 +135,61 @@ def test_revert_puts_the_outage_back_where_it_was_planned(c, asked):
     c.commit()
     assert got["state"] == "reverted"
     start = c.execute("select min(start_at) as a from plan_item where project = %s", (PIG,)).fetchone()["a"]
-    assert start.isoformat() == asked["proposal"]["outage"]["start"]
+    assert clock.wall(start).isoformat() == asked["proposal"]["outage"]["start"]
+
+
+def test_a_customer_notice_says_the_windows_own_time_and_volume(c):
+    """Tour G, G8 and G12, on the relief valve bench test: the window, the moves and the notices read one clock (the
+    plant's, which the notices are written in) and one volume (what each customer's notice says it loses there, which
+    the window and the Outages card list per customer). Windows that cost the same say so, and a pipeline with no
+    wells defers no oil."""
+    from fuzer.ops import at_risk
+
+    key = next(o["key"] for o in outages.outages(c)["outages"] if o["title"] == "Relief valve bench test")
+    pc = replan.outage_windows(c, key, "pat")
+    c.commit()
+    p = pc["proposal"]
+    w = p["windows"][0]
+    assert not re.search(r"(Z|[+-]\d\d:\d\d)$", w["start"]), "a plan time on the plant's clock carries no offset"
+    # midnight at the plant, as the bundle plans it, not 06:00 UTC
+    assert pc["start"] == p["outage"]["start"] and pc["start"].endswith("T00:00:00")
+    # the reasons don't repeat the window's end, which its heading shows
+    assert not [r for x in p["windows"] for r in x["reasons"] if r.startswith("done ")]
+    # windows that cost the customers the same: the recommendation says so, not "least"
+    if len({x["usd"] for x in p["windows"]}) == 1:
+        assert p["recommend"].startswith("All 3 cost the customers the same ($") and "nearest the plan" in p["recommend"]
+    else:
+        assert p["recommend"].startswith("Costs the customers least ($")
+    [move] = p["moves"]
+    assert move["because"] == "window 1" and move["after"]["start"] == w["start"]
+    # a pipeline has no wells: no deferred oil, and the basis doesn't talk about wells
+    assert at_risk.windows(c)["plant_wells"] == 0
+    assert p["kpis"]["before"]["deferred_oil"] is None and p["kpis"]["after"]["deferred_oil"] is None
+    assert "well" not in p["basis"] or p["basis"].startswith("its jobs moved")
+    said = {x["customer"]: x["volume_bbl"] for x in w["customers"]}
+    assert said and all(v > 0 for v in said.values())
+    # each customer's volume is what its contracts lose in the window, as the window's hits say
+    for name, vol in said.items():
+        assert vol == sum(h["volume_bbl"] for h in w["hits"] if h["customer"] == name)
+    got = replan.approve(c, pc["exception_id"], "pat")
+    c.commit()
+    try:
+        notices = {n["name"]: n["text"] for n in got["notices"] if n["audience"] == "customer"}
+        assert set(notices) == set(said)
+        start, end = (datetime.fromisoformat(w[k]).strftime("%a %d %b %H:%M") for k in ("start", "end"))
+        for name, text in notices.items():
+            assert f"planned from {start} to {end}." in text, "the notice's time is the window's"
+            assert sum(int(v.replace(",", "")) for v in re.findall(r"about ([\d,]+) bbl", text)) == said[name]
+        # what the job's field operator reads: why it moved, not the job's own name
+        row = c.execute("select moved_because from plan_item where id = %s", (move["item_id"],)).fetchone()
+        assert row["moved_because"] == "the planner picked a new window for Relief valve bench test"
+        # the history says what approving did, and nothing it didn't
+        assert got["history"][-1]["did"] == (f"Approved window 1 as recommended: 1 job moved, "
+                                             f"{len(got['notices'])} notices drafted")
+        # the Outages card, by customer: what this outage alone takes from each, the same as its notice
+        rows = {x["customer"]: x for x in outages.outages(c)["by_customer"]}
+        for name, vol in said.items():
+            assert rows[name]["lost"][key]["volume_bbl"] == vol
+    finally:
+        replan.revert(c, pc["exception_id"], "pat")
+        c.commit()

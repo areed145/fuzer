@@ -40,7 +40,8 @@ Read from what Fuzer already has, never from equipment type:
     readiness and clashes   readiness.check (the field's last report, permit, spares, simultaneous operations, MOC;
                             no maintenance crew, since a field operator does it, #1401) for dispatch now, less the
                             visit it can ride along with: someone already at the asset is the ride along, not a
-                            clash; the visit's own clashes on the plan for riding along, never one with the event's
+                            clash; for riding along, the parts on a planned visit's own order too (one waiting
+                            on spares is not ready, tour G, G14) and its clashes on the plan, never one with the event's
                             own bars. A case the field already has on the same asset is `field_case`, not a clash
     price                   the pack's value config (oil per bbl, gas per Mscf)
 
@@ -556,9 +557,14 @@ def for_exception(conn, exception_id: int, at: datetime | None = None, viewer: l
     if visit:
         hours = (visit["start_at"] - at).total_seconds() / 3600 + JOB_HOURS
         parts = next(c for c in ready["checks"] if c["check"] == "spares")  # the parts on the job's own order
+        # the visit's own parts: a visit waiting on spares is not ready to take anything along (tour G, G14)
+        # (someone already at the asset is there now, whatever their own job waits on)
+        theirs = readiness.spares(conn, readiness.orders(conn, plan_item=visit["id"]) if visit["id"] else [])
         # what the field said it waits on holds a ride along as it holds a dispatch (#1381)
         short = ([f"Field: {b}" for b in field["blockers"]]
-                 + [b for b in parts["blockers"] if not _arrives_by(b, visit["start_at"])])
+                 + [b for b in parts["blockers"] if not _arrives_by(b, visit["start_at"])]
+                 + [f"The visit waits on parts: {b}" for b in theirs["blockers"]
+                    if b not in parts["blockers"] and not _arrives_by(b, visit["start_at"])])
         options.append({
             "key": "window", "label": "Ride along with the next visit",
             "detail": f"{visit['title']}, {visit['start_at']:%a %d %b}", "plan_item": visit["id"],

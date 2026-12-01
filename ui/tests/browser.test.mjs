@@ -12374,7 +12374,7 @@ const planMove = (start, end, because) => ({ item_id: 301, title: "Compressor va
 const planChangeOf = (constraints, move) => ({ exception_id: 12, key: "plan_change:machine_trip:7", say: "20-K-2200B tripped",
   constraint: "no work that needs it running until 21 Nov 08:00", start: "2026-11-20T08:00:00Z", until: "2026-11-21T08:00:00Z",
   cause_case: 7, case: 40, picks: {}, history: [], changed: [], reverted_by: null, reverted_at: null, open: true,
-  forms: ["keep A0200 on 12 Apr", "no crane work before 10 Apr", "crew MECH max 4"], constraints,
+  forms: ["keep <job> on 12 Apr", "no <crew or resource> work before 10 Apr", "crew <crew> max 4"], constraints,
   proposal: { moves: [move], schedules: [], basis: "Fuzer's levelling and constraint check on the plan as it stands",
     pull_forward: [{ item_id: 302, title: "Seal oil filter change", start: "2026-11-24T08:00:00Z", end: "2026-11-24T12:00:00Z",
       order: "50000310", because: "needs 20-K-2200B stopped, and it is stopped until 21 Nov 08:00" }],
@@ -12396,7 +12396,7 @@ for (const [size, viewport] of PHONE_DESK) {
       const body = route.request().postDataJSON();
       typed.push(body);
       if (body.text === "move it somewhere") return route.fulfill({ status: 400,
-        json: { detail: "Fuzer reads three forms: keep A0200 on 12 Apr; no crane work before 10 Apr; crew MECH max 4" } });
+        json: { detail: "Write a constraint as one of: keep <job> on 12 Apr; no <crew or resource> work before 10 Apr; crew <crew> max 4" } });
       current = planChangeOf([{ text: body.text, form: "max" }],
         planMove("2026-11-22T08:00:00Z", "2026-11-22T16:00:00Z", "crew MECH max 1"));
       return route.fulfill({ json: current });
@@ -12415,7 +12415,7 @@ for (const [size, viewport] of PHONE_DESK) {
     // a phrase Fuzer does not read says which forms it does
     await card.getByLabel("Constraint").fill("move it somewhere");
     await card.getByRole("button", { name: "Work it out again" }).click();
-    await card.getByText("Fuzer reads three forms", { exact: false }).first().waitFor();
+    await card.getByText("Write a constraint as one of", { exact: false }).first().waitFor();
     await card.getByLabel("Constraint").fill("crew MECH max 1");
     await card.getByRole("button", { name: "Work it out again" }).click();
     await card.getByRole("list", { name: "Constraints typed" }).getByText("crew MECH max 1").waitFor();
@@ -12532,7 +12532,7 @@ for (const [size, viewport] of PHONE_DESK) {
       const body = route.request().postDataJSON();
       sent.push(body);
       if (body.text === "keep the fitters happy") return route.fulfill({ status: 400,
-        json: { detail: "Fuzer reads five forms: A0130 done by 15 Apr; no job longer than 36 h; at least 12 h between jobs on MECH; no overlap on crane; A0220 before A0130" } });
+        json: { detail: "Write a rule as one of: <job> done by 15 Apr; no job longer than 36 h; at least 12 h between jobs on <crew>; no overlap on <resource>; <job> before <job>" } });
       on = true; rules = [rule];
       return route.fulfill({ json: rules });
     });
@@ -12548,7 +12548,7 @@ for (const [size, viewport] of PHONE_DESK) {
     const card = page.locator(".plan-rules");
     await card.getByLabel("Rule").fill("keep the fitters happy");
     await card.getByRole("button", { name: "Add rule" }).click();
-    await card.getByText("Fuzer reads five forms", { exact: false }).waitFor();
+    await card.getByText("Write a rule as one of", { exact: false }).waitFor();
     await card.getByLabel("Rule").fill("A0130 done by 14 Apr");
     await card.getByRole("button", { name: "Add rule" }).click();
     // said back as read, with the job breaking it, and the job's tile marked on the plan
@@ -12624,7 +12624,8 @@ for (const [size, viewport] of PHONE_DESK) {
     await page.waitForURL(/#\/cases\/42$/);
     assert.equal(calls[0][0], "ask");
     assert.equal(calls[0][1].by, "pat");
-    assert.ok(calls[0][1].start && calls[0][1].end, "for the dates Plan shows");
+    assert.ok(calls[0][1].start, "from the day Plan shows");
+    assert.equal(calls[0][1].end, undefined, "a day shown: Fuzer looks twelve weeks ahead (tour G, G10)");
     const card = page.locator(".replan");
     const table = card.getByRole("table", { name: "Crews proposed" });
     await table.getByText("does SAP work center MECH's orders").waitFor();
@@ -12816,7 +12817,7 @@ for (const [size, viewport] of PHONE_DESK) {
     await list.locator("li.replan-window").nth(2).waitFor();
     assert.equal(await list.locator("li.replan-window").count(), 3);
     const first = list.locator("li.replan-window").first();
-    await first.getByText("$512,850 · 255,000 bbl").waitFor();
+    await first.getByText("$512,850", { exact: true }).waitFor();
     await first.locator(".ui-badge", { hasText: "recommended" }).waitFor();
     await first.getByText("shares its hours with Relief valve bench test", { exact: false }).waitFor();
     await card.getByText("Similar past work: HRDT-0001, 36 h", { exact: false }).waitFor();
@@ -12839,6 +12840,125 @@ for (const [size, viewport] of PHONE_DESK) {
     assert.equal(await list.getByRole("button", { name: "Pick" }).count(), 0, "once approved no window is picked");
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     assert.deepEqual(errors, []);
+  });
+}
+
+// ---- P5.31c (#1441): a Harrier outage window, its moves and its notices read one clock and one volume ---------------
+for (const [size, viewport] of PHONE_DESK) {
+  test(`P5.31c an outage window, its moves and its customer notices read one clock and one volume (${size})`, async () => {
+    await page.setViewportSize(viewport);
+    await page.addInitScript(() => localStorage.setItem("fuzer.reviewer", "pat"));
+    // plan times as the API now sends them: on the plant's clock, no offset (the clock the notices are written in)
+    const wall = (d, h = 0) => `2026-12-${String(d).padStart(2, "0")}T${String(h).padStart(2, "0")}:00:00`;
+    const customers = [
+      { customer: "Northgate Crude Marketing", times: 2, flagged: true, volume_bbl: 38000, usd: 87400 },
+      { customer: "Prairie Basin Producers", times: 1, flagged: false, volume_bbl: 22000, usd: 50600 }];
+    const win = (n, d) => ({ n, start: wall(d), end: wall(d + 1), hours: 24, usd: 132300, volume_bbl: 60000, alongside: [], hits: [],
+      customers, reasons: [`${30 - d} days earlier than planned`, "Northgate Crude Marketing still hit 2 times",
+        "crews within capacity, no rule broken"] });
+    const windows = [win(0, 19), win(1, 18), win(2, 17)];
+    const move = { item_id: 12, title: "Relief valve bench test", code: null, project: null, kind: "inspection", crew: null, case: null,
+      released: false, order: null, before: { start: wall(30), end: wall(31) }, after: { start: wall(19), end: wall(20) }, hours: -264,
+      because: "window 1" };
+    const kpi = { finish: wall(20), deferred_oil: null, deferred_unit: "bbl", overloads: 0 };
+    const proposal = { moves: [move], schedules: [], pull_forward: [], basis: "its jobs moved as one to each start from 7 to 56 days ahead",
+      kpis: { before: { ...kpi, finish: wall(31) }, after: kpi, start: wall(18), days: 14 }, windows, recommended: 0, picked: 0,
+      recommend: "All 3 cost the customers the same ($132,300): window 1 is nearest the plan", past: [] };
+    const change = (extra = {}) => ({ exception_id: 33, key: "outage_window:item:12", say: "Relief valve bench test",
+      constraint: "a window to choose, planned Wed 30 Dec 00:00 to Thu 31 Dec 00:00", start: wall(30), until: wall(31),
+      cause_case: null, case: 61, picks: {}, history: [], changed: [], reverted_by: null, reverted_at: null, open: true,
+      forms: ["keep <job> on 12 Apr", "no <crew or resource> work before 10 Apr", "crew <crew> max 4"], constraints: [], state: "open",
+      approved_by: null, approved_at: null, writebacks: [], notices: [], proposal, ...extra });
+    const notice = (n, name, vol) => ({ n, audience: "customer", to: name, name, jobs: [12], sent_by: null, sent_at: null,
+      text: `Relief valve bench test: planned from Sat 19 Dec 00:00 to Sun 20 Dec 00:00. Your contracts it affects: HR-TSA-10${n + 1} (transportation) at A1-FT-1010, about ${vol} bbl over 24 h.` });
+    let current = change();
+    const said = [];
+    await page.route("**/plan/changes/33", (route) => route.fulfill({ json: current }));
+    await page.route("**/plan/changes/33/approve", (route) => {
+      current = change({ open: false, state: "approved", approved_by: "pat", approved_at: "2026-12-01T05:22:00Z",
+        notices: [notice(0, "Northgate Crude Marketing", "38,000"), notice(1, "Prairie Basin Producers", "22,000")],
+        changed: [{ what: "job", id: 12, title: "Relief valve bench test", code: null, case: null, fields: {
+          start_at: [wall(30), wall(19)], end_at: [wall(31), wall(20)], moved_by: [null, "user:demo"],
+          moved_because: [null, "the planner picked a new window for Relief valve bench test"] } }],
+        history: [{ at: "2026-12-01T05:22:00Z", by: "pat", did: "Approved window 1 as recommended: 1 job moved, 2 notices drafted" }] });
+      return route.fulfill({ json: current });
+    });
+    page.on("dialog", (d) => said.push(d.message()));
+    const item = { ...demoTask.item, id: 61, title: "Relief valve bench test: 3 windows to choose", type: "plan_change", state: "open",
+      closed_at: null, processes: [], events: [], sources: [{ ...planSource(33), key: "plan_change:outage_window:item:12" }] };
+    await page.route("**/work/items/61", (route) => route.fulfill({ json: item }));
+    await page.goto(`${url}/#/cases/61`);
+    const card = page.locator(".replan");
+    const list = card.getByRole("list", { name: "Windows" });
+    const first = list.locator("li.replan-window").first();
+    // the window on the plant's clock, the same midnight its notice says
+    await first.getByText("Window 1: Dec 19, 12:00 AM plant time to Dec 20, 12:00 AM plant time").waitFor();
+    // each customer with what its notice will say it loses there, not a total that matches no notice
+    const hit = first.getByRole("list", { name: "Customers window 1 hits" });
+    await hit.getByText("Northgate Crude Marketing: about 38,000 bbl", { exact: true }).waitFor();
+    await hit.getByText("Prairie Basin Producers: about 22,000 bbl", { exact: true }).waitFor();
+    assert.equal(await first.getByText("60,000 bbl", { exact: false }).count(), 0);
+    await card.getByText("All 3 cost the customers the same ($132,300): window 1 is nearest the plan.").waitFor();
+    // the move reads as a move, forward in its words, on one clock
+    const moves = card.getByRole("list", { name: "Moves" });
+    await moves.getByText("Moves from Dec 30, 12:00 AM plant time to Dec 19, 12:00 AM plant time: window 1", { exact: true }).waitFor();
+    // a pipeline defers no oil: no row for it; and no placeholder "Fuzer reads" line under the constraint box
+    const kpis = card.getByRole("table", { name: "Before and after" });
+    await kpis.getByText("Finish").waitFor();
+    assert.equal(await kpis.getByText("Deferred oil").count(), 0);
+    assert.equal(await card.getByText("Fuzer reads", { exact: false }).count(), 0);
+    assert.equal(await card.getByLabel("Constraint").getAttribute("placeholder"), "keep <job> on 12 Apr");
+    // the question promises only the move
+    await card.getByRole("button", { name: "Approve" }).click();
+    await page.getByRole("dialog").getByText("Move the outage to window 1?", { exact: true }).waitFor();
+    await page.getByRole("dialog").getByRole("button", { name: "Approve", exact: true }).click();
+    await card.getByText("Approved by", { exact: false }).waitFor();
+    for (const [name, vol] of [["Northgate Crude Marketing", "38,000"], ["Prairie Basin Producers", "22,000"]]) {
+      const text = await card.getByLabel(`Notice to ${name}`).inputValue();
+      assert.match(text, /planned from Sat 19 Dec 00:00 to Sun 20 Dec 00:00\./);
+      assert.match(text, new RegExp(`about ${vol} bbl`));
+    }
+    // what it changed names the person, never the account id, and why it moved
+    const table = card.getByRole("table", { name: "What it changed" });
+    await table.getByText("the planner picked a new window for Relief valve bench test").waitFor();
+    assert.equal(await table.getByText("user:demo", { exact: false }).count(), 0);
+    await card.getByRole("list", { name: "History" }).getByText(/1 job moved, 2 notices drafted$/).waitFor();
+    assert.equal(await card.getByText("0 SAP changes", { exact: false }).count(), 0);
+    assert.deepEqual(said, []);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    assert.deepEqual(errors, []);
+  });
+
+  test(`P5.31c Plan on a pipeline: no production at risk card, each outage's volume per customer, rules in words, Auto-assign with nothing to assign (${size})`, async () => {
+    await page.setViewportSize(viewport);
+    await page.addInitScript(() => localStorage.setItem("fuzer.reviewer", "pat"));
+    const out = outagesFixture();
+    out.by_customer[0].lost = { [out.outages[0].key]: { volume_bbl: 93500, usd: 215050 }, [out.outages[1].key]: { volume_bbl: 22000, usd: 50600 } };
+    const asked = [];
+    await page.route("**/plan?*", (route) => route.fulfill({ json: [] }));
+    await page.route("**/plan/outages?*", (route) => route.fulfill({ json: out }));
+    await page.route("**/plan/at-risk?*", (route) => route.fulfill({ json: { start: "2026-12-01T00:00:00Z", end: "2027-03-01T00:00:00Z",
+      days: 90, plant_wells: 0, basis: "", windows: [{ start: "2026-12-30T06:00:00Z", end: "2026-12-31T06:00:00Z", items: [], wells: [],
+        untested: [], at_risk: [], assumptions: [] }] } }));
+    await page.route("**/plan/auto-assign", (route) => { asked.push(route.request().postDataJSON()); return route.fulfill({ status: 400,
+      json: { detail: "Nothing to assign: every field job from Tue 01 Dec to Tue 23 Feb has a crew" } }); });
+    await page.goto(`${url}/#/plan`);
+    const outages = page.locator(".plan-outages");
+    const customers = outages.getByRole("list", { name: "By customer" });
+    // the customer's total, and under it what each outage alone takes: 93,500 + 22,000 = 115,500
+    await customers.getByText("$265,650 · 115,500 bbl").waitFor();
+    await customers.getByText(/24 h down · \$50,600 · 22,000 bbl$/).waitFor();
+    await customers.getByText(/102 h down · \$215,050 · 93,500 bbl$/).waitFor();
+    // a pipeline has no wells: no "no tested wells behind it" card
+    assert.equal(await page.getByRole("heading", { name: "Production at risk from planned shutdowns" }).count(), 0);
+    assert.equal(await page.locator(".plan-rules").getByLabel("Rule").getAttribute("placeholder"), "<job> done by 15 Apr");
+    // nothing to assign: said where the planner pressed it, and no case opens
+    await page.getByRole("button", { name: "Auto-assign" }).click();
+    await page.getByText("Nothing to assign: every field job from Tue 01 Dec to Tue 23 Feb has a crew", { exact: false }).waitFor();
+    assert.equal(asked.length, 1);
+    assert.equal(asked[0].end, undefined);
+    assert.match(page.url(), /#\/plan$/);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   });
 }
 

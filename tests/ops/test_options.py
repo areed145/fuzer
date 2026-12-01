@@ -827,3 +827,42 @@ def test_an_operator_holding_several_looks_is_no_clash_and_one_case_never_clashe
     assert [c["kind"] for c in rows[jobs[0]["id"]]["clashes"] if c["with"] == jobs[1]["id"]] == ["crew"]
     clash = next(p for p in plan.prerequisites(conn, bars[1]["id"])["prerequisites"] if p["kind"] == "clash")
     assert not [d for d in clash["detail"] if "fogged" in d], clash
+
+
+def test_a_visit_waiting_on_parts_is_not_ready_and_its_ride_alongs_are_one_trip(conn, report_type):
+    """Tour G, G14: the crude cooler PM was "Not ready: spares due 14 Dec" on Plan, yet a ride-along onto it read
+    ready; and three ride-alongs onto it drew "3 with a clash" against each other, while readiness said no clash."""
+    from psycopg.types.json import Jsonb
+
+    po = conn.execute("select fuzer_id from entity_label where label = '4500000010'").fetchone()["fuzer_id"]
+    was = conn.execute("select value from golden where fuzer_id = %s and field = 'delivery_date'", (po,)).fetchone()
+    due = (datetime.now(UTC) + timedelta(days=30)).date().isoformat()  # after the visit, whenever the test runs
+    conn.execute("update golden set value = to_jsonb(%s::text) where fuzer_id = %s and field = 'delivery_date'", (due, po))
+    start = (datetime.now(UTC) + timedelta(days=2)).replace(microsecond=0)
+    v = plan.propose(conn, "maintenance", "Preventive maintenance crude cooler", "sap", start,
+                     start + timedelta(hours=8), refs=["tag:10-E-3001"], status="scheduled", source="sap",
+                     source_key="50000292")
+    conn.commit()
+    try:
+        one = raise_report(conn, "cooler a", "10-E-3001 bolt missing on the channel cover", ["tag:10-E-3001"])
+        two = raise_report(conn, "cooler b", "10-E-3001 paint blistered on the shell", ["tag:10-E-3001"])
+        w = by_key(options.for_exception(conn, one["id"]))["window"]
+        assert w["available"] and w["plan_item"] == v["id"], w
+        assert not w["ready"], w
+        assert [b for b in w["blockers"] if b.startswith("The visit waits on parts: Bearing set, Kelvion KEL-600")], w
+        for e in (one, two):
+            options.choose(conn, e["id"], "riley", "window")
+            conn.commit()
+        bars = conn.execute("select id from plan_item where exception_id = any(%s) and status = 'scheduled'",
+                            ([one["id"], two["id"]],)).fetchall()
+        assert len(bars) == 2
+        rows = {i["id"]: i for i in plan.items(conn, start - timedelta(days=1), start + timedelta(days=1))}
+        for b in bars:
+            assert rows[b["id"]]["rides_with"] == v["id"]
+            assert not [c for c in rows[b["id"]]["clashes"] if c["kind"] != "bundle"], rows[b["id"]]["clashes"]
+        assert not [c for c in rows[v["id"]]["clashes"] if c["kind"] != "bundle"], rows[v["id"]]["clashes"]
+    finally:
+        conn.rollback()
+        conn.execute("update golden set value = %s where fuzer_id = %s and field = 'delivery_date'",
+                     (Jsonb(was["value"]), po))
+        conn.commit()

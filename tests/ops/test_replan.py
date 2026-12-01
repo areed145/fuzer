@@ -151,7 +151,7 @@ def test_a_constraint_typed_in_words_changes_the_proposal(c):
                                                          "crew MECH max 4"]
     c.commit()
     # a phrase it can't read says which it can
-    with pytest.raises(PlanError, match="keep A0200 on 12 Apr; no crane work before 10 Apr; crew MECH max 4"):
+    with pytest.raises(PlanError, match="keep <job> on 12 Apr; no <crew or resource> work before 10 Apr; crew <crew> max 4"):
         replan.add_constraint(c, pid, "move everything to May", "tests")
     c.rollback()
     with pytest.raises(PlanError, match="nothing on the plan is called A9999"):
@@ -198,7 +198,7 @@ def _approve(c, trip, job, case):
 
     replan.watch(c)
     pid = _change(c, trip)["exception_id"]
-    with pytest.raises(PlanError, match="isn't a maintenance planner"):
+    with pytest.raises(PlanError, match="^Only a maintenance planner approves a plan change$"):
         replan.approve(c, pid, "sam")
     c.rollback()
 
@@ -292,7 +292,9 @@ def test_auto_assign_proposes_crews_for_unassigned_jobs_with_no_rule_broken_and_
         c.commit()
         [x] = [a for a in p["proposal"]["assign"] if a["item_id"] == left["item_id"]]
         assert x["crew"] == "NDT" and x["picked"] and x["breaks"][0].startswith("no two jobs on Inspection")
-        with pytest.raises(PlanError, match="breaks no two jobs on Inspection"):
+        # said as a sentence a planner reads (tour G, G11): the job, the crew it can't go on, and why
+        with pytest.raises(PlanError, match="can't be booked on Inspection and NDT technicians: no two jobs on "
+                                            "Inspection .* Pick another crew or none$"):
             replan.approve(c, p["exception_id"], "pat")
         c.rollback()
         p = replan.pick(c, p["exception_id"], left["item_id"], "MECH", "pat")
@@ -319,6 +321,21 @@ def test_auto_assign_proposes_crews_for_unassigned_jobs_with_no_rule_broken_and_
         c.commit()
 
 
+def test_auto_assign_with_nothing_to_assign_says_so_and_makes_no_case(c):
+    """Tour G, G10: Auto-assign on Plan's 1-day view made a case "Crews for 0 of 0 field jobs". With no field job
+    without a crew on the dates, it says so and makes no case; not told the dates, it looks twelve weeks ahead."""
+    from fuzer.core import work
+
+    work.add_person(c, "pat", ["maintenance_planner"], "test")
+    c.commit()
+    before = c.execute("select count(*) as n from plan_change").fetchone()["n"]
+    with pytest.raises(PlanError, match="^Nothing to assign: every field job from Wed 01 Jan to Thu 02 Jan has a crew$"):
+        replan.auto_assign(c, "pat", "2020-01-01", "2020-01-02")
+    c.rollback()
+    assert c.execute("select count(*) as n from plan_change").fetchone()["n"] == before
+    assert replan.ASSIGN_DAYS == 84
+
+
 def _the_agent_change_lists_its_steps_and_what_it_changed_and_revert_puts_it_back(c, p, was):
     """P5.23c: the auto-assign plan change lists each thing done to it, when and by whom (Fuzer proposing, the
     planner's picks, the approval), and what approving changed: each booking and each job's status. Revert puts those
@@ -337,7 +354,7 @@ def _the_agent_change_lists_its_steps_and_what_it_changed_and_revert_puts_it_bac
     jobs = {x["id"]: x["fields"] for x in p["changed"] if x["what"] == "job"}
     assert {i for i, f in jobs.items() if f.get("status") == ["proposed", "scheduled"]} == {
         i for i, s in was.items() if s == "proposed"}
-    with pytest.raises(PlanError, match="isn't a maintenance planner"):
+    with pytest.raises(PlanError, match="^Only a maintenance planner reverts a plan change$"):
         work.add_person(c, "sam", ["operator"], "test")
         replan.revert(c, p["exception_id"], "sam")
     c.rollback()
@@ -345,6 +362,9 @@ def _the_agent_change_lists_its_steps_and_what_it_changed_and_revert_puts_it_bac
     c.commit()
     assert r["state"] == "reverted" and r["reverted_by"] == "pat" and r["reverted_at"]
     assert r["history"][-1]["did"] == f"Reverted: {len(p['changed'])} changes put back"
+    # the case's header says it was reverted, not "approved … booked" (tour G, G11), and names no account id
+    outcome = c.execute("select outcome from work_item where id = %s", (r["case"],)).fetchone()["outcome"]
+    assert outcome == f"reverted: {len(p['changed'])} changes put back"
     assert not c.execute("select 1 from plan_demand where item_id = any(%s)", (list(was),)).fetchone()
     assert {r["id"]: r["status"] for r in c.execute("select id, status from plan_item where id = any(%s)",
                                                     (list(was),))} == was
