@@ -299,14 +299,13 @@ def window(conn, since: str | None, until: str | None, days: int = 14) -> tuple[
 
     if since and until:
         return since, until
-    start, end = window_of(conn, days)
-    if until:
-        start, end = window_of(conn, days, until)
-    elif since:
-        from .calcs import until_now
+    from .calcs import until_now
 
+    start, end = window_of(conn, days, until)
+    if since and not until:
         start = datetime.fromisoformat(since)
-        end = max(start, until_now(conn, start + timedelta(days=days)))
+        end = start + timedelta(days=days)
+    end = max(start, until_now(conn, end))  # evidence never reaches past now (tour H, H11)
     return start.isoformat(timespec="minutes"), end.isoformat(timespec="minutes")
 
 

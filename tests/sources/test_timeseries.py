@@ -120,9 +120,11 @@ def test_a_live_window_ends_at_now_and_history_keeps_its_own_time(conn, monkeypa
 
     monkeypatch.setattr(operations, "as_of", lambda conn: clock.today().isoformat())
     now = clock.now()
-    assert calcs.window_of(conn, 1)[1] <= now + timedelta(seconds=1)
+    # detectors read the data's whole day (their sweeps and episode keys don't move with the hour); evidence stops at now
+    assert calcs.window_of(conn, 1)[1] == datetime.combine(clock.today() + timedelta(days=1), datetime.min.time())
     later = (now + timedelta(hours=20)).isoformat(timespec="minutes")
-    assert calcs.window_of(conn, 1, later)[1] <= now + timedelta(seconds=1)
+    assert signals.window(conn, None, later, 1)[1] <= clock.now().isoformat(timespec="minutes")
+    assert signals.window(conn, None, None, 1)[1] <= clock.now().isoformat(timespec="minutes")
     _, until = signals.window(conn, (now - timedelta(days=1)).isoformat(timespec="minutes"), None, 14)
     assert until <= clock.now().isoformat(timespec="minutes")
     monkeypatch.setattr(operations, "as_of", lambda conn: "2024-03-14")
