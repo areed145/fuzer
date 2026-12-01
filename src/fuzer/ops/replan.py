@@ -420,10 +420,12 @@ def work_out(conn, d: dict, constraints: list[dict], by: str) -> dict:
 
 
 def _finding(d: dict, p: dict) -> Finding:
+    """What the plan change's case says was found. Its times are on the plant's clock, as the plan change shows them
+    (`_plant`), so "What was found" and the card under it give one hour for the window (tour G, G8)."""
     b, a = p["kpis"]["before"], p["kpis"]["after"]
     items = [fact("What happened", d["say"]), fact("Constraint", d["constraint"]),
              fact("Jobs to move", len(p["moves"])),
-             at("Finish now", b["finish"]), at("Finish after", a["finish"]),
+             at("Finish now", clock.wall(b["finish"])), at("Finish after", clock.wall(a["finish"])),
              fact("Deferred oil now", b["deferred_oil"], b["deferred_unit"]),
              fact("Deferred oil after", a["deferred_oil"], a["deferred_unit"]),
              fact("Overloads now", b["overloads"]), fact("Overloads after", a["overloads"]),
@@ -431,7 +433,7 @@ def _finding(d: dict, p: dict) -> Finding:
     return Finding("replan.plan_change", DETERMINISTIC,
                    method="the held jobs moved and each schedule they touch levelled again against every shared "
                           "resource (schedule.apply), with the constraint check and production at risk before and after",
-                   start=d["start"], end=d["until"], data={"cause": d["key"], "moves": len(p["moves"])},
+                   start=clock.wall(d["start"]), end=clock.wall(d["until"]), data={"cause": d["key"], "moves": len(p["moves"])},
                    items=tuple(i for i in items if i))
 
 
@@ -844,7 +846,7 @@ def _store_assign(conn, d: dict, picks: dict, said: tuple[str, str] | None = Non
     p = work_assign(conn, d["start"], d["until"], picks)
     n = sum(1 for a in p["assign"] if a["crew"])
     title = f"Crews for {n} of {plural(len(p['assign']), 'field job')}"
-    found = Finding("replan.auto_assign", DETERMINISTIC, method=p["basis"], start=d["start"], end=d["until"],
+    found = Finding("replan.auto_assign", DETERMINISTIC, method=p["basis"], start=clock.wall(d["start"]), end=clock.wall(d["until"]),
                     data={"jobs": len(p["assign"]), "assigned": n},
                     items=(fact("Field jobs with no crew", len(p["assign"])), fact("Crews proposed", n)))
     x = raise_exception(conn, TYPE, d["key"], title, AGENT, source="plan", refs=[], priority=0.5, finding=found)
@@ -1192,7 +1194,7 @@ def _store_window(conn, d: dict, said: tuple[str, str] | None = None) -> dict:
     picks = dict(pc["picks"]) if live else {}
     p = work_windows(conn, d, typed, picks)
     ws = p["windows"]
-    found = Finding("replan.outage_window", DETERMINISTIC, method=p["basis"], start=d["start"], end=d["until"],
+    found = Finding("replan.outage_window", DETERMINISTIC, method=p["basis"], start=clock.wall(d["start"]), end=clock.wall(d["until"]),
                     data={"outage": d["outage"]["key"], "windows": len(ws)},
                     items=tuple(fact(f"Window {w['n'] + 1}", f"{_say(w['start'])} to {_say(w['end'])}", "")
                                 for w in ws) + tuple(fact(f"Window {w['n'] + 1} cost", w["usd"], "USD") for w in ws))

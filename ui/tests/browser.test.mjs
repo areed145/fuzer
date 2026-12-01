@@ -12885,12 +12885,16 @@ for (const [size, viewport] of PHONE_DESK) {
     });
     page.on("dialog", (d) => said.push(d.message()));
     const item = { ...demoTask.item, id: 61, title: "Relief valve bench test: 3 windows to choose", type: "plan_change", state: "open",
-      closed_at: null, processes: [], events: [], sources: [{ ...planSource(33), key: "plan_change:outage_window:item:12" }] };
+      closed_at: null, processes: [], events: [], sources: [{ ...planSource(33), key: "plan_change:outage_window:item:12",
+        finding: { ...planSource(33).finding, detector: "replan.outage_window", start: wall(30).slice(0, 16), end: wall(31).slice(0, 16) } }] };
     await page.route("**/work/items/61", (route) => route.fulfill({ json: item }));
     await page.goto(`${url}/#/cases/61`);
     const card = page.locator(".replan");
     const list = card.getByRole("list", { name: "Windows" });
     const first = list.locator("li.replan-window").first();
+    // "What was found" gives the outage's planned window in the same plant time as the card (one hour on the page)
+    await page.getByText(/found this on Dec 30, 12:00 AM plant time to Dec 31, 12:00 AM plant time/).waitFor();
+    assert.equal(await page.getByText(/Dec 30, 6:00 AM/).count(), 0);
     // the window on the plant's clock, the same midnight its notice says
     await first.getByText("Window 1: Dec 19, 12:00 AM plant time to Dec 20, 12:00 AM plant time").waitFor();
     // each customer with what its notice will say it loses there, not a total that matches no notice

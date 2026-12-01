@@ -153,6 +153,10 @@ def test_a_customer_notice_says_the_windows_own_time_and_volume(c):
     assert not re.search(r"(Z|[+-]\d\d:\d\d)$", w["start"]), "a plan time on the plant's clock carries no offset"
     # midnight at the plant, as the bundle plans it, not 06:00 UTC
     assert pc["start"] == p["outage"]["start"] and pc["start"].endswith("T00:00:00")
+    # "What was found" on the case gives the same hour: the finding's window is on the plant's clock too
+    found = c.execute("select evidence -> 'finding' as f from exception_record where id = %s",
+                      (pc["exception_id"],)).fetchone()["f"]
+    assert (found["start"], found["end"]) == (pc["start"][:16], pc["until"][:16])
     # the reasons don't repeat the window's end, which its heading shows
     assert not [r for x in p["windows"] for r in x["reasons"] if r.startswith("done ")]
     # windows that cost the customers the same: the recommendation says so, not "least"
