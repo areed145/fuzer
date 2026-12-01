@@ -12,6 +12,8 @@ Assets: one per dataset in the source catalog (#225; each loads only itself, as 
 - `detect_5min`, `detect_30min`, `detect_hourly`, `detect_6h` and `detect_daily`: each detector tier (P3.2), its
   detectors from their own watermarks (compressor trips every 5 minutes, machine health hourly, records daily).
 - `providers_poll` every 15 minutes reads each polled detection provider's alert table when it changed (P3.8c).
+- `retention` (03:15) applies the retention settings; `run_purge` (03:45) deletes Dagster's own old runs and their
+  event logs, which it never deletes itself (ops/run_purge.py).
 - Each source asset has a check: its dataset's checks and health.
 - `claude_reading` nightly, off by default because it costs money. Turn it on in the UI.
 - Every schedule and sensor runs once per project this database holds (multi-project phase 4): each run is
@@ -492,6 +494,20 @@ def retention():
     retention_op()
 
 
+@dg.op(description="Run purge: delete the scheduler's old runs and their event logs past jobs.keep_*_days.")
+def run_purge_op(context: dg.OpExecutionContext, fuzer: Fuzer) -> None:
+    from . import run_purge as purge
+    with fuzer.connect() as conn:
+        keep = settings.get(conn, "jobs.keep_succeeded_days"), settings.get(conn, "jobs.keep_failed_days")
+    context.log.info(f"run purge: {purge.run(context.instance, *keep)}")
+
+
+@dg.job(description="Run purge: delete successful runs past jobs.keep_succeeded_days and failed or canceled ones past "
+                    "jobs.keep_failed_days, with their event logs (the scheduler keeps every run otherwise).")
+def run_purge():
+    run_purge_op()
+
+
 @dg.op(description="Agentic SRE (#96): detect upsets in the process data since the last run.")
 def sre_scan_op(context: dg.OpExecutionContext, fuzer: Fuzer, claude: ClaudeSettings) -> None:
     from ..workflow import engine
@@ -732,6 +748,8 @@ schedules = [
     per_project(detector_tuning, "30 4 * * *", RUNNING),
     per_project(report_calendar, "0 5 * * *", RUNNING),
     per_project(retention, "15 3 * * *", RUNNING),
+    # Runs are the instance's, not a project's: one run a night, whatever projects the database holds.
+    dg.ScheduleDefinition(job=run_purge, cron_schedule="45 3 * * *", execution_timezone=TZ, default_status=RUNNING),
     per_project(sre_scan, "0 */6 * * *", RUNNING),
     # A scan a restart cut short (a deploy, or the instance out of memory) carries on within half an hour instead of
     # waiting up to six hours for the next one; it keeps the windows it had finished (#1148, #1150).
@@ -983,7 +1001,7 @@ defs = dg.Definitions(
     assets=[*SOURCES, register, claude_log_reads, claude_pid_reads, claude_doc_reads],
     asset_checks=[review_backlog, orphan_timeseries, tags_missing_from_sap, downtime_reason_codes, unmapped_site_codes,
                   document_revisions, flow_vs_piping, *SOURCE_CHECKS],
-    jobs=[refresh_all, refresh_logs, claude_reading, work_tick, work_notify, writeback_run, closeout_sweep, detector_tuning, report_calendar, retention, sre_scan, day_close, studies_job, source_health, providers_poll, *DETECT.values()],
+    jobs=[refresh_all, refresh_logs, claude_reading, work_tick, work_notify, writeback_run, closeout_sweep, detector_tuning, report_calendar, retention, run_purge, sre_scan, day_close, studies_job, source_health, providers_poll, *DETECT.values()],
     schedules=schedules,
     sensors=[new_exports, dataset_schedules, rerun_interrupted, alert_on_failure, alert_on_tick_failure],
     resources={"fuzer": Fuzer(), "claude": ClaudeSettings()},

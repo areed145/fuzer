@@ -333,6 +333,10 @@ register(
     Setting("notify.from", "str", "fuzer@localhost", "The address people's notification emails come from", "Schedule"),
     Setting("notify.app_url", "str", "", "The application's address (https://fuzer.example.com), so an email or chat "
             "message links to the case (empty: the message names the case without a link)", "Schedule"),
+    Setting("jobs.keep_succeeded_days", "int", 14, "Days the scheduler keeps a successful run and its event log "
+            "before the nightly run purge deletes them (0: keep every one)", "Schedule", min=0, scopes=(GLOBAL,)),
+    Setting("jobs.keep_failed_days", "int", 45, "Days the scheduler keeps a failed or canceled run and its event log "
+            "before the nightly run purge deletes them (0: keep every one)", "Schedule", min=0, scopes=(GLOBAL,)),
     Setting("access.session_hours", "int", 8, "Absolute signed-in session lifetime in hours", "Access",
             min=1, max=24, scopes=(GLOBAL,)),
     Setting("audit.retention_days", "int", 0, "Days access events (sign-ins, permission changes, audit exports) are "

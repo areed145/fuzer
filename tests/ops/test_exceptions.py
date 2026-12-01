@@ -965,11 +965,13 @@ def test_planned_work_and_a_shutdown_suppress_a_machines_detections_and_count_th
     assert (found["findings"], found["raised"]) == (1, 2) and found["items"][0]["window_id"] == shut["id"]
 
     mine = suppression.add(conn, [compressor["tag"]], "2020-01-01T00:00", "2099-01-01T00:00", "Valve work", "ann")
-    held = raise_exception(conn, "trip_x", "T-4", "Tripped", "trips", refs=[compressor["equipment"]])
+    # at a time no other test's plan item covers: a live one on the compressor now ends first and would win
+    late = Finding("test", "deterministic", start="2098-06-01T00:00")
+    held = raise_exception(conn, "trip_x", "T-4", "Tripped", "trips", refs=[compressor["equipment"]], finding=late)
     assert held["suppressed"]["kind"] == "person"
     assert any(w["kind"] == "person" and w["findings"] == 1 for w in suppression.windows(conn))
     suppression.end(conn, mine["id"], "ann")
-    opened = raise_exception(conn, "trip_x", "T-5", "Tripped", "trips", refs=[compressor["equipment"]])
+    opened = raise_exception(conn, "trip_x", "T-5", "Tripped", "trips", refs=[compressor["equipment"]], finding=late)
     assert opened["state"] == "open" and suppression.found(conn)["findings"] == 2
     conn.rollback()
 
