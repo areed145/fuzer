@@ -264,9 +264,8 @@ def window_of(conn, days: int, until: str | None = None) -> tuple[datetime, date
     is live (`until_now`)."""
     from ..graph import operations
 
-    end = until_now(conn, datetime.fromisoformat(until) if until
-                    else datetime.fromisoformat(operations.as_of(conn)) + timedelta(days=1))
-    return end - timedelta(days=days), end
+    end = datetime.fromisoformat(until) if until else datetime.fromisoformat(operations.as_of(conn)) + timedelta(days=1)
+    return end - timedelta(days=days), until_now(conn, end)  # the start stays put, so the same window finds the same events
 
 
 def until_now(conn, end: datetime) -> datetime:
