@@ -870,6 +870,49 @@ for (const [size, viewport] of [["phone", { width: 390, height: 844 }], ["deskto
   });
 }
 
+// P5.33b (#1452, tour I, H13): a case whose recommended option is a ride-along still has Dispatch now in one tap, and
+// Choose who opened on a desk brings its Dispatch now into view with room under it, not on the screen's bottom edge.
+// a short screen, so the opened form runs past its bottom edge and has to be brought into view
+for (const [size, viewport] of [["phone", { width: 390, height: 640 }], ["desktop", { width: 1440, height: 640 }]]) {
+  test(`P5.33b Dispatch now is one tap when a ride-along is recommended, and Choose who sits clear of the edge (${size})`, async () => {
+    await page.setViewportSize(viewport);
+    const chosen = [];
+    const options = caseOptions({ recommended: "window", reason: "The visit on Wed 25 Nov does it with nothing deferred while it waits; waiting leaves the risk low.",
+      loss: null, options: caseOptions().options.map((o) => o.key === "window" ? { ...o, deferred: null, risk: { level: "Low", why: "criticality B" } } : o) });
+    await page.route("**/work/items/21", (route) => route.fulfill({ json: { id: 21, title: "Export pump C sounds rough", type: "message",
+      state: "open", subjects: [], created_by: "user:demo", created_at: "2026-11-22T12:00:00Z", events: [], processes: [],
+      payload: { exception_id: 7 } } }));
+    await page.route("**/work/items/21/options", (route) => route.fulfill({ json: options }));
+    await page.route("**/work/people", (route) => route.fulfill({ json: [] }));
+    await page.route("**/exceptions/7/options/choose", (route) => {
+      chosen.push(route.request().postDataJSON());
+      return route.fulfill({ json: { choice: { id: 1, chosen: "dispatch", recommended: "window", accepted: false }, event: { id: 7, item_id: 21, stage: "field", state: "open" } } });
+    });
+    await page.goto(`${url}/#/cases/21`);
+    await page.evaluate(() => localStorage.setItem("fuzer.reviewer", "riley"));
+    await page.reload();
+    const card = page.getByLabel("Options");
+    await card.getByText("Recommended", { exact: true }).waitFor();
+    // the recommended option keeps the one primary button; Dispatch now is one tap beside it
+    assert.deepEqual(await card.locator(".ui-button-primary").allTextContents(), ["Add to the visit"]);
+    const now = card.getByRole("button", { name: "Dispatch now", exact: true });
+    await now.waitFor();
+    await card.getByRole("button", { name: "Choose who…" }).click();
+    const send = card.locator(".case-option-form").getByRole("button", { name: "Dispatch now", exact: true });
+    await send.waitFor();
+    await page.waitForTimeout(300);
+    const box = await send.boundingBox();
+    assert.ok(box && box.y + box.height <= viewport.height - 40, `clear of the bottom edge (${box?.y} + ${box?.height} of ${viewport.height})`);
+    await card.getByRole("button", { name: "Choose who…" }).click();  // closed again: the one tap is back
+    await now.click();
+    await page.getByRole("status").filter({ hasText: "Dispatched to the operator queue." }).waitFor();
+    assert.deepEqual(chosen, [{ by: "riley", option: "dispatch" }]);
+    const width = await page.evaluate(() => document.documentElement.scrollWidth);
+    assert.ok(width <= viewport.width, `no sideways scroll (${width})`);
+    await page.evaluate(() => localStorage.removeItem("fuzer.reviewer"));
+  });
+}
+
 // P5.29b (#1401): a message about a tag the field already has a case on says so and links that case, with no clash;
 // a shelf that is not offered says why in words, never a word quoted from the title (tour E, E6, E14).
 for (const [size, viewport] of [["phone", { width: 390, height: 844 }], ["desktop", { width: 1440, height: 900 }]]) {

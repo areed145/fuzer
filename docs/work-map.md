@@ -245,7 +245,7 @@ field, back from the field and closed today.
 ## Where to look when something is missing
 
 - **It is in SAP but not on the List.** Only open notifications with no work order, created in the last 60 days of
-  data, are raised. One the field already closed is held until SAP's status for it changes.
+  data, are raised. One already closed here, on its own case or the case it joined, is held until SAP's status for it changes.
 - **Two systems reported it but there is one row.** That is one event, one case: the row lists each source under it.
   **More > Split out** gives a source its own case if it is a different event.
 - **A detector should have raised it.** Look for **Suppressed** under the List: planned work on that asset may be

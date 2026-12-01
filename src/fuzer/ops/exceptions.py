@@ -542,7 +542,11 @@ def reopen_with_case(conn, item_id: int) -> list[dict]:
     return rows
 
 
-def clear(conn, type: str, key: str, by: str, reason: str | None = None, closeout: str | None = None) -> dict | None:
+def clear(conn, type: str, key: str, by: str, reason: str | None = None, closeout: str | None = None,
+          about: list[str] | None = None) -> dict | None:
+    """The condition went away: the open exception clears, and its case closes as its type says. `about`: the refs the
+    answer that cleared it settled on (a steward's chosen entity), which the exception and its case are about from now,
+    not every candidate the question listed (tour I, H12)."""
     t = _type(conn, type)
     row = conn.execute("select * from exception_record where type = %s and key = %s and state = %s for update",
                        (type, key, OPEN)).fetchone()
@@ -554,6 +558,10 @@ def clear(conn, type: str, key: str, by: str, reason: str | None = None, closeou
             conn.execute("update exception_record set state = 'cleared', updated_at = now() where id = %s",
                          (held["id"],))
         return None
+    if about and (chosen := match(conn, about)[0]):
+        conn.execute("update exception_record set subjects = %s where id = %s", (chosen, row["id"]))
+        if row["item_id"] and not row["joined_to"]:
+            conn.execute("update work_item set subjects = %s where id = %s", (chosen, row["item_id"]))
     row = conn.execute("update exception_record set state = 'cleared', closed_at = now(), updated_at = now() "
                        "where id = %s returning *", (row["id"],)).fetchone()
     # The case is the event's: it stays open while another source on it still holds (#464)
@@ -1088,13 +1096,15 @@ def _assets(conn, ids: list[str]) -> list[dict]:
 
 def field_jobs(conn, person: str, brief: bool = False) -> list[dict]:
     """The open exceptions whose case is with this person (the case, or its open person step), then the ones waiting
-    unclaimed in the operator queue when they hold that role (`queued`, for them to take), each by priority, then due
-    (#1364): a gas smell is not seventh behind older jobs. Each comes with where to go, what
+    unclaimed in the operator queue when they hold that role (`queued`, for them to take), each escalated first, then
+    by priority, then due (#1364, tour I, H3): a gas smell past its hour is not under a process upset. Each comes with where to go, what
     was seen, what happened at the asset lately and the field log. `brief` leaves out everything looked up per job
     (assets, findings, history, permit), for a reader that only counts and names them."""
     rows = conn.execute(
         """
         select e.*, w.state as case_state, w.assignee, w.role, coalesce(t.due_at, w.due) as due,
+               -- the case's priority, as it sorts and as its case page says (a hazard's High is set on the case)
+               coalesce(w.priority, e.priority) as priority, t.escalated_at,
                e.raised_count + coalesce((select sum(j.raised_count) from exception_record j where j.joined_to = e.id), 0)::int as reports,
                t.id as task_id, t.name as task_name, t.role as task_role, p.data->>'field_ask' as ask,
                -- a planned job a plan change moved says why (P5.21c): "20-K-2200B tripped"
@@ -1103,7 +1113,7 @@ def field_jobs(conn, person: str, brief: bool = False) -> list[dict]:
                not (coalesce(t.assignee = %(p)s, false) or (t.id is null and coalesce(w.assignee = %(p)s, false)))
                  as queued
         from exception_record e join work_item w on w.id = e.item_id
-        left join lateral (select id, name, due_at, assignee, role from work_token
+        left join lateral (select id, name, due_at, assignee, role, escalated_at from work_token
                            where item_id = w.id and kind = 'user' and state in ('ready', 'waiting')
                            order by due_at nulls last, id limit 1) t on true
         left join work_process p on p.id = (select process_id from work_token where id = t.id)
@@ -1122,6 +1132,7 @@ def field_jobs(conn, person: str, brief: bool = False) -> list[dict]:
         order by coalesce(e.evidence->'handover'->>'to' = %(p)s and e.evidence->'handover'->>'accepted_at' is null,
                           false) desc,
                  coalesce(t.assignee = %(p)s, false) or (t.id is null and coalesce(w.assignee = %(p)s, false)) desc,
+                 t.escalated_at is not null desc,  -- an escalated job leads the queue it stays in (tour I, H3)
                  coalesce(w.priority, e.priority) desc nulls last, coalesce(t.due_at, w.due) nulls last,
                  e.value_usd desc nulls last
         """, {"p": person, "field": OPERATOR_ROLE in (roles := work.roles_of(conn, person)),

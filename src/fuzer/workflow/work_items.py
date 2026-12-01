@@ -360,6 +360,20 @@ def _open_user_steps(conn, item_id: int, after: int = 0) -> list[dict]:
                         "and state in ('ready', 'waiting') and id > %s order by id", (item_id, after)).fetchall()
 
 
+def steps_past_dispatch(conn, item_id: int) -> list[str]:
+    """The names of a case's open person steps that are not where its dispatch is decided: a step that declares
+    `fuzer:dispatch` (a queue's Work the case, an upset's Triage) decides it; any other (Approve proposed action, a
+    Field check a desk holds) is work already chosen. Empty when no such step is open."""
+    out = []
+    for s in conn.execute("select t.element, t.name, p.definition_id from work_token t "
+                          "left join work_process p on p.id = t.process_id where t.item_id = %s and t.kind = 'user' "
+                          "and t.state in ('ready', 'waiting') order by t.id", (item_id,)).fetchall():
+        node = _definition(conn, s["definition_id"]).nodes.get(s["element"]) if s["definition_id"] else None
+        if not (node and node.attrs.get("dispatch")):
+            out.append(s["name"] or s["element"])
+    return out
+
+
 def dispatch_item(conn, item_id: int, by: str, to: str, reason: str | None = None) -> dict:
     """Give a case to someone: an item without a process directly, else its open person step due first.
 

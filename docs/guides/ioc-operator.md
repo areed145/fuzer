@@ -96,7 +96,8 @@ the row. It sets four choices side by side: **Dispatch now**, **Ride along with 
 same equipment, **Shelve** until the area's next turnaround, and **Escalate** to the engineer. Each says when the work
 would be done, the production deferred until then in barrels and dollars, the risk of waiting (only when its
 criticality or a hazard is on record), and whether it is ready. One is recommended, with the reason; Shelve never is,
-though you may choose it. Taking it is one tap; taking another takes an optional why, kept on the case. **Add to the
+though you may choose it. Taking it is one tap, and so is **Dispatch now** whichever is recommended; taking another takes an optional why,
+kept on the case. Once a choice is made and a later step is open, the Options go. **Add to the
 visit** gives the visit's operator (the operator queue when nobody is booked) a Field check on the visit's day, naming
 the visit and asking what was reported; a work order with nobody on it goes to the maintenance planner queue to add to
 that order for its crew. A case the machine specialist has briefed also offers **Keep on watch**, recommended when the

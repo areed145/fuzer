@@ -103,11 +103,12 @@ def raise_exception(conn, type: str, key: str, title: str, by: str, **fields) ->
 
 
 def clear_exception(conn, type: str, key: str, by: str, reason: str | None = None,
-                    closeout: str | None = None) -> dict | None:
+                    closeout: str | None = None, about: list[str] | None = None) -> dict | None:
     """The condition went away: clear the open exception (closing its case if the type says so). None if none open.
     `closeout` says what the case was when the clearing itself answers that (a data question someone answered is a
-    data problem), so the closed case is counted without asking again."""
-    return _engine().clear(conn, type, key, by, reason=reason, closeout=closeout)
+    data problem), so the closed case is counted without asking again. `about`: the refs the answer settled on, which
+    the exception and its case are about from now."""
+    return _engine().clear(conn, type, key, by, reason=reason, closeout=closeout, **({"about": about} if about else {}))
 
 
 def match(conn, refs) -> tuple[list[str], list[str]]:

@@ -133,7 +133,8 @@ function Option({ opt, d, readOnly, busy, open, anyOpen, onOpen, onChoose, statu
   const rec = opt.key === d.recommended;
   const blocked = opt.ready === false;
   // The recommended option is one tap: it needs nothing more (dispatch goes to the operator queue), unless it can't go.
-  const oneTap = rec && !blocked;
+  // Dispatch now is one tap whichever is recommended: going now never waits on a form (tour I, H13).
+  const oneTap = !blocked && (rec || opt.key === "dispatch");
   return (
     <li className={`case-option${rec ? " recommended" : ""}`}>
       <Line wrap><strong>{opt.label}</strong>{rec && <Badge tone="ok">Recommended</Badge>}</Line>
@@ -156,7 +157,7 @@ function Option({ opt, d, readOnly, busy, open, anyOpen, onOpen, onChoose, statu
       {rec && d.reason && <div className="case-option-why">{say(d.reason)}</div>}
       {!readOnly && <div className="case-option-act">
         {/* while Choose who is open, the one tap would send past the person picked in it (tour G5): only the form sends */}
-        {oneTap && !open && <Button variant={anyOpen ? "secondary" : "primary"} disabled={busy} onClick={() => onChoose({})}>{VERB[opt.key]}</Button>}
+        {oneTap && !open && <Button variant={rec && !anyOpen ? "primary" : "secondary"} disabled={busy} onClick={() => onChoose({})}>{VERB[opt.key]}</Button>}
         {/* a dispatch's form is Choose who… on every case, recommended or not (tour H13: "Dispatch now…" on some) */}
         {opt.key === "dispatch"
           ? <Button variant={oneTap ? "ghost" : "secondary"} disabled={busy} aria-expanded={open} onClick={onOpen}>Choose who…</Button>

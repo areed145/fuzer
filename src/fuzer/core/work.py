@@ -87,6 +87,11 @@ def dispatch(conn, item_id: int, by: str, to: str, reason: str | None = None) ->
     return _engine().dispatch_item(conn, item_id, by, to, reason)
 
 
+def steps_past_dispatch(conn, item_id: int) -> list[str]:
+    """The names of a case's open person steps that are not where its dispatch is decided (work already chosen)."""
+    return _engine().steps_past_dispatch(conn, item_id)
+
+
 def reassign(conn, item_id: int, by: str, to: str, reason: str | None = None) -> dict:
     """Give everything open on a case to a person or `role:<role>`: each open person step, or the case when no
     process runs it."""

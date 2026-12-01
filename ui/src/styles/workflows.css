@@ -64,7 +64,9 @@ details.exception-types { margin-top: 16px; }
 .case-option-facts { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 13px; }
 .case-option-why { font-size: 13px; }
 .case-option-act { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 6px; }
-.case-option-form { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
+/* brought into view with room under its button: not on the screen's bottom edge, nor under a phone's tab bar (H13) */
+.case-option-form { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; border-top: 1px solid var(--line);
+  scroll-margin-bottom: 96px; }
 @media (max-width: 600px) { .case-option-act > * { flex: 1 1 auto; min-height: 44px; } }
 /* Four choices on a tablet read as two by two, not three and one left over on its own row. */
 @media (min-width: 601px) and (max-width: 1099px) { .case-options-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
