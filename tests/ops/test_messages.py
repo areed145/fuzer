@@ -497,3 +497,35 @@ def test_a_safety_report_with_no_tag_reaches_the_ioc_at_once_and_keeps_its_age(r
                         (note["id"],)).fetchone()["n"] == 1
     assert messages.answer_of(conn, note["review_item_id"])["case"] == note["item_id"]
     conn.rollback()
+
+
+def test_the_picker_reads_a_name_written_either_way(read):
+    """Tour G (G16): the steward searched "first stage" and "knock out" and found nothing: the register writes
+    "1st Stage" and "Knock-out"."""
+    conn, _ = read
+    from fuzer.graph import queries
+
+    pack = load_pack("okan")
+    said = lambda h: f"{h['label']} {h.get('description') or ''}".lower()
+    first = queries.search(conn, pack, "first stage scrubber", None, 20)
+    assert first and all("1st stage" in said(h) or "first stage" in said(h) for h in first), first
+    assert {h["fuzer_id"] for h in first} == {h["fuzer_id"] for h in queries.search(conn, pack, "1st stage scrubber",
+                                                                                     None, 20)}
+    knock = queries.search(conn, pack, "knock out", None, 20)
+    assert any("knock-out" in said(h) for h in knock), knock
+
+
+def test_a_safety_report_matched_to_nothing_says_nothing_of_how_and_a_leak_inside_a_machine_is_not_one(read):
+    """Tour G (C8, F3): a gas smell naming no tag read "Matched by not yet, names no tag, well or alias in the
+    register" on its case; and machine health on a compressor's leaking cylinder valve read as a safety report, so its
+    Options never offered the brief's Keep on watch."""
+    conn, _ = read
+    pack = load_pack("okan")
+    note = messages.receive(conn, pack, "femi", "Smell of gas by the produced water drain pit on the cellar deck")
+    items = conn.execute("select evidence->'finding'->'items' as i from exception_record where id = %s",
+                         (note["exception_id"],)).fetchone()["i"]
+    assert not any(i["label"] == "Matched by" for i in items), items
+    assert messages.safety("G1-K-7001 to watch: a leaking cylinder valve") is None
+    assert messages.safety("Discharge valve leaking by on the standby pump") is None
+    assert messages.safety("Oil leak at the pump's drain plug") == "leak"
+    conn.rollback()

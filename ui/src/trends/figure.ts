@@ -136,7 +136,21 @@ const LIMIT_WORD: Record<TrendLimit["type"], string> = { hihi: "HiHi", hi: "Hi",
 /** A limit as its edge label reads: "HiHi 275", "learned Hi 260", "IOW high 300". */
 export function limitName(l: TrendLimit): string {
   if (l.basis === "iow") return `${l.iow ?? "IOW"} ${l.type.startsWith("hi") ? "high" : "low"} ${reading(l.value)}`;
-  return `${l.basis === "learned" ? "learned " : ""}${LIMIT_WORD[l.type]} ${reading(l.value)}`;
+  return `${l.basis === "learned" ? "learned " : ""}${LIMIT_WORD[l.type]} ${reading(l.value)}${l.order ? ` (${l.order})` : ""}`;
+}
+
+/** Near limits' names at the panel's right edge, one per line: names whose lines sit closer than `gap` (a share of the
+ * panel's span) are said together on one, so "HiHi 1,392", "Hi 1,334" and "IOW-HR-002 high 1,334" no longer print over
+ * each other (tour G, G13). Each group is named at its highest line. */
+export function limitLabels(near: TrendLimit[], span: number, gap = 0.07): { value: number; text: string; urgent: boolean }[] {
+  const out: { value: number; names: string[]; urgent: boolean }[] = [];
+  for (const l of [...near].sort((a, b) => b.value - a.value)) {
+    const last = out[out.length - 1];
+    const urgent = l.type === "hihi" || l.type === "lolo";
+    if (last && span > 0 && Math.abs(last.value - l.value) < gap * span) { last.names.push(limitName(l)); last.urgent ||= urgent; }
+    else out.push({ value: l.value, names: [limitName(l)], urgent });
+  }
+  return out.map((g) => ({ value: g.value, text: g.names.join(", "), urgent: g.urgent }));
 }
 
 /** A series' limits, split: near enough to its line to draw without flattening it, and the rest. */
@@ -326,8 +340,11 @@ export function buildFigure(spec: TrendSpec, timeline: TimelineData | null, on: 
           shapes.push({ type: "line", xref: "x", yref: ref, x0: start, x1: end, y0: l.value, y1: l.value, layer: "below",
                         line: { color: l.basis === "learned" ? palette.muted : urgent(l) ? palette.danger : palette.limit,
                                 width: 1, dash: l.basis === "learned" ? "dot" : "dash" } });
-          annotations.push({ text: limitName(l), xref: "paper", yref: ref, x: 1, y: l.value, xanchor: "right", yanchor: "bottom",
-                             showarrow: false, font: { size: 10, color: urgent(l) ? palette.danger : palette.limit } });
+        }
+        const span = Math.max(t.max, ...near.map((l) => l.value)) - Math.min(t.min, ...near.map((l) => l.value));
+        for (const g of limitLabels(near, span)) {
+          annotations.push({ text: g.text, xref: "paper", yref: ref, x: 1, y: g.value, xanchor: "right", yanchor: "bottom",
+                             showarrow: false, font: { size: 10, color: g.urgent ? palette.danger : palette.limit } });
         }
         // Far limits are named on the left, so they never sit on a near limit's name at the right edge.
         const above = far.filter((l) => l.value > t.max).sort((a, b) => a.value - b.value);

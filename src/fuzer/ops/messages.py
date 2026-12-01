@@ -83,8 +83,11 @@ HAZARD = re.compile(r"(?i)\b(h2s|hydrogen sul[pf]hide|smoke|flames?|explosion|le
                     r"|\bfire\b(?!\s*(water|pump|main|hydrant))|gas (smell|leak|release|escap\w*|detector|alarm)"
                     r"|smell(s|ing|ed)? (of )?gas|(leaking|escaping) gas")
 # A safety report: a hazard to people, a smell, a leak or someone hurt. It reaches the IOC at once, whether or not it
-# names an entity, and is never shelved (#1408).
-SAFETY = re.compile(HAZARD.pattern + r"|(?i:\b(smell\w*|odou?r\w*|leak\w*|injur\w*|hurt|casualt\w*)\b)")
+# names an entity, and is never shelved (#1408). A leak inside a machine is not one: a compressor's leaking cylinder
+# valve, or a valve leaking by, lets nothing out (tour G, F3: machine health on G1-K-7001 read as a safety report).
+INSIDE = r"(?![\s-]+(by|past|through)\b)(?!\s+(cylinder|suction|discharge|compressor|check|internal)\s+valves?\b)"
+SAFETY = re.compile(HAZARD.pattern + r"|(?i:\b(smell\w*|odou?r\w*|leak\w*" + INSIDE
+                    + r"|injur\w*|hurt|casualt\w*)\b)")
 GREETING = re.compile(r"^((good )?(morning|afternoon|evening)|hi|hello|hey|dear)\b[^,.:;!]{0,30}[,.:;!]\s*",
                       re.IGNORECASE)
 
@@ -235,8 +238,11 @@ def _finding(m: dict, reading: Reading) -> Finding:
                        fact("Channel", CHANNELS[m["channel"]]), fact("From", m["sender"]),
                        fact("Subject", m.get("subject")), fact("Message", m["text"]),
                        at("Received", m["received_at"]),
-                       # who chose it is an actor, which a page names (#1383): never "Matched by chosen by user:demo"
-                       fact("Chosen by", reading.chosen_by) if reading.chosen_by else fact("Matched by", reading.why)))
+                       # who chose it is an actor, which a page names (#1383): never "Matched by chosen by user:demo";
+                       # a message matched to nothing yet says nothing of how ("Matched by not yet, names no tag ...",
+                       # tour G, C8): the data steward is matching it
+                       fact("Chosen by", reading.chosen_by) if reading.chosen_by
+                       else fact("Matched by", reading.why) if reading.refs else None))
 
 
 def _raise_case(conn, m: dict, reading: Reading, by: str) -> dict:

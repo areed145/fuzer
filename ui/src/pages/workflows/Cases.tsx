@@ -194,7 +194,9 @@ export function CasePage({ id, demo = false, closing = false }: { id: number; de
           {it.parent && <Text as="p" small>Part of <a href={caseHref(it.parent.id)}>{say(it.parent.title)}</a></Text>}
         </div>
       </div>
-      {message && <CaseMessage m={message} matched={matchedBy(it.sources)} person={person}
+      {/* a steward's question shows the message it asks about, once, with its own picker (tour G, G16): its case's
+          event is the question, not a message case, so Change the entity here could only fail */}
+      {message && !(asks && !demo) && <CaseMessage m={message} matched={matchedBy(it.sources)} person={person}
         exceptionId={!closed && !demo && typeof raised.exception_id === "number" ? raised.exception_id : null}
         onChanged={(now) => { if (now) setAbout(now.subjects.join(",")); showNow(now); }} />}
       {/* The decision first (#1071): who has it, what it waits on, how late, and the one next action, above the
@@ -236,7 +238,8 @@ const matchedBy = (sources?: CaseSource[]): string | null => {
   const items = sources?.find((x) => x.type === "message_report")?.finding.items ?? [];
   const chosen = items.find((i) => i.label === "Chosen by");
   if (chosen) return `Entity chosen by ${personName(String(chosen.value))}`;  // says what was chosen (tour F, F17)
-  const item = items.find((i) => i.label === "Matched by");
+  // a safety report raised before it named anything kept "not yet, names no tag ..." as how it was matched (tour G, C8)
+  const item = items.find((i) => i.label === "Matched by" && !String(i.value).startsWith("not yet"));
   return item ? `Matched by ${String(item.value)}` : null;
 };
 
@@ -478,7 +481,9 @@ export function ProcessDiagram({ p, person, reload, focus }: { p: WorkProcess; p
  * nothing; only a person who opened it is named), no "started the queue item process" (the engine starting the
  * case's own process at the same moment), and an end said as Done or Cancelled, never "workflow completed:". */
 const unsaid = (e: WorkEvent, events: WorkEvent[]) => e.kind === "started"
-  && events.some((c) => c.kind === "created" && Math.abs(Date.parse(c.at) - Date.parse(e.at)) < 60_000);
+  // a standard workflow is the case's own, whenever it starts: a message case sent on later still said it (tour G, C8)
+  && (CLOSES_WITH_CASE.has(String(e.data.process_key))
+    || events.some((c) => c.kind === "created" && Math.abs(Date.parse(c.at) - Date.parse(e.at)) < 60_000));
 const unnamed = (e: WorkEvent, openedByPerson: boolean) =>
   e.kind === "step_started" || e.kind === "completed_process" || (e.kind === "created" && !openedByPerson);
 

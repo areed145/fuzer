@@ -65,13 +65,16 @@ from psycopg.types.json import Jsonb
 
 from ..core import events, settings, work
 from ..core.exceptions import ExceptionError
+from .messages import INSIDE
 
 KEYS = ("dispatch", "window", "shelve", "escalate", "watch")
 DOWN_TYPES = ("machine_trip",)  # the thing is stopped: everything it reaches is deferred, not a share
 SHARE_TYPES = ("upset",)  # a process upset still going: the pack's share of what it reaches, as an upset's value says
 # Past or heading past a limit, or leaking: on kit with production behind it, never one to shelve (#1381).
+# A leak inside a machine (a leaking cylinder valve, a valve leaking by) lets nothing out (tour G, F3): messages.INSIDE.
 LIMIT_OR_LEAK = re.compile(r"(?i)\blimits?\b|\b(hi ?hi|lo ?lo|high|low)[- ](alarm|limit)\b"
-                           r"|\b(leak\w*|weep\w*|seep\w*|drip\w*)\b|\b(dropping|falling|rising|climbing|crept up|down to)\b")
+                           r"|\b(leak\w*" + INSIDE + r"|weep\w*|seep\w*|drip\w*)\b"
+                           r"|\b(dropping|falling|rising|climbing|crept up|down to)\b")
 LEAK = re.compile(r"(?i)^(leak|weep|seep|drip)")
 # What the field's report says it waits on that the ops lead arranges, not an engineer: the permit holder's work.
 PERMIT_WORK = ("a gas test", "a permit", "an isolation", "depressurising")

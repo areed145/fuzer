@@ -316,3 +316,28 @@ def test_a_duplicate_is_suggested_and_carries_its_report_to_the_case_it_duplicat
         "select data from work_event where item_id = %s and kind = 'commented'", (first,))]
     assert f"Also reported in case {again}, closed as a duplicate of this one: Grinding noise at the P-300 coupling" in said
     conn.commit()
+
+
+def test_only_a_fix_is_rechecked_and_a_field_follow_up_says_who_asked_and_what_is_left(conn):
+    """Tour G (G20): a Not fixed close scheduled "Re-check: did the fix hold?" though nothing was fixed, and a
+    follow-up sent to the field read "Another system found this: Follow-up: ..." with the close-out's note left out.
+    Only a fix is re-checked; the follow-up's finding names who asked and what is left to do."""
+    from fuzer.workflow import engine
+
+    engine.set_person(conn, "sam", ["operator"])
+    engine.set_person(conn, "pat", ["maintenance_planner"])
+    left = work.open_case(conn, "manual", "Gauge glass stained on the test separator", by="ioc-ann")["id"]
+    row = disposition.record(conn, PACK, left, "user:demo", "real", outcome="not_fixed", note="Glass needs a change",
+                             follow_up_to="role:maintenance_planner")
+    assert row["recheck_at"] is None
+    held = work.open_case(conn, "manual", "Seal weep on the booster pump", by="ioc-ann")["id"]
+    assert disposition.record(conn, PACK, held, "riley", "real", outcome="fixed")["recheck_at"] is not None
+    weep = work.open_case(conn, "manual", "Bonnet weep on the choke valve", by="ioc-ann")["id"]
+    conn.commit()
+    after = disposition.record(conn, PACK, weep, "user:demo", "real", outcome="contained",
+                               note="Change the bonnet gasket at the next shutdown", follow_up_to="sam")["follow_up"]
+    found = conn.execute("select evidence->'finding'->'items' as i from exception_record where item_id = %s",
+                         (after,)).fetchone()["i"]
+    said = {i["label"]: i["value"] for i in found}
+    assert said["Reported by"] == "user:demo" and said["Left to do"] == "Change the bonnet gasket at the next shutdown"
+    conn.commit()

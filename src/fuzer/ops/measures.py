@@ -139,16 +139,7 @@ def _aggregate(m: dict, rows: list[dict], q) -> float | None:
     return round(mean(ages), 1) if ages else None
 
 
-FROZEN_DAYS = 14  # a figure at a cap can sit still for a week or so; a stuck meter does for weeks
-
-
-def frozen(values: list) -> float | None:
-    """The figure the last FROZEN_DAYS of a run of daily figures (oldest first) are all stuck at, or None: fewer of
-    them, a missing one, a change, or 0 (no injection or no flaring for a week is a reading, not a stuck one)."""
-    tail = [_number(v) for v in values[-FROZEN_DAYS:]]
-    if len(tail) < FROZEN_DAYS or not tail[0] or any(v != tail[0] for v in tail):
-        return None
-    return tail[0]
+FROZEN_DAYS, frozen = measures.FROZEN_DAYS, measures.frozen  # one rule, which the accounts read too (tour G, G18)
 
 
 def _stuck(m: dict, every: list[dict], q) -> dict | None:

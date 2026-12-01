@@ -6,7 +6,7 @@ import { when } from "../../format";
  * every width (#1345): the Work tab opens it, and `#/field`, `#/work` and the List's old Waiting on me redirect here. */
 import { useEffect, useState } from "react";
 import { api, type FieldJob, type WorkInbox, type NotifyPreference, type WorkNotification, type WorkRow } from "../../api";
-import { Status, href, useAsync, useRouteState, useAction } from "../../lib";
+import { Status, href, useAsync, useRouteState, useAction, usePhoneFirst } from "../../lib";
 import { usePerson } from "../../work";
 import { useAuth } from "../../Auth";
 import { switchProject } from "../../authState";
@@ -278,15 +278,20 @@ function OtherFields({ person }: { person: string }) {
   );
 }
 
+/** Cases a phone lists before Show all (tour G, G21): 62 of them made My work 18.9 screens long. */
+const PHONE_ROWS = 10;
+
 function Group({ title, rows, person, picked, toggle, hint }: {
   title: string; rows: WorkRow[]; person: string; picked: Set<number>; toggle: (id: number) => void; hint?: string;
 }) {
+  const { shown, more } = usePhoneFirst(rows, PHONE_ROWS, "cases");
   if (!rows.length) return null;
   return (
     <UICard title={title} detail={<>{rows.length}{hint ? ` · ${hint}` : ""}</>}>
       <Table variant="results" className="phone-rows">
-        <tbody>{rows.map((r) => <Row key={`${r.task_id ?? "i"}-${r.item_id}`} r={r} person={person} picked={picked} toggle={toggle} />)}</tbody>
+        <tbody>{shown.map((r) => <Row key={`${r.task_id ?? "i"}-${r.item_id}`} r={r} person={person} picked={picked} toggle={toggle} />)}</tbody>
       </Table>
+      {more}
     </UICard>
   );
 }

@@ -91,7 +91,8 @@ export const workKind = (type: string): string => workKinds[type] ?? cap(type.re
 
 // Sources whose key is not a word (#1383): "ptw" read "Ptw"; the demo's sample crew, the synthetic field operators a
 // demonstration facility runs (ops/sample_crew.py), read as a source name in lower case beside the kind.
-const SOURCE_WORDS: Record<string, string> = { ptw: "Permit to work", "sample crew": "Demo crew" };
+// The data steward's jobs raise work as "stewardship" (tour G, C8).
+const SOURCE_WORDS: Record<string, string> = { ptw: "Permit to work", "sample crew": "Demo crew", stewardship: "Data steward checks" };
 
 /** What raised an event, as words (#16): "alarm_performance" reads "Alarm performance", "agent:opportunity_scan" the
  * "Opportunity scan agent", and a person who raised it ("user:demo") by their name. Every row and finding that says
@@ -99,6 +100,9 @@ const SOURCE_WORDS: Record<string, string> = { ptw: "Permit to work", "sample cr
  * (tour D8). */
 export function detectorName(source: string): string {
   if (SOURCE_WORDS[source]) return SOURCE_WORDS[source];
+  // a follow-up is raised from the case it follows up (tour G, C8: "case:989" in the Source filter)
+  const fromCase = /^case:(\d+)$/.exec(source);
+  if (fromCase) return `Case ${fromCase[1]}`;
   return /^[a-z0-9]+(_[a-z0-9]+)*$/.test(source)
     ? cap(source.replace(/_/g, " ")).replace(/\b(sre|sap|iow|dcs)\b/gi, (w) => w.toUpperCase()) : person(source);
 }

@@ -11,7 +11,8 @@ A month reads
     agrees          within 1 % of the accounted volume
     differs         further apart than that: for production accounting to resolve, with the comment it booked
     preliminary     the month isn't closed in accounting yet; the gap is shown and nothing is concluded
-    incomplete      the daily reports don't cover every day of the accounting period, so their sum isn't comparable
+    incomplete      the daily reports don't cover every day of the accounting period, or give one figure day after
+                    day (a frozen reading, which the daily report reads as unknown), so their sum isn't comparable
     no_accounting   daily reports, but no accounted volume for the month
     no_operational  an accounted volume with no daily report in its period
 
@@ -22,6 +23,7 @@ never summed across currencies, and a month without a closed oil volume has no u
 from collections import defaultdict
 from datetime import date, timedelta
 
+from ..core import clock, measures
 from ..graph import operations as ops
 
 TOLERANCE_PCT = 1.0  # a month within this of the accounted volume agrees
@@ -74,19 +76,28 @@ def reconcile(conn, since: str | None = None, until: str | None = None, days: in
         period = start[:7] if start[:4].isdigit() else f.get("period")
         op = sum(_num(r["f"][field]) for r in inside)
         acct = _num(f.get("volume"))
-        expected = _days(start, end)
+        # the days that can have a daily report: a period still open runs on past yesterday (tour G, G18)
+        expected = _days(start, min(end, (clock.today() - timedelta(days=1)).isoformat()))
+        stuck = measures.frozen([r["f"].get(field) for r in inside])
         row = {"period": period, "product": product, "unit": f.get("unit") or unit,
                "accounting": {"value": acct, "status": f.get("status") or "unknown", "since": start, "through": end,
                               "comment": f.get("comment") or None, "record": b["id"], "source": ACCOUNTING},
-               "operational": {"value": round(op) if inside else None, "days": len(inside), "days_expected": expected,
+               "operational": {"value": round(op) if inside and stuck is None else None, "days": len(inside), "days_expected": expected,
                                "since": inside[0]["f"]["report_date"][:10] if inside else None,
                                "through": inside[-1]["f"]["report_date"][:10] if inside else None,
                                "refs": [r["id"] for r in inside][:REFS], "source": OPERATIONAL}}
-        diff = round(op - acct) if inside and acct is not None else None
+        diff = round(op - acct) if inside and stuck is None and acct is not None else None
         pct = round(100 * (op - acct) / acct, 2) if diff is not None and acct else None
         row |= {"difference": diff, "difference_pct": pct}
         if not inside:
             verdict, why = "no_operational", f"no daily report between {start} and {end}"
+        elif stuck is not None:  # the daily report reads it as unknown, so its sum is never compared (tour G, G18)
+            run = next(r for r in reversed(inside) if _num(r["f"].get(field)) != stuck)["f"]["report_date"][:10] \
+                if any(_num(r["f"].get(field)) != stuck for r in inside) else None
+            first = next(r["f"]["report_date"][:10] for r in inside if run is None or r["f"]["report_date"][:10] > run)
+            verdict, why = "incomplete", (f"every daily report from {first} to {inside[-1]['f']['report_date'][:10]} "
+                                          f"gives the same {stuck:,.0f} {unit}: the reading looks frozen, so their "
+                                          "sum isn't comparable")
         elif acct is None:
             verdict, why = "no_operational", "the accounted volume is blank"
         elif row["accounting"]["status"] != "final":

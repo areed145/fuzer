@@ -13034,3 +13034,106 @@ for (const [size, viewport] of PHONE_DESK) {
     assert.deepEqual(errors, []);
   });
 }
+
+// P5.31d (#1442, tour G): a long list on a phone shows its first rows and Show all (G21); a steward's question shows
+// its message once, with no Change the entity that could only fail (G16); limits that sit close are named on one line,
+// and one out of order says so (G13, G19).
+for (const [size, viewport] of [["phone", { width: 390, height: 844 }], ["desktop", { width: 1440, height: 900 }]]) {
+  const phone = size === "phone";
+  test(`P5.31d My work on a phone lists ten cases and Show all, every case on a desk (${size})`, async () => {
+    await page.setViewportSize(viewport);
+    await page.addInitScript(() => localStorage.setItem("fuzer.reviewer", "ann"));
+    const mine = Array.from({ length: 14 }, (_, i) => ({ ...homeRow(i + 1), bulk: [] }));
+    await page.route("**/work/inbox?*", (route) => route.fulfill({ json: { person: "ann", roles: ["ops_lead"], mine, queue: [],
+      counts: { mine: { total: 14 }, queue: { total: 0 } } } }));
+    await page.goto(`${url}/#/inbox?steps=1`);
+    await page.locator("main .work-title").first().waitFor();
+    assert.equal(await page.locator("main .work-title").count(), phone ? 10 : 14);
+    const more = page.getByRole("button", { name: "Show all 14 cases" });
+    assert.equal(await more.count(), phone ? 1 : 0);
+    if (phone) {
+      await more.click();
+      await page.waitForFunction(() => document.querySelectorAll("main .work-title").length === 14);
+      assert.equal(await more.count(), 0);
+    }
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  });
+
+  test(`P5.31d Against the accounts on a phone shows the latest months and Show all (${size})`, async () => {
+    await page.setViewportSize(viewport);
+    const op = (since, through, days, value) => ({ value, since, through, days, days_expected: days, refs: [], source: "" });
+    const months = Array.from({ length: 10 }, (_, i) => {
+      const period = `2025-${String(12 - i).padStart(2, "0")}`;
+      return ["oil", "gas"].map((product) => ({ period, product, unit: product === "oil" ? "bbl" : "ksm3", difference: 0,
+        difference_pct: 0, verdict: "agrees", why: "within 1 % of the accounted volume",
+        operational: op(`${period}-01`, `${period}-28`, 28, 1000), accounting: { value: 1000, status: "final",
+          since: `${period}-01`, through: `${period}-28`, comment: null, record: `fz-accounting_volume-${period}-${product}`, source: "" } }));
+    }).flat();
+    await routePlan([]);
+    await page.route("**/plant/accounting", (route) => route.fulfill({ json: { ...ACCOUNTS_NONE, reconciliation: {
+      ...ACCOUNTS_NONE.reconciliation, since: "2025-03-01", until: "2025-12-31", months,
+      summary: { ...ACCOUNTS_NONE.reconciliation.summary, agrees: 20 } } } }));
+    await page.goto(`${url}/#/reports/plan`);
+    await page.getByText("458.5 h").first().waitFor();
+    await scrollToFoot();
+    const card = page.locator(".against-accounts");
+    await card.locator('tr[data-month="2025-12 oil"]').waitFor();
+    assert.equal(await card.locator("tr[data-month]").count(), phone ? 6 : 20);
+    if (phone) {
+      assert.equal(await card.locator('tr[data-month="2025-09 oil"]').count(), 0, "the latest three months first");
+      await card.getByRole("button", { name: "Show all 20 rows" }).click();
+      await card.locator('tr[data-month="2025-03 gas"]').waitFor();
+    } else assert.equal(await card.getByRole("button", { name: /^Show all/ }).count(), 0);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  });
+
+  test(`P5.31d a steward's question shows its message once, answered on its own picker (${size})`, async () => {
+    await page.setViewportSize(viewport);
+    await page.addInitScript(() => localStorage.setItem("fuzer.reviewer", "ana"));
+    await page.route("**/work/people", (route) => route.fulfill({ json: [{ name: "ana", roles: ["data_steward"] }] }));
+    const message = { id: "MSG-0021", channel: "mailbox", channel_label: "IOC mailbox", sender: "Field Service", subject: null,
+      text: "The first stage scrubber level glass is fogged, cannot read it.", received_at: "2026-11-24T12:15" };
+    const item = { id: 29802, kind: "message", subject: "MSG-0021", status: "open", label: null, payload: { message,
+      why: "names no tag, well or alias in the register", question: "Which entity is this about?", candidates: [],
+      kinds: ["well", "pipeline", "pipeline_segment", "tag", "equipment"] } };
+    await page.route("**/review?*", (route) => route.fulfill({ json: [item] }));
+    await page.route("**/work/items/1150", (route) => route.fulfill({ json: { id: 1150, type: "message_to_match", state: "open",
+      title: "Which entity is this about? IOC mailbox from Field Service", closed_at: null, subjects: [], created_by: "stewardship",
+      created_at: "2026-11-25T16:30:00Z", events: [], processes: [], payload: { exception_id: 9, message },
+      sources: [{ id: 9, type: "message_to_match", key: "message:MSG-0021", title: "Which entity is this about?",
+        source: "stewardship", state: "open", first_seen: "2026-11-25T16:30:00Z", last_seen: "2026-11-25T16:30:00Z",
+        joined_to: null, subjects: [], label: "Message to match", finding: finding("external", "Which entity is this about?",
+          [{ label: "Answer", kind: "page", value: "#/masterdata?tab=questions&kind=message&item=29802", text: "Answer it on Master data" }]) }] } }));
+    await page.goto(`${url}/#/cases/1150`);
+    await page.getByRole("button", { name: "Another entity…" }).waitFor();
+    assert.equal(await page.locator(".case-message").count(), 0, "no second message card");
+    assert.equal(await page.getByRole("button", { name: "Change the entity…" }).count(), 0);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  });
+
+  test(`P5.31d limits that sit close are named on one line, and one out of order says so (${size})`, async () => {
+    await page.setViewportSize(viewport);
+    const limits = [{ type: "hihi", value: 1392, basis: "alarm" }, { type: "hi", value: 1334, basis: "alarm" },
+      { type: "hi", value: 1334, basis: "iow", iow: "IOW-HR-002" }, { type: "lo", value: 870, basis: "alarm" },
+      { type: "lolo", value: 1000, basis: "alarm", order: "above Lo" }];
+    const view = { provider: "synthetic", centre: "2026-11-26T08:00", start: "2026-11-25T08:00", end: "2026-11-26T08:00",
+      step_minutes: 30, upsets: [], unit: "k1", unit_label: "HRPT-A1", classes: [], template: { key: "generic", title: "Process values" },
+      missing: [], other: [], groups: [{ key: "pressure", label: "Pressure", show: true, traces: [{ id: "pt1005",
+        point: "HRPT:A1.PT1005.PV", description: "Station discharge pressure", role_label: "Discharge pressure", uom: "psig",
+        axis: "psig", show: true, values: [["2026-11-25T08:00", 900], ["2026-11-26T08:00", 1300]], min: 900, max: 1300,
+        mean: 1100, last: 1300, on: { id: "k1", label: "HRPT-A1", relation: "self" }, limits }] }] };
+    await page.route("**/entities/k1", (route) => route.fulfill({ json: { fuzer_id: "k1", kind: "area", label: "HRPT-A1",
+      golden: {}, values: {}, records: [], keys: [], edges: [], edge_counts: {} } }));
+    await page.route("**/entities/k1/trend-spec*", (route) => route.fulfill({ json: specOf(view) }));
+    await page.route("**/entities/k1/timeline*", (route) => route.fulfill({ json: { unit: "k1", start: view.start, end: view.end, lanes: [] } }));
+    await page.route("**/entities/k1/measurements*", (route) => route.fulfill({ json: { id: "k1", series: [], truncated: false } }));
+    await page.goto(`${url}/#/e/k1?tab=trends`);
+    const card = page.locator(".trend-view");
+    await card.locator(".main-svg").first().waitFor();
+    const names = await card.locator(".js-plotly-plot").evaluate((node) => node.layout.annotations.map((a) => a.text));
+    const named = names.filter((t) => /HiHi|Hi |IOW|Lo/.test(t));
+    // a Hi and an IOW high on one value no longer print over each other; lines further apart keep their own names
+    assert.deepEqual(named, ["HiHi 1,392", "Hi 1,334, IOW-HR-002 high 1,334", "LoLo 1,000 (above Lo)", "Lo 870"]);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  });
+}

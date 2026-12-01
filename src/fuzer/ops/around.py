@@ -25,6 +25,7 @@ flow and pressure (`LINE`, by role) with the event shaded ahead of the values.
 from datetime import datetime, timedelta
 
 from ..core import clock, settings
+from ..core.findings import EXTERNAL
 from .exceptions import anchor_map, anchors
 
 STEP = 5  # minutes between the historian values an alarm is read from
@@ -41,7 +42,8 @@ def _t(v) -> datetime | None:
 def window(conn, item_id: int) -> tuple[datetime, datetime, list[str]] | None:
     """The event's window, widened, and every subject on the case; None when the case has no exception."""
     rows = conn.execute(
-        "select subjects, first_seen, last_seen, evidence->'finding'->>'start' as s, evidence->'finding'->>'end' as e "
+        "select subjects, first_seen, last_seen, state, evidence->'finding'->>'start' as s, "
+        "evidence->'finding'->>'end' as e, evidence->'finding'->>'origin' as origin "
         "from exception_record where item_id = %s", (item_id,)).fetchall()
     if not rows:
         return None
@@ -49,7 +51,10 @@ def window(conn, item_id: int) -> tuple[datetime, datetime, list[str]] | None:
     picked = timed or [r for r in rows if r["s"]]
     if picked:
         a = min(_t(r["s"]) for r in picked)
-        b = max(_t(r["e"]) or _t(r["s"]) for r in picked)
+        # what a person reported (a field note, a message) and is still open is going on now, so its window reaches
+        # now: a report made days ago and dispatched today opened its chart on the day of the report (tour G, G19)
+        going = [r for r in timed if not r["e"] and r["state"] == "open" and r["origin"] == EXTERNAL]
+        b = max([_t(r["e"]) or _t(r["s"]) for r in picked] + ([clock.now()] if going and a <= clock.now() else []))
         if not timed:  # a day: the whole of it
             b += timedelta(days=1)
     else:
@@ -154,8 +159,9 @@ def _what(title: str) -> str:
 def trend(conn, item_id: int, src=None) -> dict | None:
     """What the case's trend opens on and what it marks; None when the case works no exception."""
     rows = conn.execute(
-        "select e.title, e.subjects, e.evidence->'finding'->>'start' as s, e.evidence->'finding'->>'end' as e "
-        "from exception_record e where e.item_id = %s order by e.first_seen, e.id", (item_id,)).fetchall()
+        "select e.title, e.subjects, e.state, e.closed_at, e.evidence->'finding'->>'start' as s, "
+        "e.evidence->'finding'->>'end' as e from exception_record e where e.item_id = %s order by e.first_seen, e.id",
+        (item_id,)).fetchall()
     w = window(conn, item_id)
     if not rows or w is None:
         return None
@@ -182,6 +188,9 @@ def trend(conn, item_id: int, src=None) -> dict | None:
             continue
         seen.add(start)
         what = _what(r["title"])
+        # only an open event is still going: a closed one ends where it was closed (tour G, G19)
+        if end is None and r["state"] != "open":
+            end = min(clock.wall(r["closed_at"]) or b, b) if r["closed_at"] else start
         marks.append({"kind": "window", "start": start.isoformat(timespec="minutes"),
                       "end": (end or b).isoformat(timespec="minutes"), "label": what if end else f"{what}, still going",
                       "tone": "accent"})

@@ -45,7 +45,10 @@ export function findingSentence(finding: Finding, title: string, openedBy?: stri
   const stake = finding.value_usd != null && finding.value_usd > 0 ? ` ${money(finding.value_usd)} at stake.` : "";
   const sure = finding.confidence != null ? ` ${percent(finding.confidence)} confident.` : "";
   const who = reporter(finding, openedBy, source);
-  return `${who ? `${who} reported` : `${WHO[finding.origin]} found`} this${at}: ${what}${going ? (going.value ? ", still going" : ", now over") : ""}.${stake}${sure}`;
+  // a follow-up's close-out note is what it asks, so it is said with it (tour G, G20)
+  const left = finding.items.find((i) => i.label === "Left to do");
+  const todo = left ? ` Left to do: ${say(String(left.value)).replace(/[.\s]+$/, "")}.` : "";
+  return `${who ? `${who} reported` : `${WHO[finding.origin]} found`} this${at}: ${what}${going ? (going.value ? ", still going" : ", now over") : ""}.${todo}${stake}${sure}`;
 }
 
 /** The one evidence component (P1.1): a finding reads the same on the case, the task and the phone. How it was

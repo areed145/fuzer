@@ -664,6 +664,9 @@ class Window:
         if var == "discharge_pressure":
             dp = 850 * 9.81 * self.get(unit, "head") / 1e5
             return self.get(unit, "suction_pressure") + dp + 0.08 * self.noise(unit + "pd", 10)
+        if var == "station_discharge_pressure":  # the header its group's pumps discharge into: the running ones hold
+            group = [p for p, x in self.m.units.items() if x.get("type") == "pump" and x.get("group") == u["group"]]
+            return np.maximum.reduce([self.get(p, "discharge_pressure") for p in group])  # it while a standby covers
         if var == "vibration":
             q = self.get(unit, "flow") / u["q_bep"]
             v = u.get("vibration", 1.8) * (1 + 1.2 * (q - 1) ** 2) * (1 + 0.05 * self.noise(unit + "v", 15))

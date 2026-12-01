@@ -1012,3 +1012,12 @@ create table if not exists message (
     review_item_id bigint,                  -- the steward's question, with who answered it and when
     read_at        timestamptz not null default now()
 );
+-- A steward's message question titled before P5.30d read "Which entity is this about? Field note from Demo account:
+-- <what was said>", and the handovers drafted then quote it (tour G, C8): it is titled with what was said.
+update work_item set title = regexp_replace(title, '^Which entity is this about\? [^:]* from [^:]*: ', '')
+where title like 'Which entity is this about? %';
+update exception_record set title = regexp_replace(title, '^Which entity is this about\? [^:]* from [^:]*: ', '')
+where title like 'Which entity is this about? %';
+update shift_handover set facts = regexp_replace(facts::text, 'Which entity is this about\? [^:"]* from [^:"]*: ', '',
+                                                 'g')::jsonb
+where facts::text like '%Which entity is this about? %';

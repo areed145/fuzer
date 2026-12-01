@@ -724,6 +724,21 @@ def test_a_brief_that_says_keep_on_watch_is_what_options_recommend(conn, report_
     assert by_key(out)["watch"]["proposed"] is False and out["recommended"] != "watch", out["reason"]
 
 
+def test_a_leaking_cylinder_valve_is_kept_on_watch_as_the_brief_proposes(conn, report_type):
+    """Tour G (F3): Harrier 325, "G1-K-7001 to watch: a leaking cylinder valve", read as a safety report (its title
+    says "leaking"), so Shelve said "a safety report can't be shelved" and Keep on watch was never offered, though the
+    brief proposed it. A valve leaking inside the machine lets nothing out."""
+    e = raise_report(conn, "valve watch", "20-K-2300A to watch: a leaking cylinder valve", ["tag:20-K-2300A"])
+    item = conn.execute("select item_id from exception_record where id = %s", (e["id"],)).fetchone()["item_id"]
+    _brief(conn, item, "Keep on watch: trend the cylinder 2 discharge temperature and plan the valve change.")
+    out = options.for_exception(conn, e["id"])
+    k = by_key(out)["watch"]
+    assert k["available"] and k["proposed"] is True, k
+    assert by_key(out)["shelve"].get("unavailable") != "a safety report can't be shelved", by_key(out)["shelve"]
+    if not out["loss"] or not (out["loss"]["oil_bbld"] or out["loss"]["gas_mscfd"]):
+        assert out["recommended"] == "watch", out["reason"]
+
+
 def test_a_gas_smell_is_never_kept_on_watch(conn, report_type):
     e = raise_report(conn, "gas watch", f"Gas smell at the wellhead of {WELLS[2]}", [f"well:{WELLS[2]}"])
     item = conn.execute("select item_id from exception_record where id = %s", (e["id"],)).fetchone()["item_id"]

@@ -858,7 +858,8 @@ def test_a_case_shows_the_log_entries_about_its_event_around_its_window(conn, co
 def test_a_cases_trend_opens_on_the_point_its_event_was_seen_on_with_the_event_marked(conn, compressor, three_sources):
     """Trends step 3: the case's trend is about the case. It opens on the point the finding was seen on, shades the
     event and marks its start with what it was, read from the title; an event still going is shaded to the window's
-    end and says so."""
+    end and says so; a closed one never says it is still going (tour G, G19)."""
+    from fuzer.core import clock
     from fuzer.core.findings import Finding
     from fuzer.ops import around
 
@@ -871,8 +872,28 @@ def test_a_cases_trend_opens_on_the_point_its_event_was_seen_on_with_the_event_m
         {"kind": "window", "start": "2026-11-11T03:10", "end": "2026-11-11T09:10", "label": "Step change, still going",
          "tone": "accent"},
         {"kind": "time", "at": "2026-11-11T03:10", "label": "Step change", "tone": "danger"}]
+    conn.execute("update exception_record set state = 'closed', closed_at = now() where id = %s", (step["id"],))
+    closed = around.trend(conn, step["item_id"])["marks"][0]
+    assert closed["label"] == "Step change" and closed["end"] <= clock.now().isoformat(timespec="minutes"), closed
     assert around._what("Low alarm on OK-J01-06 (peak 190.5 psig) from 2026-11-21 00:40") == "Low alarm"
     assert around.trend(conn, 999_999) is None
+    conn.rollback()
+
+
+def test_an_open_report_from_days_ago_opens_its_chart_on_now(conn, compressor, three_sources):
+    """Tour G (G19): case 1266, a field note from Nov 26 dispatched on Dec 1, opened its chart on Nov 26. What a person
+    reported and is still open is going on now: its window reaches now. A rule's event keeps its own window."""
+    from datetime import timedelta
+
+    from fuzer.core import clock
+    from fuzer.core.findings import Finding
+    from fuzer.ops import around
+
+    seen = (clock.now() - timedelta(days=5)).isoformat(timespec="minutes")
+    note = raise_exception(conn, "upset_x", "NOTE-OLD", "Gauge glass dirty on 20-K-2001", "messages",
+                           refs=[compressor["equipment"]], finding=Finding("test", "external", start=seen))
+    a, b, _ = around.window(conn, note["item_id"])
+    assert a <= clock.wall(seen) and b >= clock.now() - timedelta(minutes=1), (a, b)
     conn.rollback()
 
 

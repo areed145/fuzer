@@ -64,7 +64,7 @@ NOTICED_TOPICS = {
     "Coupling guard bolt missing on {tag} ({what})": None,
     "Weeping bonnet flange on {tag} ({what})": "leak",
     "Local gauge downstream of {tag} ({what}) reads higher than the DCS": "gauge",
-    "Small drip from the drain valve beside {tag} ({what})": "leak",
+    "Small drip from the drain valve beside {tag} ({what})": "drain",
     "Corroded flange bolting on {tag} ({what})": "corrosion",
     "Weeping stem packing on {tag} ({what})": "leak",
     "Position indicator on {tag} ({what}) disagrees with the DCS": "position",
@@ -72,7 +72,7 @@ NOTICED_TOPICS = {
     "Corrosion under insulation suspected on {tag} ({what})": "corrosion",
     "Local outlet temperature gauge on {tag} ({what}) reads higher than the DCS": "temperature",
     "Level in the sight glass on {tag} ({what}) disagrees with the DCS": "level",
-    "Small drip from a drain valve on {tag} ({what})": "leak",
+    "Small drip from a drain valve on {tag} ({what})": "drain",
     "Loose cable gland and missing cover bolt on {tag} ({what})": "electrical",
     "Local display on {tag} ({what}) reads higher than the DCS": "gauge",
     "Weeping impulse line fitting at {tag} ({what})": "leak",
@@ -97,6 +97,17 @@ def test_the_fields_reply_answers_what_it_was_asked():
             assert word in sample_crew._note(sample_crew.DONE_NOTES, {"title": title}, k, "note")
     for topic in {t for t in NOTICED_TOPICS.values() if t} | {"glass"}:
         assert topic in sample_crew.DONE_NOTES, topic
+    # tour G (F4): a cable gland on a vibration transmitter was answered with a stethoscope, and a follow-up that
+    # said "No leaks at the bonnet or flanges; position indicator ..." with "depressurise the line to remake the joint"
+    for title, topic in (("Loose cable gland and missing cover bolt on 20-VT-2305A (Vibration Transmitter)", "electrical"),
+                         ("Follow-up: No leaks at the bonnet or flanges; position indicator matches the DCS on "
+                          "69-HCV-1004 failed", "position"),
+                         ("Small drip from a drain valve on 10-LT-2004 (Export Surge Drum Liquid Level)", "drain")):
+        assert sample_crew._topic({"title": title}) == topic, title
+        for k in range(10):
+            for notes in (sample_crew.DONE_NOTES, sample_crew.COULD_NOT_NOTES):
+                said = sample_crew._note(notes, {"title": title}, k, "x")
+                assert "stethoscope" not in said and "remake the joint" not in said, (title, said)
 
 
 def test_only_a_project_whose_bundle_asks_gets_a_crew(conn):

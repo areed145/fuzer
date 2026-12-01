@@ -1,5 +1,7 @@
 """Entities and records: counts, search, refs, an entity with its sources, record history, the ontology and the review queue."""
 
+import itertools
+import re
 from collections import defaultdict
 from datetime import date
 
@@ -164,7 +166,7 @@ def _search(conn, pack: Pack, q: str, kinds: list[str] | None, limit: int):
         keys.append(tag)
     if well := pack.wells.parse(q):
         keys.append(well)
-    params |= {"keys": keys, "like": f"%{q}%", "prefix": f"{q}%", "fields": list(SEARCH_FIELDS), "probe": limit * 10}
+    params |= {"keys": keys, "likes": _likes(q), "prefix": f"{q}%", "fields": list(SEARCH_FIELDS), "probe": limit * 10}
     # With a kind filter, filter before the early stop so it can't fill up on other kinds.
     kf = "and fuzer_id in (select fuzer_id from entity where kind = any(%(kinds)s))" if kinds else ""
     return conn.execute(
@@ -172,11 +174,11 @@ def _search(conn, pack: Pack, q: str, kinds: list[str] | None, limit: int):
         with hits as (
             (select fuzer_id, 0 as rank from entity_key where key = any(%(keys)s))
             union all
-            (select fuzer_id, 1 from entity_label where label ilike %(like)s {kf} limit %(probe)s)
+            (select fuzer_id, 1 from entity_label where label ilike any(%(likes)s) {kf} limit %(probe)s)
             union all
-            (select fuzer_id, 1 from crosswalk where source_key ilike %(like)s {kf} limit %(probe)s)
+            (select fuzer_id, 1 from crosswalk where source_key ilike any(%(likes)s) {kf} limit %(probe)s)
             union all
-            (select fuzer_id, 2 from golden where field = any(%(fields)s) and value::text ilike %(like)s {kf}
+            (select fuzer_id, 2 from golden where field = any(%(fields)s) and value::text ilike any(%(likes)s) {kf}
              limit %(probe)s)
         ), best as (
             select fuzer_id, min(rank) as rank from hits group by fuzer_id
@@ -197,6 +199,22 @@ def _search(conn, pack: Pack, q: str, kinds: list[str] | None, limit: int):
 
 
 TOTAL_PROBE = 500  # the most a search counts for "12 of N"
+
+# A word people write either way in a name: "first stage" is the register's "1st Stage" (tour G, G16).
+ORDINALS = {"first": "1st", "second": "2nd", "third": "3rd", "fourth": "4th", "fifth": "5th"}
+ORDINALS |= {v: k for k, v in ORDINALS.items()}
+
+
+def _likes(q: str) -> list[str]:
+    """The patterns a search's text matches a label or field by: the text as typed, and its words in order, joined by
+    anything or nothing, with an ordinal written either way, so "knock out" finds "Knock-out" and "knockout", and
+    "first stage scrubber" finds "1st Stage Suction Scrubber" (tour G, G16)."""
+    words = [w for w in re.split(r"[\s_-]+", q) if w]
+    alts = [[w, *([ORDINALS[w.lower()]] if w.lower() in ORDINALS else [])] for w in words]
+    out = {f"%{q}%"}
+    for combo in itertools.islice(itertools.product(*alts), 8):
+        out |= {f"%{'%'.join(combo)}%", f"%{''.join(combo)}%"}
+    return sorted(out)
 
 
 def resolve_ref(conn, pack: Pack, ref: str) -> str | None:

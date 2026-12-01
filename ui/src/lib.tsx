@@ -202,6 +202,16 @@ export function usePhone(): boolean {
   }, () => matchMedia(PHONE).matches, () => false);
 }
 
+/** A long list on a phone (tour G, G21): its first `first` rows, and a button that shows the rest, so a page of
+ * 60 cases or 26 months is not 19 screens long. Every row shows at a wider width. */
+export function usePhoneFirst<T>(rows: T[], first: number, what = "rows"): { shown: T[]; more: ReactNode } {
+  const phone = usePhone();
+  const [all, setAll] = useState(false);
+  if (!phone || all || rows.length <= first) return { shown: rows, more: null };
+  return { shown: rows.slice(0, first),
+    more: <Button size="sm" variant="link" className="phone-first-more" onClick={() => setAll(true)}>Show all {rows.length} {what}</Button> };
+}
+
 export function useDebounced<T>(value: T, ms = 250): T {
   const [v, setV] = useState(value);
   useEffect(() => {

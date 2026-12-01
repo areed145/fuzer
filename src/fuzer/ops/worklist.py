@@ -183,6 +183,11 @@ def _place(conn, rows: list[dict]) -> dict[str, str]:
             r[dim] = found["id"] if found else "none"
             if found:
                 labels[found["id"]] = found["label"]
+    # an entity with no label is called by what the register says of it, never its id (tour G, C8: "fz-equipment-...")
+    if bare := [i for i, label in labels.items() if not label or label == i]:
+        from ..graph.queries.records import called
+
+        labels |= called(conn, bare)
     return labels
 
 
@@ -315,5 +320,8 @@ def rows(conn, state: str = "open", kind=None, stage=None, holder=None, queue=No
         r["take"] = next((s["id"] for s in steps if s.get("id") and not s.get("assignee")
                           and (s.get("role") or "").removeprefix("role:") in mine), None) if r["state"] == "open" else None
         r.pop("_within", None)
-    labels.update({e: e for e in inside if e not in labels})
+    if missing := [e for e in inside if e not in labels]:
+        from ..graph.queries.records import called
+
+        labels.update(called(conn, missing))
     return {"rows": matched[:limit], "total": len(matched), "facets": facets, "labels": labels}

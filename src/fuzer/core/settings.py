@@ -172,8 +172,8 @@ register(
             "rate can raise a tuning proposal", "Work", min=2, max=500),
     Setting("tuning.max_windows", "int", 12, "Windows of history a tuning proposal replays for each value it tries, "
             "newest cases first; caps what one proposal reads from the historian", "Work", min=1, max=200),
-    Setting("closeout.recheck_days", "int", 30, "Days after a real problem is closed out to ask whoever closed it "
-            "whether the fix held; the same failure on the same asset inside this window reopens the case as a repeat",
+    Setting("closeout.recheck_days", "int", 30, "Days after a real problem is closed out as fixed to ask whoever "
+            "closed it whether the fix held (contained or not fixed sends a follow-up instead); the same failure on the same asset inside this window reopens the case as a repeat",
             "Work"),
     Setting("readiness.permit_types", "str", "", "Work types (exception types, comma-separated) that need a valid "
             "permit to work, with its isolations in place, on the job's location before they are dispatched or "

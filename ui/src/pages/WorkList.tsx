@@ -204,7 +204,7 @@ function FilterBar({ board, filters, facets, labels, set }: {
       {pick("stage", "Stage", facets?.stage, (v) => STAGE_LABEL[v] ?? v, "Every stage")}
       {pick("holder", "Held by", facets?.holder, holderLabel, "Anyone")}
       {pick("queue", "Team", facets?.queue, teamLabel, "Every team")}
-      {pick("source", "Source", facets?.source, (v) => v, "Every source")}
+      {pick("source", "Source", facets?.source, detectorName, "Every source")}
       {pick("facility", "Facility", facets?.facility, named("No facility"), "Every facility")}
       {pick("area", "Area", facets?.area, named("No area"), "Every area")}
       {pick("asset", "Asset", facets?.asset, named("No asset"), "Every asset")}

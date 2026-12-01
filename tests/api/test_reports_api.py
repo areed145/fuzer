@@ -94,3 +94,16 @@ def test_a_table_of_several_measures_has_a_column_for_each(okan_db):
                                                            "Source agreement", "Source validity"]
         assert t["rows"] and all(set(r["cells"]) - {"label"} <= {"m0", "m1", "m2", "m3"} for r in t["rows"])
         assert not t["scoped"] and "whole register" in t["note"].lower()
+
+
+def test_a_report_scopes_to_places_with_something_in_them_and_the_daily_report_lists_overdue_on_a_phone(okan_db):
+    """Tour G (G18): Daily operations offered EGP and ESCRAVOS as scopes beside OKAN, the gas plant and terminal the
+    allocation network sells to, with nothing of Okan's in them; and a phone never had its Overdue panel."""
+    from fuzer import api
+
+    with TestClient(api.app) as client:
+        view = client.get("/reports/operations").json()
+        labels = [s["label"] for s in view["scopes"] if s["kind"] == "facility"]
+        assert labels == ["OKAN"], labels
+        overdue = next(p for p in reports.panels(view["definition"]) if p["id"] == "overdue")
+        assert overdue.get("phone", True) is not False

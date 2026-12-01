@@ -222,7 +222,7 @@ def record(conn, pack: Pack, item_id: int, by: str, disposition: str, *, failure
                                       duplicate_of, suggested, by, recheck_at)
         values (%(item_id)s, %(disposition)s, %(failure_mode)s, %(mechanism)s, %(cause)s, %(activity)s, %(outcome)s,
                 %(note)s, %(duplicate_of)s, %(suggested)s, %(by)s,
-                case when %(disposition)s = 'real' then now() + make_interval(days => %(days)s) end)
+                case when %(recheck)s then now() + make_interval(days => %(days)s) end)
         on conflict (item_id) do update set disposition = excluded.disposition, recheck_at = excluded.recheck_at, failure_mode = excluded.failure_mode,
             mechanism = excluded.mechanism, cause = excluded.cause, activity = excluded.activity,
             outcome = excluded.outcome, note = excluded.note, duplicate_of = excluded.duplicate_of,
@@ -231,7 +231,10 @@ def record(conn, pack: Pack, item_id: int, by: str, disposition: str, *, failure
         """, {"item_id": item_id, "disposition": disposition, "failure_mode": failure_mode, "mechanism": mechanism,
               "cause": cause, "activity": activity, "outcome": outcome, "note": (note or "").strip() or None,
               "duplicate_of": duplicate_of, "suggested": Jsonb(suggested or {}), "by": by,
-              "days": int(settings.get(conn, "closeout.recheck_days"))}).fetchone()
+              "days": int(settings.get(conn, "closeout.recheck_days")),
+              # a fix that held is asked after; contained or not fixed has no fix yet, and its follow-up carries it
+              # (tour G, G20: a Not fixed close scheduled "Re-check: did the fix hold?")
+              "recheck": disposition == "real" and outcome not in FOLLOWS}).fetchone()
     from . import watch  # a case raised from the watch's proposal: the verdict counts for or against it (P3.11d)
 
     watch.on_closeout(conn, item_id, disposition, by)
@@ -322,7 +325,9 @@ def _send_to_field(conn, item: dict, by: str, to: str, note: str | None) -> int:
     case = conn.execute("select subjects, priority from work_item where id = %s", (item["id"],)).fetchone()
     e = exceptions.raise_(conn, FIELD_FOLLOW_UP, f"follow-up:{item['id']}", f"Follow-up: {item['title']}", by,
                           refs=list(case["subjects"] or []), priority=case["priority"],
-                          finding=findings.external(by, {"follows up": f"case {item['id']}",
+                          # who asked it and what is left, so the case reads "Demo account reported this: ... Left
+                          # to do: ...", never "Another system found this" without the close-out's note (tour G, G20)
+                          finding=findings.external(by, {"Reported by": by, "follows up": f"case {item['id']}",
                                                          **({"left to do": note} if note else {})}))
     row = exceptions.dispatch(conn, e["id"], by, to, note or f"Follow up case {item['id']}: {item['title']}")
     conn.execute("update work_item set payload = coalesce(payload, '{}'::jsonb) || %s where id = %s",

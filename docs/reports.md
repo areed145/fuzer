@@ -98,11 +98,15 @@ Daily operations takes the daily report's place: `#/reports?day=<day>` opens it 
 into its header. `#/reports?report=<template:period>` opens the regulatory report on `#/regulatory`. Scorecard's
 analyses are `view` panels on the report they belong to, and `#/scorecard` opens Production and deferment. Most are wide tables
 made for a desk, so they are left out on phones (`phone: false`); Plan against actual's backlog burn and accounts fit a
-phone and show there, so the planner's phone has every section of it.
+phone and show there, so the planner's phone has every section of it: on a phone their tables show the latest months
+first and the rest behind Show all. Daily operations' Overdue cases show on a phone beside In the field, since the
+field supervisor reads both there.
 
 ### Scope and window
 
 The scope is an entity from the register; every measure and row set answers for it and rolls up what is beneath it.
+The picker offers only a facility or area that holds something (a sales point or a terminal the register names but
+nothing sits in would answer every panel with nothing, `ops/report_pages.scopes`).
 The window is named: `1d`, `7d`, `30d`, `90d`, `qtd`, `ytd`, ending on `at` (a day; when left out, today, or the last
 production day for a report whose window says `at: production_day`). Both live in
 the URL, so a link opens what the sender saw: `#/reports/work?scope=fz-...&window=30d&at=2026-11-23`.

@@ -19,6 +19,7 @@ from ..core import roles as vocabulary
 # A process model variable -> its role. `(unit type, variable)` where the unit's type changes the meaning.
 VARIABLE_ROLE = {
     "suction_pressure": "suction_pressure", "discharge_pressure": "discharge_pressure",
+    "station_discharge_pressure": "discharge_pressure",
     "interstage_pressure": "interstage_pressure", "lube_pressure": "lube_oil_pressure",
     "vessel_pressure": "pressure", "production_header_pressure": "pressure", "pressure": "pressure",
     "whp": "wellhead_pressure", "casp": "casing_pressure",

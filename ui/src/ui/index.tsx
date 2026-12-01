@@ -256,9 +256,18 @@ export function Badge({ tone = "muted", mono, ...props }: Omit<HTMLAttributes<HT
 /** What went wrong, in the one error style and announced to screen readers. Renders nothing without a message. Use it
  * instead of a paragraph with an error class. */
 export function ErrorText({ children, inline = false }: { children?: ReactNode; inline?: boolean }) {
+  const ref = useRef<HTMLElement>(null);
+  // An error that lands just under what is in view, as a press's answer does at a card's foot, is scrolled up into
+  // view, clear of a phone's bottom bar (html's scroll-padding); one far down the page is left where it is (tour G, G21).
+  useEffect(() => {
+    const el = ref.current;
+    if (!el?.scrollIntoView) return;
+    const r = el.getBoundingClientRect();
+    if (r.bottom > innerHeight - 80 && r.top < innerHeight + 160) el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [children]);
   if (!children) return null;
   const Tag = inline ? "span" : "p";
-  return <Tag role="alert" className="ui-error">{children}</Tag>;
+  return <Tag ref={ref as Ref<HTMLParagraphElement & HTMLSpanElement>} role="alert" className="ui-error">{children}</Tag>;
 }
 const classes = (flags: Record<string, boolean | undefined>) => Object.keys(flags).filter((name) => flags[name]).join(" ") || undefined;
 

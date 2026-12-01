@@ -3,7 +3,7 @@
 schema: 1
 key: operations
 title: Daily operations
-version: 1
+version: 2
 for: [IOC shift lead, operations manager, field supervisor]
 scope:
   kinds: [facility, area]
@@ -43,4 +43,4 @@ rows:
   - id: field
     panels:
       - {id: in-field, type: cases, size: 2, title: In the field, filter: {stage: field, sort: due}, limit: 6}
-      - {id: overdue, type: cases, size: 2, title: Overdue, filter: {overdue: true, sort: due}, limit: 6, phone: false}
+      - {id: overdue, type: cases, size: 2, title: Overdue, filter: {overdue: true, sort: due}, limit: 6}
