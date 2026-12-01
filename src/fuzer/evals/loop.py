@@ -285,6 +285,8 @@ def _bring(conn, how: dict) -> str:
 
         o, today = how["obligation"], date.fromisoformat(operations.as_of(conn))
         period = reports.period_of(today.replace(day=1) - timedelta(days=1))
+        if reports.latest(conn, o["template"], period):  # on the 1st, the month's report type already drafted it
+            period = reports._shift(period, -1)
         due_days = (today + timedelta(days=5) - date.fromisoformat(f"{reports._shift(period, 1)}-01")).days + 1
         reports.set_obligation(conn, o["name"], o["template"], BY, regulator=o.get("regulator"), due_days=due_days,
                                lead_days=30, draft_ahead=False)
