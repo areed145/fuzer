@@ -83,7 +83,7 @@ def entity_summary_generate(fuzer_id: str, by: str = "anonymous", conn=Depends(g
         with usage.person():
             out = summary.write(conn, fuzer_id, by)
     except (RuntimeError, *llm.provider_errors("agents")) as e:
-        raise HTTPException(502, f"The summary could not be written: {e}") from None
+        raise HTTPException(502, llm.failed("The summary can't be written", e)) from None
     if out is None:
         raise HTTPException(404, "unknown fuzer_id")
     return {"summary": out, "written": True}

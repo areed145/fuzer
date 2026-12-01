@@ -81,8 +81,15 @@ def test_a_missing_brief_says_why(conn, classes):
     down = _case(conn, "machine_trip", "unit-co")
 
     def unreachable(q):
-        raise RuntimeError("no API key")
-    assert "could not be reached: no API key" in brief.prepare(conn, down, unreachable)["missing"]
+        raise RuntimeError("Anthropic authentication failed: Error code: 401 - {'type': 'authentication_error', "
+                           "'message': 'invalid x-api-key'}, 'request_id': 'req_011Cha'")
+    # the reason is said plainly; the error goes to the server log, never the page (tour G1)
+    assert brief.prepare(conn, down, unreachable)["missing"] == "the specialist could not be reached"
+    assert brief.view(conn, down)["entry"]["missing"] == "the specialist could not be reached"
+    kept = _case(conn, "machine_trip", "unit-co")  # one kept with the error's text before that
+    brief._record(conn, {"id": kept}, "agent:x", {"missing": "the pipelines-commercial specialist could not be "
+                                                             "reached: ('Anthropic authentication failed: Error code: 401')"})
+    assert brief.view(conn, kept)["entry"]["missing"] == "the specialist could not be reached"
 
     capped = _case(conn, "machine_health", "unit-co")
     settings.set(conn, "agents.case_cap_usd", 0.2, by="test")

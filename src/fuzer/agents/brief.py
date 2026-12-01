@@ -35,6 +35,7 @@ process is waiting on go first and briefs fill the idle time; the per-brief budg
 """
 
 import json
+import logging
 import re
 from datetime import datetime, timedelta
 
@@ -51,6 +52,9 @@ TIERS = {"5min": timedelta(minutes=30), "30min": timedelta(minutes=30), "hourly"
          "6h": timedelta(hours=6), "daily": timedelta(days=1)}
 DEFAULT_TIER = timedelta(hours=6)
 _JSON = re.compile(r"```json\s*(\{.*?\})\s*```", re.DOTALL)
+log = logging.getLogger(__name__)
+# why a case has no brief when its specialist's model call failed: the error goes to the server log, never the page
+UNREACHED = "the specialist could not be reached"
 
 
 # A unit at a station a pipeline or one of its segments starts from pumps into that line, so it is on the line for a
@@ -204,9 +208,9 @@ def prepare(conn, item_id: int, ask=None, now: datetime | None = None) -> dict:
     conn.commit()
     try:
         answer = ask(prompt(item, pack, gaps, learned))
-    except Exception as e:  # the case still needs a person; the reason goes on it
-        return _record(conn, item, actor, {"missing": f"the {pack['owner']} specialist could not be reached: {e}",
-                                           **when})
+    except Exception:  # the case still needs a person; the reason goes on it in plain words (tour G1)
+        log.exception("the %s specialist could not brief case %s", pack["owner"], item_id)
+        return _record(conn, item, actor, {"missing": UNREACHED, **when})
     led = ledger.record(pack["owner"], answer)
     # what a tool it called said it can't say (a source not loaded) is kept on the case too (P6.6)
     _undetermined(conn, item, actor, [t["undetermined"] for t in answer.get("tools") or [] if t.get("undetermined")])
@@ -264,6 +268,8 @@ def view(conn, item_id: int) -> dict:
     entry = latest(conn, item_id)
     v = conn.execute("select actor, at, data from work_event where item_id = %s and kind = %s order by id desc limit 1",
                      (item_id, VERDICT)).fetchone()
+    if entry and "could not be reached" in str(entry.get("missing")):  # kept with the error's text before tour G1
+        entry = {**entry, "missing": UNREACHED}
     return {"expected": item["type"] in briefed_types() or entry is not None, "due": due(dict(item)).isoformat(),
             "entry": entry, "verdict": {"by": v["actor"], "at": v["at"].isoformat(), **v["data"]} if v else None}
 

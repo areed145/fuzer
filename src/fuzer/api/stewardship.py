@@ -361,7 +361,9 @@ def run_proposals(body: ProposeIn, conn=Depends(get_conn)):
         return plain(props.propose(conn, kinds=kinds, limit=body.limit, force=body.force))
     except _proposal_errors() as e:
         conn.rollback()
-        raise HTTPException(502, f"Claude could not be asked: {e}") from e
+        from ..core import llm
+
+        raise HTTPException(502, llm.failed("Claude can't be asked", e)) from e
 
 
 def _after_accept(conn, out: dict, by: str) -> dict:

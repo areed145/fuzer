@@ -15,6 +15,7 @@ The agent worker drafts when it has no agent step or case brief to write, when `
 """
 
 import json
+import logging
 import re
 
 from . import ledger, shortfalls, skill_versions
@@ -97,8 +98,9 @@ def prepare(conn, skill: str, ask=None) -> dict:
         from . import ask_sync as ask
     try:
         answer = ask(prompt(skill, s["owner"], live["playbook"], s["shortfalls"]))
-    except Exception as e:
-        return {"skill": skill, "missing": f"the {s['owner']} specialist could not be reached: {e}"}
+    except Exception:  # the error goes to the server log, not the page (tour G1)
+        logging.getLogger(__name__).exception("the %s specialist could not draft %s", s["owner"], skill)
+        return {"skill": skill, "missing": f"the {s['owner']} specialist could not be reached"}
     led = ledger.record(s["owner"], answer)
     got = parse(answer["answer"], s["owner"])
     if not got["playbook"].strip() or got["playbook"].strip() == live["playbook"].strip():

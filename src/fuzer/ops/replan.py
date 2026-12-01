@@ -695,7 +695,7 @@ def approve(conn, exception_id: int, by: str) -> dict:
     done = [plural(len(p["moves"]), "job") + " moved"] + [plural(n, w) + " " + v for n, w, v in (
         (len(queued), "SAP change", "queued"), (len(notices), "notice", "drafted")) if n]
     _did(conn, pc["key"], by, f"{what}: {', '.join(done)}")
-    clear_exception(conn, TYPE, pc["key"], by, reason=f"approved: {plural(len(p['moves']), 'job')} moved")
+    clear_exception(conn, TYPE, pc["key"], by, reason=f"approved: {plural(len(p['moves']), 'job')} moved", closeout="done")
     events.publish(conn, "plan.changed", f"plan_change:{pc['key']}",
                    {"change": "plan change approved", "by": by, "moved": [m["item_id"] for m in p["moves"]],
                     "because": d["say"]})
@@ -923,7 +923,7 @@ def _approve_assign(conn, pc: dict, d: dict, by: str) -> dict:
                  "changed = %s, updated_at = now() where key = %s", (by, Jsonb(plain(p)), Jsonb(_changes(conn, was)),
                                                                     pc["key"]))
     _did(conn, pc["key"], by, f"Approved: {plural(len(booked), 'job')} booked")
-    clear_exception(conn, TYPE, pc["key"], by, reason=f"approved: {plural(len(booked), 'job')} booked")
+    clear_exception(conn, TYPE, pc["key"], by, reason=f"approved: {plural(len(booked), 'job')} booked", closeout="done")
     events.publish(conn, "plan.changed", f"plan_change:{pc['key']}",
                    {"change": "crews booked", "by": by, "booked": [a["item_id"] for a in booked]})
     return change(conn, pc["exception_id"])

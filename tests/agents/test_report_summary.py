@@ -98,6 +98,22 @@ def test_reading_never_calls_a_model_and_a_kept_note_is_not_rewritten(okan_db, m
     assert r["written"] is False and r["summary"]["headline"].startswith("Work and dispatch")
 
 
+@pytest.mark.integration
+def test_a_note_that_cannot_be_written_says_so_plainly(okan_db, monkeypatch, caplog):
+    """Tour G1: a rejected key showed "Error code: 401 ... invalid x-api-key ... request_id" on the Daily report. The page
+    gets one plain sentence; the error goes to the server log."""
+    def rejected(*a, **k):
+        raise RuntimeError("Error code: 401 - {'type': 'error', 'error': {'type': 'authentication_error', "
+                           "'message': 'invalid x-api-key'}, 'request_id': 'req_011ChaQeZoriKSkykQQiy984'}")
+    monkeypatch.setattr(rs.llm, "configured", lambda *a, **k: True)
+    monkeypatch.setattr(rs, "write", rejected)
+    app = FastAPI()
+    app.include_router(commentary.router)
+    r = TestClient(app).post("/reports/work/summary/generate?window=7d&at=2026-11-03&rewrite=true")
+    assert r.status_code == 502 and r.json()["detail"] == "The note can't be written right now; try again later."
+    assert "invalid x-api-key" in caplog.text
+
+
 def test_a_measure_key_reads_as_its_label():
     """P5.26e, #1367: a note never shows a measure key; its cites carry the labels the page shows them by."""
     from fuzer.core.pack import load_pack

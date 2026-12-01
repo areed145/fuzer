@@ -713,6 +713,12 @@ alter table case_disposition add column if not exists held boolean;
 alter table case_disposition add column if not exists held_note text;
 alter table case_disposition add column if not exists held_by text;
 alter table case_disposition add column if not exists held_at timestamptz;
+-- A plan change closes when its planner approves it, done as asked; those approved before it said so got none (tour G2).
+insert into case_disposition (item_id, disposition, note, by, at)
+select e.item_id, 'done', 'approved plan change', c.approved_by, coalesce(c.approved_at, i.closed_at)
+from plan_change c join exception_record e on e.id = c.exception_id join work_item i on i.id = e.item_id
+where c.approved_by is not null and i.state = 'done'
+on conflict (item_id) do nothing;
 create table if not exists case_repeat (
     again      bigint primary key,      -- the case (or re-check) that showed the problem came back
     first      bigint not null,         -- the case reopened as a repeat

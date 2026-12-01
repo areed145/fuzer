@@ -498,10 +498,11 @@ export function Timeline({ it, person, readOnly = false, openedByPerson = true }
         {it.events.filter((e) => !unsaid(e, it.events)).map((e) => {
           const described = describe(e);
           // The brief has its own card above; History says it was written and points there, rather than printing it
-          // a second time (#1071).
+          // a second time (#1071). So does a brief that couldn't be written: its card says why, and its raw times were
+          // printed here (tour G1).
           const brief = !!it.brief?.entry && (e.kind === "agent_result" || e.kind === "completed")
-            && JSON.stringify(e.data ?? {}).includes("what_happened");
-          const t = brief ? <>wrote the specialist brief{" "}<Button variant="link" onClick={() =>
+            && (e.element === "brief" || JSON.stringify(e.data ?? {}).includes("what_happened"));
+          const t = brief ? <>{it.brief?.entry?.missing ? "has no specialist brief" : "wrote the specialist brief"}{" "}<Button variant="link" onClick={() =>
             document.querySelector(".case-brief")?.scrollIntoView({ behavior: "smooth", block: "start" })}>Read it</Button></>
             : e.kind === "created" && !openedByPerson ? <>Case opened{e.data.assignee ? <> for {personName(e.data.assignee)}</> : ""}</>
             : described.text;

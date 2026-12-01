@@ -10,7 +10,7 @@ from fuzer.analysis import trips
 from fuzer.core.exceptions import clear_exception, raise_exception
 from fuzer.core.findings import DETERMINISTIC, Finding, fact
 from fuzer.core.plan import PlanError
-from fuzer.ops import materials, plan, replan, schedule
+from fuzer.ops import disposition, materials, plan, replan, schedule
 from fuzer.ops.plan import _when
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -230,8 +230,11 @@ def _approve(c, trip, job, case):
                      (case["id"],)).fetchone()
     assert said and "Saturday noon" in str(said["data"])
     # the plan change's case is done, and it is not raised again: nothing is held any more
-    e = c.execute("select state from exception_record where id = %s", (pid,)).fetchone()
+    e = c.execute("select state, item_id from exception_record where id = %s", (pid,)).fetchone()
     assert e["state"] != "open"
+    # approving says what the case was, so it asks for no "What it was" (tour G2)
+    assert disposition.get(c, e["item_id"])["disposition"] == "done"
+    assert e["item_id"] not in [m["id"] for m in disposition.missing(c)]
     replan.watch(c)
     assert c.execute("select state from exception_record where id = %s", (pid,)).fetchone()["state"] != "open"
     # P5.23c: Fuzer's change lists what was done to it, when and by whom, and what approving changed; Revert puts the
@@ -309,7 +312,8 @@ def test_auto_assign_proposes_crews_for_unassigned_jobs_with_no_rule_broken_and_
             "select item_id, resource from plan_demand where item_id = any(%s)", (booked,))}
         assert got[left["item_id"]] == "MECH" and got[ndt["item_id"]] == "NDT"
         assert not [r for r in plan_rules.rules(c) if r["breaks"]], "approved, still no rule broken"
-        assert c.execute("select state from exception_record where id = %s", (p["exception_id"],)).fetchone()["state"] != "open"
+        e = c.execute("select state, item_id from exception_record where id = %s", (p["exception_id"],)).fetchone()
+        assert e["state"] != "open" and disposition.get(c, e["item_id"])["disposition"] == "done"
         _the_agent_change_lists_its_steps_and_what_it_changed_and_revert_puts_it_back(c, p, was)
         booked = []
     finally:

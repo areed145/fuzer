@@ -379,7 +379,7 @@ def narrative(conn, pack, d, panel, scope, w) -> dict:
     if listed is None:
         return {"title": "Daily report", "day": day, "status": None, "scoped": True,
                 # what a reader can act on, not the developer command that closes a day (tour D6)
-                "note": f"Not closed yet: the daily close drafts {day}'s report for the ops lead to review.",
+                "note": "Not closed yet: the daily close drafts this day's report for the ops lead to review.",
                 "as_of": day}
     return {"title": "Daily report", "day": day, "status": listed["status"], "version": listed["version"],
             "ok": listed["ok"], "as_of": day, "scoped": True,

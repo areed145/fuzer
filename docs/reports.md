@@ -214,7 +214,9 @@ value it says) read as they did when it was written; once one moves, the note is
 rewritten by the read. A measure key never shows: the text and the citations read as the measure's label.
 Notes are kept in `report_summary`, shared with everyone. The panel's result says `due` when none was ever kept for
 the report's default window ending today: the first visit with AI access to the report's own view writes it. A stale
-note, or any other scope, window or day, shows "Write the note" to someone with AI access and nothing for anyone else.
+note, or any other scope, window or day, shows "Write the note" to someone with AI access and nothing for anyone else. A note
+the model can't write (a rejected key, a busy provider) says so in one plain sentence; the error goes to the server log
+(`core.llm.failed`), never the page.
 
 The daily report's narrative is checked the same way: when the day's facts no longer match the latest version's (late
 records, or a change to what the facts say), the page shows the plain draft of the facts now and names the version;

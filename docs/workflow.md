@@ -284,6 +284,8 @@ role's queue with the role's SLA and escalation (#509); the rest wait for the IO
   is theirs now. On a case still at To dispatch it dispatches the
   event (`ops.exceptions.send_case`), so the case gets a step for whoever it went to and leaves To dispatch; a case
   with no process says who holds it under Waiting on.
+- **A close shows its close-out at once.** The page reads the close-out again as the case closes, whichever action
+  closed it, and a plan change's approval records it as done as asked, so neither asks for **What it was** (tour G2).
 - **Only what was chosen is saved.** An outcome belongs to a real problem: a false alarm, duplicate, data problem or
   log only saves none, whatever the hidden Outcome held. The field's "no leak or damage found" reads as nothing found,
   so the form pre-fills False alarm, not "A real problem / Fixed". A case opened again as a repeat opens its event

@@ -13137,3 +13137,64 @@ for (const [size, viewport] of [["phone", { width: 390, height: 844 }], ["deskto
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   });
 }
+
+for (const [size, viewport] of PHONE_DESK) {
+  test(`P5.31a a close shows the saved close-out, never "Close-out missing" (${size})`, async () => {
+    await page.setViewportSize(viewport);
+    await page.addInitScript(() => localStorage.setItem("fuzer.reviewer", "riley"));
+    await page.route("**/work/people", (route) => route.fulfill({ json: [{ name: "riley", roles: ["ops_lead"] }] }));
+    const open = { id: 21, title: "Small drip from the drain valve", type: "message_report", state: "open", closed_at: null,
+      subjects: [], created_by: "messages", created_at: "2026-11-30T10:24:00Z", events: [], processes: [], payload: { exception_id: 7 } };
+    let item = open;
+    await page.route("**/work/items/21", (route) => route.fulfill({ json: item }));
+    await page.route("**/work/items/21/options", (route) => route.fulfill({ json: caseOptions() }));
+    const vocabulary = { dispositions: { real: "A real problem", false_alarm: "False alarm" }, outcomes: {}, failure_modes: {},
+      mechanisms: {}, causes: {}, activities: {} };
+    let record = null;
+    await page.route("**/work/items/21/closeout", async (route) => {
+      if (route.request().method() === "POST") {
+        record = { item_id: 21, disposition: "false_alarm", by: "riley", at: "2026-11-30T10:47:00Z" };
+        item = { ...open, state: "done", closed_at: "2026-11-30T10:47:00Z" };
+        return route.fulfill({ json: { ...record, item } });
+      }
+      // a busy server: the read after the close takes a moment
+      if (record) await new Promise((r) => setTimeout(r, 1500));
+      return route.fulfill({ json: { item_id: 21, record, vocabulary, repeats: [], equipment: false, suggestion: { from: "words" } } }).catch(() => {});
+    });
+    await page.goto(`${url}/#/cases/21`);
+    await page.getByRole("button", { name: "Close out", exact: true }).click();
+    await page.evaluate(() => {
+      window.__missing = false;
+      new MutationObserver(() => { if (document.body.innerText.includes("Close-out missing")) window.__missing = true; })
+        .observe(document.body, { childList: true, subtree: true, characterData: true });
+    });
+    await page.locator(".closeout-form").getByLabel("What it was").selectOption("false_alarm");
+    await page.locator(".closeout-form").getByRole("button", { name: "Close the case" }).click();
+    await page.locator(".closeout-done").getByText("False alarm").waitFor();
+    assert.equal(await page.evaluate(() => window.__missing), false, "the close-out read before the close is not shown after it");
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    assert.deepEqual(errors, []);
+  });
+}
+
+for (const [size, viewport] of PHONE_DESK) {
+  test(`P5.31a a brief that couldn't be written says so once, with no error text or raw times (${size})`, async () => {
+    await page.setViewportSize(viewport);
+    const entry = { missing: "the specialist could not be reached", due: "2026-12-01T05:00:00+00:00", at: "2026-12-01T04:40:12.5+00:00" };
+    await page.route("**/work/items/544", (route) => route.fulfill({ json: { id: 544, title: "HR-PL-001 pig run anomaly",
+      type: "pig_run_anomaly", state: "open", closed_at: null, subjects: [], created_by: "rules", created_at: "2026-10-20T00:00:00Z",
+      processes: [], payload: {}, brief: { expected: true, due: entry.due, verdict: null, entry },
+      events: [{ id: 1, kind: "agent_result", actor: "agent:pipelines-commercial", element: "brief", at: "2026-12-01T04:40:12Z",
+        data: { step: "brief", data: { brief: entry } } }] } }));
+    await page.goto(`${url}/#/cases/544`);
+    const card = page.locator(".case-brief");
+    await card.getByText("No brief: the specialist could not be reached.").waitFor();
+    const history = page.locator(".timeline");
+    await history.getByText("has no specialist brief").waitFor();
+    const text = await page.locator("main").innerText();
+    assert.doesNotMatch(text, /\d{4}-\d{2}-\d{2}T|Error code|x-api-key/);
+    assert.equal(await page.getByText("could not be reached").count(), 1, "said once, on its card");
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    assert.deepEqual(errors, []);
+  });
+}

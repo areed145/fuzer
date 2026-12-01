@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import logging
 import math
 import os
 import time
@@ -197,6 +198,13 @@ def _async_client(scope: str, *, timeout: float | None):
     if selected == "azure_openai":
         kwargs["base_url"] = endpoint
     return AsyncOpenAI(**kwargs)
+
+
+def failed(what: str, error: BaseException) -> str:
+    """What a page says when a model call for `what` failed (tour G1): one plain sentence, never the exception, its
+    status code or request id. The error itself goes to the server log."""
+    logging.getLogger(__name__).error("%s: the model call failed", what, exc_info=error)
+    return f"{what} right now; try again later."
 
 
 def provider_errors(scope: str = "llm") -> tuple[type[BaseException], ...]:
