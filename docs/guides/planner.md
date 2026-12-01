@@ -61,7 +61,8 @@ stock or an order due in time covers every line.
 !!! tip "Reading the flags on a bar"
 
     **clash** (red): another job on the same asset at the same time, a person booked twice, or two jobs whose permits
-    must not run side by side. **bundle** (green): the job falls near a shutdown of its area and could be done in
+    must not run side by side. A field operator's look on the asset (a check sent to them) is no clash with the work
+    on it; the job's readiness reads **Clash** with what it clashes with, or **No clash**. **bundle** (green): the job falls near a shutdown of its area and could be done in
     it. **parts short**: a part reserved on the job's own work order is not covered by stock; open the job to read
     which under **Spares**. A job with no order has no parts to be short of. **shutdown**: the
     job needs the unit down, so it counts in production at risk and holds back trips and upsets on that unit while it
@@ -159,9 +160,11 @@ breaks it. Untick a rule to switch it off (it stays, and marks nothing); **Remov
 
 A job is named as Plan shows it: its title in words, loosely (each word you type is in the title, in any case;
 "the", "job" and the like are skipped, and initials stand for the words they start, so **the crude cooler PM** is
-Preventive maintenance crude cooler), a turnaround's activities among them, or an activity, an SAP order or a
-schedule. Words that match more than one job are refused, naming each with its SAP order
-to type instead. A resource is named by its code, its kind (crane) or a word of its name (fitters). Anything else is
+Preventive maintenance crude cooler, and a word for what a tag in the title is stands for the tag, so **retube the
+exchanger bundle before box up and couple the compressor** names the 20-E-2350A retube and the 20-K-2200B box-up when
+the register classes them a heat exchanger and a compressor), a turnaround's activities among them, or an activity, an
+SAP order or a schedule. Words that match more than one job are refused, naming each with its SAP order
+to type instead. A rule already there, however it is typed, is refused, naming it. A resource is named by its code, its kind (crane) or a word of its name (fitters). Anything else is
 not guessed at: Fuzer says which forms it reads.
 
 ### Auto-assign
@@ -191,7 +194,8 @@ with no feed on the flow network, while the contract runs: its daily volume for 
 
 The card reads one set of outages three ways:
 
-- **By customer**: each customer an outage hits, what it loses over the 90 days in dollars and barrels (a contract's
+- **By customer**: each customer an outage hits (and, at no loss, one whose contract starts just after it or ended
+  just before), what it loses over the 90 days in dollars and barrels (a contract's
   hours counted once where two outages overlap), and the outages, each with what it alone takes from that customer
   (the volume its customer notice says). A customer hit at two or more separate times is
   flagged "hit 2 times": the shipper who would otherwise find out by complaining.
@@ -221,7 +225,8 @@ Pick another window and say why; a typed constraint works the windows out again.
 move the outage there (the schedule starts then and is levelled from there); it then queues SAP's schedule changes for
 you where its jobs are SAP orders, drafts a notice to each crew and person on it and to each customer it hits (its
 history says how many of each), and to a customer whose contract it would hit but that starts just after the window or
-ended just before it: it loses nothing if the outage keeps to its times, and the window's reasons say so. A window that
+ended just before it: it loses nothing if the outage keeps to its times, and the notice and the window's reasons
+say so, with how many hours lie between. Every outage can have windows proposed, one that hits no one today too. A window that
 hits no running contract costs the customers nothing, and its recommendation says why, and keeps your pick against Fuzer's recommendation with the other
 choices between options. Fuzer's proposal and each person's pick are on the case's history. Revert puts the schedule
 back where it was planned.

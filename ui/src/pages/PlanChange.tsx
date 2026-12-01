@@ -17,10 +17,12 @@ const ms = (at: string) => new Date(at).getTime();
 /** A plan change on its case (P5.21): what broke, the plan levelled again around it as a before and after Gantt with
  * the reason for each move, the finish, deferred oil and overloads before and after, and the constraints the planner
  * types to work it out again. */
-export function CasePlanChange({ id, person, readOnly }: { id: number; person: string; readOnly: boolean }) {
+export function CasePlanChange({ id, person, readOnly, onDone }:
+  { id: number; person: string; readOnly: boolean; /** the case reads again: approving or reverting changes its outcome */ onDone?: () => void }) {
   const pc = useAsync(() => api.planChangeOf(id), [id]);
   if (!pc.data) return <Status of={pc} />;
-  return <PlanChangeCard c={pc.data} person={person} readOnly={readOnly} put={pc.put} />;
+  return <PlanChangeCard c={pc.data} person={person} readOnly={readOnly}
+    put={(c) => { pc.put(c); if (c.state !== pc.data?.state) onDone?.(); }} />;
 }
 
 function PlanChangeCard({ c, person, readOnly, put }:
@@ -65,7 +67,7 @@ function PlanChangeCard({ c, person, readOnly, put }:
       {c.state === "reverted" && <Text as="p">Reverted by <Actor who={c.reverted_by ?? ""} /> {when(c.reverted_at)}.</Text>}
       {c.state === "approved" && !readOnly && c.changed.length > 0 && <Line wrap>
         <Button variant="secondary" disabled={!!a.busy || !person} onClick={async () => (await confirmDialog(
-          `Put back the ${c.changed.length === 1 ? "change" : `${c.changed.length} changes`} it made? SAP changes not yet sent are dropped.`,
+          `Put back ${c.put_back ? `the ${c.put_back} it changed` : "what it changed"}? SAP changes not yet sent are dropped.`,
           { confirm: "Revert", danger: true })) && a.run("revert", () => api.planChangeRevert(c.exception_id, person), put)}>Revert</Button>
       </Line>}
       {c.history.length > 0 && <History history={c.history} />}

@@ -226,14 +226,24 @@ def test_an_outage_ending_as_a_contract_starts_still_tells_its_customer(c):
         c.commit()
     [near] = w["next_to"]
     assert near["contract"] == "HR-TML-201" and near["customer"] == "Northgate Crude Marketing" and near["starts"]
-    assert any(r.startswith("HR-TML-201 not running then, but starts ") and r.endswith(
-        "just after: Northgate Crude Marketing is told") for r in w["reasons"])
+    # tour I, I8: how long after it ends, not "just after" for a contract that starts the next day
+    assert any(re.fullmatch(r"HR-TML-201 not running then, but starts .+, \d+ hours? after it ends: "
+                            r"Northgate Crude Marketing is told", r) for r in w["reasons"]), w["reasons"]
     got = replan.approve(c, pc["exception_id"], "pat")
     c.commit()
     try:
         [notice] = [n for n in got["notices"] if n["audience"] == "customer"]
         assert notice["name"] == "Northgate Crude Marketing"
-        assert "HR-TML-201 (" in notice["text"] and "lose nothing if it keeps to these times" in notice["text"]
+        # tour I, I8: a plain sentence, not "Your contracts it takes down the supply of, ..."
+        assert re.search(r"HR-TML-201 \(.+\) at F1-FT-6010 starts .+, after the outage ends: no loss if the times "
+                         r"hold\.", notice["text"]), notice["text"]
+        assert "supply of" not in notice["text"]
+        # tour I, H7: Outages by customer still lists it under Northgate, at no loss, and it can be moved again
+        got_out = outages.outages(c)
+        [north] = [x for x in got_out["by_customer"] if x["customer"] == "Northgate Crude Marketing"]
+        assert tank in north["outages"] and north["lost"][tank] == {"volume_bbl": None, "usd": None}
+        [o] = [o for o in got_out["outages"] if o["key"] == tank]
+        assert not o["hits"] and [h["contract"] for h in o["next_to"]] == ["HR-TML-201"]
         nobody = [p for p in outages.outages(c)["by_person"] if p["who"] is None]
         assert nobody and nobody[0]["name"] == "No one booked" and tank in nobody[0]["outages"]
     finally:

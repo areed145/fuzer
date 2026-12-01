@@ -224,10 +224,11 @@ role's queue with the role's SLA and escalation (#509); the rest wait for the IO
   trip, with its share where parallel trains carry the rest), else the pack's share for a process upset still going
   (`upsets.rate_at_risk_share`, the assumption an upset's value uses). A report of a smell or a drip, or a
   notification, has no measured link to production: it says what is behind it if it stops and that what it defers is
-  not known. When: the operator queue's SLA for a dispatch; for a ride along, a field operator already sent to or on
-  site at the same asset (riding along sends it to them, and their job is not a clash), else the next scheduled plan
+  not known. When: the operator queue's SLA for a dispatch; for a ride along, the next scheduled plan
   item under way or starting on the same equipment (its assets or what they are part of, short of the area, which can
-  be half a plant) within `options.window_days`; the area's next turnaround or shutdown, at most
+  be half a plant) within `options.window_days`, never another field job (the field's case on the asset is linked to
+  add this one to), done by a crew that does the trade the case's words need, and not after the case is due (a
+  hazard's hour, or its type's due policy); the area's next turnaround or shutdown, at most
   `exceptions.max_shelve_days`, for a shelf, never offered on a safety report (gas, a smell, fire or smoke, a leak,
   someone hurt, in its title, the message or the field's notes, #1408), nor when what was reported is past or heading
   past a limit, or weeps or drips, with production behind it (#1381); the engineer queue's
@@ -255,7 +256,10 @@ role's queue with the role's SLA and escalation (#509); the rest wait for the IO
   fire, smoke) opens High priority and due an hour from its report, and every later step keeps that hour: the
   dispatch, the take and the IOC's close once the field is back (`messages.hold_hour`; the work tick holds every open
   one to it, `messages.hold_hours`, so one reported earlier is held too). Past the hour its step is overdue and
-  escalates, staying in its own queue, and it leads the ops lead's My work wherever it waits. The field's queue marks
+  escalates, staying in its own queue, and it leads the ops lead's My work wherever it waits. Its history says the due
+  change is Fuzer's and the escalation names that hour, not the role's SLA ("Field check was due Dec 1, 12:43 PM (a
+  hazard to people: due an hour from the report)", tour I, I2); any due date set on a case is said that way when its
+  step escalates. Every agent on a case reads as Fuzer, never by its name (tour I, H9). The field's queue marks
   it High, and its Options say it is done by the hour with a high risk of waiting. Until it is sent it leads the IOC's
   My work, ahead of every other case waiting to be dispatched (`waiting_on_you.first` on `GET /work/counts`). A report added with **Add to that job** is part of what the field is asked
   ("Also reported: …").
@@ -297,6 +301,8 @@ role's queue with the role's SLA and escalation (#509); the rest wait for the IO
   with no process says who holds it under Waiting on.
 - **A close shows its close-out at once.** The page reads the close-out again as the case closes, whichever action
   closed it, and a plan change's approval records it as done as asked, so neither asks for **What it was** (tour G2).
+  A published report (the daily report, a shift's handover) asks for no close-out at all and is never counted as
+  missing one (`ops.disposition.needed`, tour I, I1).
 - **Only what was chosen is saved.** An outcome belongs to a real problem: a false alarm, duplicate, data problem or
   log only saves none, whatever the hidden Outcome held. The field's "no leak or damage found" reads as nothing found,
   so the form pre-fills False alarm, not "A real problem / Fixed". A case opened again as a repeat opens its event
@@ -338,8 +344,9 @@ role's queue with the role's SLA and escalation (#509); the rest wait for the IO
   **Try again**, which runs it now (or gives a person's step back to the agent that failed it); a specialist brief
   that could not be written says "Brief failed, retrying" with the same button. A page never shows the error, its
   status code or request id, which worker ran the step or which try it was: those are in the server log.
-- **SAP notifications done in the field** close with their case and are held, not raised again, while SAP shows the
-  status they had when the field closed them.
+- **SAP notifications closed here** (done in the field, or closed out with the case holding them, their own or the
+  trip they joined) close with their case and are held, not raised again as a new case, while SAP shows the status
+  they had when the case closed.
 - **Close-out goes back to the source** (#466, `ops/closeout.py`). When the field reports *done* or *could not do*
   on work another system raised (an SAP notification, or a type a source pack brought), the update for that system
   is drafted: a completion with the field's note and the closed status, or a follow-up record saying what still
@@ -367,7 +374,9 @@ role's queue with the role's SLA and escalation (#509); the rest wait for the IO
   work, which the page links. **Draft the handover** writes the running shift's handover when there is none yet; while
   the shift runs its lines are read from live work each time it is opened (nothing is stored by reading). A handover
   that was acknowledged, or that a later shift's handover replaced, is kept as it was: it takes no notes and no
-  acknowledgement, and one replaced unread says so ("not acknowledged: a later shift's handover replaced it"). A line
+  acknowledgement, and one replaced unread says so ("not acknowledged: a later shift's handover replaced it", and
+  "replaced by a later shift" in the list). The running shift takes no acknowledgement until it ends: it names the shift
+  it took over and where that stands (acknowledged by whom, or waiting, with a link to acknowledge it there). A line
   names its case in its first 60 characters; the case it links has the whole title.
 
 ### The installed app on a phone

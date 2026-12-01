@@ -108,6 +108,18 @@ def test_a_false_alarm_or_duplicate_needs_no_cause_and_a_closed_case_shows_it_is
     conn.commit()
 
 
+def test_a_published_report_asks_for_no_close_out(conn):
+    """Tour I, I1: the published daily report 1720 showed "Close-out missing … What it was: real problem / false
+    alarm". A report a workflow publishes closes with what it published."""
+    report = work.open_case(conn, "daily_report", "Daily report Nov 30", by="reporter")["id"]
+    work.close_case(conn, report, "done", "riley", reason="published")
+    assert disposition.form(conn, PACK, report)["needed"] is False
+    assert report not in {m["id"] for m in disposition.missing(conn)}
+    case = work.open_case(conn, "manual", "Seal leak at P-103", by="ioc-ann")["id"]
+    assert disposition.form(conn, PACK, case)["needed"] is True
+    conn.commit()
+
+
 def test_an_agents_suggestion_pre_fills_the_form(conn):
     case = work.open_case(conn, "manual", "Compressor trip", by="ioc-ann",
                           payload={"closeout_suggestion": {"disposition": "real", "failure_mode": "UST", "cause": "3",
@@ -340,7 +352,8 @@ def test_only_a_fix_is_rechecked_and_a_field_follow_up_says_who_asked_and_what_i
     found = conn.execute("select evidence->'finding'->'items' as i from exception_record where item_id = %s",
                          (after,)).fetchone()["i"]
     said = {i["label"]: i["value"] for i in found}
-    assert said["Reported by"] == "user:demo" and said["Left to do"] == "Change the bonnet gasket at the next shutdown"
+    assert said["Reported by"] == "user:demo" and said["Close-out note"] == "Change the bonnet gasket at the next shutdown"
+    assert "Left to do" not in said  # the note says what was done too (tour I, G20)
     conn.commit()
 
 

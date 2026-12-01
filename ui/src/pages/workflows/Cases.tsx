@@ -131,7 +131,7 @@ export function CasePage({ id, demo = false, closing = false }: { id: number; de
   // closes a job back from the field without opening the step (#1222).
   const closesHere = it.type !== "recheck" && (closed ? it.state === "done"
     : it.processes.every((p) => p.state !== "running" || CLOSES_WITH_CASE.has(p.process_key)));
-  const closeout = closesHere ? <CaseCloseoutCard itemId={it.id} person={person} closed={closed} readOnly={demo} reload={showNow}
+  const closeout = closesHere ? <CaseCloseoutCard itemId={it.id} person={person} closed={closed} outcome={it.outcome} readOnly={demo} reload={showNow}
     startOpen={closing} openItems={(it.checklist ?? []).filter((c) => c.state === "open").length} /> : null;
   // Close out sits with the step it ends, in Waiting on, rather than loose between the cards below it.
   const steps = it.processes.flatMap((p) => p.open.filter((s) => ["user", "agent", "fix"].includes(s.kind)));
@@ -151,7 +151,7 @@ export function CasePage({ id, demo = false, closing = false }: { id: number; de
       {!question && <CaseAround id={it.id} data={around.data} focus={it.title} />}
       <Related about={{ case: it.id }} />
       {it.sources?.filter((x) => x.type === "plan_change" && x.joined_to == null).map((x) =>
-        <CasePlanChange key={x.id} id={x.id} person={person} readOnly={demo} />)}
+        <CasePlanChange key={x.id} id={x.id} person={person} readOnly={demo} onDone={item.reload} />)}
       <CaseWritebacks itemId={it.id} person={person} readOnly={demo} reload={item.reload} />
       <CaseGates id={it.id} />
       {it.processes.map((p) => CLOSES_WITH_CASE.has(p.process_key)

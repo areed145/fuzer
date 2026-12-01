@@ -51,7 +51,7 @@ export function CaseBrief({ it, person, readOnly = false, reload }: {
       )}
       {(e.lessons ?? []).length > 0 && (
         <Text as="div" small><strong>Reviewed lessons it was given</strong>
-          <ul>{(e.lessons ?? []).map((l) => <li key={l.id}>{l.title}{l.by && <> (approved by <Actor who={l.by} />)</>}
+          <ul>{(e.lessons ?? []).map((l) => <li key={l.id}>{say(l.title)}{l.by && <> (approved by <Actor who={l.by} />)</>}
             {l.review_overdue && <> <Badge tone="warn">review overdue</Badge></>}</li>)}</ul>
         </Text>
       )}
@@ -59,7 +59,7 @@ export function CaseBrief({ it, person, readOnly = false, reload }: {
         <Disclosure label={<>Evidence, analysis and similar cases</>}>
           {evidence.length > 0 && <Table density="compact" variant="list">
             <thead><tr><th>Record</th><th>Shows</th></tr></thead>
-            <tbody>{evidence.map((x, i) => <tr key={i}><td className="small"><Markdown text={x.ref ?? ""} /></td><td className="small"><Markdown text={say(x.says ?? "")} /></td></tr>)}</tbody>
+            <tbody>{evidence.map((x, i) => <tr key={i}><td className="small"><Markdown text={say(x.ref ?? "")} /></td><td className="small"><Markdown text={say(x.says ?? "")} /></td></tr>)}</tbody>
           </Table>}
           {analysis.length > 0 && <Table density="compact" variant="list">
             <thead><tr><th>Method</th><th>Result</th></tr></thead>
@@ -67,7 +67,7 @@ export function CaseBrief({ it, person, readOnly = false, reload }: {
           </Table>}
           {similar.length > 0 && <Table density="compact" variant="list">
             <thead><tr><th>Similar case</th><th>What fixed it</th></tr></thead>
-            <tbody>{similar.map((x, i) => <tr key={i}><td className="mono small">{x.case}</td><td className="small">{x.fixed_by}</td></tr>)}</tbody>
+            <tbody>{similar.map((x, i) => <tr key={i}><td className="mono small">{x.case}</td><td className="small">{say(x.fixed_by)}</td></tr>)}</tbody>
           </Table>}
         </Disclosure>
       )}

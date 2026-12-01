@@ -292,8 +292,10 @@ def test_a_field_report_naming_a_gas_test_and_permit_holds_the_dispatch(conn, re
     assert by_key(options.for_exception(conn, e["id"]))["dispatch"]["blockers"][:1] != d["blockers"][:1]
 
 
-def test_an_operator_on_site_at_the_same_asset_is_the_ride_along_not_a_clash(conn, report_type):
-    """#1365: case 1155 recommended a 30-day shelf and flagged a clash with sam, on site at the same transmitter."""
+def test_an_operator_on_site_at_the_same_asset_is_no_visit_and_no_clash(conn, report_type):
+    """#1365: case 1155 flagged a clash with sam, on site at the same transmitter. Tour I, H4: sam's field job was then
+    offered and recommended as "the visit" ("sam, on site for ..."): only planned work is a visit. The field's case is
+    linked, to add this one to, and is no clash."""
     first = raise_report(conn, "gland", "Loose cable gland on 20-TT-2250B", ["tag:20-TT-2250B"])
     options.choose(conn, first["id"], "riley", "dispatch", to="sam")
     ex.report(conn, first["id"], "sam", "on_site")
@@ -301,14 +303,10 @@ def test_an_operator_on_site_at_the_same_asset_is_the_ride_along_not_a_clash(con
     e = raise_report(conn, "erratic", "20-TT-2250B reading erratic", ["tag:20-TT-2250B"])
     out = options.for_exception(conn, e["id"])
     o = by_key(out)
-    w = o["window"]
-    assert w["available"] is True and w["person"] == "sam" and "on site" in w["detail"], w
+    assert o["window"]["available"] is False and "nothing scheduled" in o["window"]["unavailable"], o["window"]
+    assert out["field_case"]["exception"] == first["id"], out["field_case"]
     assert not any("20-TT-2250B" in c and "at the same time" in c for c in o["dispatch"]["clashes"]), o["dispatch"]
-    assert out["recommended"] == "window" and out["reason"].startswith("sam is already there"), out["reason"]
-    chosen = options.choose(conn, e["id"], "riley", "window")
-    conn.commit()
-    held = conn.execute("select assignee from work_item where id = %s", (chosen["event"]["item_id"],)).fetchone()
-    assert held["assignee"] == "sam" and chosen["choice"]["accepted"] is True
+    assert out["recommended"] == "dispatch", out["reason"]
 
 
 def message(conn, exception_id: int, text: str) -> None:
@@ -366,26 +364,19 @@ def test_a_gas_test_and_permit_goes_to_the_ops_lead_and_never_back_to_whoever_re
     assert by_key(options.for_exception(conn, e["id"], viewer=every))["escalate"]["available"] is True
 
 
-def test_a_ride_along_waits_on_what_the_field_said_and_never_rides_a_visit_that_came_back(conn, report_type):
-    """#1381: a ride-along was recommended for a job the field said needs depressurising, onto a visit that had itself
-    come back Could not do."""
-    first = raise_report(conn, "gland 2", "Loose cable gland on 20-TT-2250B", ["tag:20-TT-2250B"])
-    options.choose(conn, first["id"], "riley", "dispatch", to="sam")
-    ex.report(conn, first["id"], "sam", "on_site")
+def test_a_ride_along_waits_on_what_the_field_said(conn, report_type):
+    """#1381: a ride-along was recommended for a job the field said needs depressurising."""
+    start = (datetime.now(UTC) + timedelta(days=2)).replace(microsecond=0)
+    plan.propose(conn, "maintenance", "Clean 20-E-2250B", "planner", start, start + timedelta(hours=8),
+                 refs=["tag:20-E-2250B"], status="scheduled", crew="sam")
     conn.commit()
     e = raise_report(conn, "flange", "Flange bolts loose on 20-TT-2250B", ["tag:20-TT-2250B"])
     options.choose(conn, e["id"], "riley", "dispatch", to="sam")
     ex.report(conn, e["id"], "sam", "could_not_do", "Line still live, needs depressurising before the bolts")
     conn.commit()
     w = by_key(options.for_exception(conn, e["id"]))["window"]
-    assert w["available"] and w["person"] == "sam"
+    assert w["available"] and w["operator"] == "sam"
     assert w["ready"] is False and w["blockers"][0].startswith("Field: waits on depressurising"), w
-    # the visit itself comes back: nobody there to ride along with, even after a note
-    ex.report(conn, first["id"], "sam", "could_not_do", "No access, scaffold down")
-    ex.report(conn, first["id"], "sam", "note", "Will try again tomorrow")
-    conn.commit()
-    w = by_key(options.for_exception(conn, e["id"]))["window"]
-    assert w["available"] is False, w
 
 
 def test_a_message_that_says_it_is_over_is_not_dispatched(conn, report_type):
@@ -403,9 +394,9 @@ def test_a_message_that_says_it_is_over_is_not_dispatched(conn, report_type):
 
 def test_a_ride_along_and_a_dispatch_carry_the_message_as_the_ask(conn, report_type):
     """#1381 (C5): a one-tap ride-along sent "go and have a look"; the field never saw "PT-2001 reading erratic"."""
-    first = raise_report(conn, "gland 3", "Loose cable gland on 20-TT-2250B", ["tag:20-TT-2250B"])
-    options.choose(conn, first["id"], "riley", "dispatch", to="sam")
-    ex.report(conn, first["id"], "sam", "on_site")
+    start = (datetime.now(UTC) + timedelta(days=2)).replace(microsecond=0)
+    plan.propose(conn, "maintenance", "Loose cable gland on 20-TT-2250B", "planner", start,
+                 start + timedelta(hours=8), refs=["tag:20-TT-2250B"], status="scheduled", crew="sam")
     conn.commit()
     e = raise_report(conn, "erratic 2", "20-TT-2250B reading erratic", ["tag:20-TT-2250B"])
     message(conn, e["id"], "20-TT-2250B reading erratic, jumping 73 degF")
@@ -784,10 +775,72 @@ def test_a_ride_along_on_a_work_order_nobody_is_named_on_joins_the_order(conn, r
         assert "Rides along: #20-TT-2250B enclosure door seal torn" in notes, notes
         due = conn.execute("select due from work_item where id = %s", (item,)).fetchone()["due"]
         assert due == start + timedelta(hours=8), due  # by the visit's end (tour G3)
+        # tour I, I3: with the planner adding it to the order, the choice is made: no Options left recommending it
+        after = options.for_exception(conn, e["id"])
+        assert after["applies"] is False and after["why_not"].startswith("it is on the plan for "), after
     finally:
         conn.rollback()
         conn.execute("delete from plan_resource where code = 'MECHX'")
         conn.commit()
+
+
+def test_a_ride_along_goes_only_on_a_visit_whose_crew_does_its_trade(conn, report_type):
+    """Tour I, I7: a gauge ask (20-PT-2101B) rode along on a "Mechanical fitters" seal repair order. A visit done by
+    its crew takes an ask its crew can do: the instrument crew's later visit, or none."""
+    from fuzer.ops import schedule
+
+    e = raise_report(conn, "gauge fogged", "20-TT-2250B local gauge fogged, can't read it", ["tag:20-TT-2250B"])
+    start = (datetime.now(UTC) + timedelta(days=2)).replace(microsecond=0)
+    seal = plan.propose(conn, "maintenance", "Repair seal on 20-E-2250B", "sap", start, start + timedelta(hours=8),
+                        refs=["tag:20-E-2250B"], status="scheduled", source="sap", source_key="4000131")
+    schedule.set_resource(conn, "MECHY", "planner", name="Mechanical fitters", kind="crew", capacity=6,
+                          work_center="MECHY")
+    schedule.set_resource(conn, "INSTY", "planner", name="Instrument technicians", kind="crew", capacity=2,
+                          work_center="INSTY")
+    conn.execute("insert into plan_demand (item_id, resource, quantity) values (%s, 'MECHY', 2)", (seal["id"],))
+    conn.commit()
+    try:
+        w = by_key(options.for_exception(conn, e["id"]))["window"]
+        assert w["available"] is False, w
+        assert w["unavailable"] == "Repair seal on 20-E-2250B: its crew, Mechanical fitters, does no instrument work"
+        later = start + timedelta(days=3)
+        cal = plan.propose(conn, "maintenance", "Calibrate 20-E-2250B instruments", "sap", later,
+                           later + timedelta(hours=8), refs=["tag:20-E-2250B"], status="scheduled", source="sap",
+                           source_key="4000132")
+        conn.execute("insert into plan_demand (item_id, resource, quantity) values (%s, 'INSTY', 1)", (cal["id"],))
+        conn.commit()
+        w = by_key(options.for_exception(conn, e["id"]))["window"]
+        assert w["available"] and w["plan_item"] == cal["id"] and w["crew_name"] == "Instrument technicians", w
+        # a job whose words name no trade goes with the fitters' visit, the first
+        other = raise_report(conn, "door", "20-TT-2250B enclosure door hinge loose", ["tag:20-TT-2250B"])
+        assert by_key(options.for_exception(conn, other["id"]))["window"]["plan_item"] == seal["id"]
+    finally:
+        conn.rollback()
+        conn.execute("delete from plan_resource where code in ('MECHY', 'INSTY')")
+        conn.commit()
+
+
+def test_a_ride_along_after_the_type_wants_it_done_is_not_offered(conn, report_type):
+    """Tour I, I7: a visit three weeks out is no ride-along for work its type wants sooner (an SAP priority's hours)."""
+    from fuzer.core.exceptions import TYPES, ExceptionType
+
+    TYPES["walkdown_check"] = ExceptionType("walkdown_check", "Walkdown check", audience=("ioc", "field"),
+                                            joins=False, due_hours="1:24,2:72")
+    try:
+        e = conn.execute("update exception_record set evidence = evidence || '{\"priority\": \"2\"}' "
+                         "where id = %s returning id",
+                         (raise_report(conn, "rusty", "20-TT-2250B bracket rusty", ["tag:20-TT-2250B"])["id"],)
+                         ).fetchone()
+        start = (datetime.now(UTC) + timedelta(days=20)).replace(microsecond=0)
+        plan.propose(conn, "maintenance", "Clean 20-E-2250B", "planner", start, start + timedelta(hours=8),
+                     refs=["tag:20-E-2250B"], status="scheduled", crew="sam")
+        conn.commit()
+        w = by_key(options.for_exception(conn, e["id"]))["window"]
+        assert w["available"] is False and w["unavailable"].startswith("the next visit, "), w
+        assert "is after it is due" in w["unavailable"], w
+    finally:
+        TYPES["walkdown_check"] = ExceptionType("walkdown_check", "Walkdown check", audience=("ioc", "field"),
+                                                joins=False)
 
 
 def test_a_ride_along_on_a_visit_under_way_is_due_at_its_end(conn, report_type):
@@ -946,3 +999,61 @@ def test_tour_h_another_cases_look_is_no_visit_and_the_briefs_proposal_is_offere
     if out["recommended"] == "dispatch":
         assert "specialist brief proposes “Restart after checks; reliability to review”" in out["reason"], out["reason"]
     assert options._ask(conn, e["id"]) == "Restart after checks; reliability to review"
+
+
+def test_a_pump_off_the_flow_network_carries_its_share_of_its_system_not_every_well_behind_it(conn, report_type):
+    """Tour I, H14: Options for 10-P-1001B said "the 174 wells behind 10-P-1001B": the pump is not on the flow network,
+    so it stood for its whole system, all of it, though pumps A and C carry the same oil. It now names the flow units it
+    is part of and takes one pump's share of the three."""
+    pump = raise_report(conn, "pump b", "Oil export pump B sounds rough", ["tag:10-P-1001B"])
+    cooler = raise_report(conn, "cooler", "Crude cooler 10-E-3001 cladding loose", ["tag:10-E-3001"])
+    p, k = (options.for_exception(conn, e["id"])["if_it_trips"] for e in (pump, cooler))
+    assert "behind 10-P-1001B" not in p["basis"] and "the flow units 10-P-1001B is part of" in p["basis"], p["basis"]
+    assert p["basis"].endswith("its share of 3 in parallel, if it trips"), p["basis"]
+    assert abs(p["oil_bbld"] * 3 - k["oil_bbld"]) <= 1, (p, k)
+    assert "behind 10-E-3001" not in k["basis"] and "in parallel" not in k["basis"], k["basis"]
+
+
+def test_a_field_look_on_the_asset_of_planned_work_is_no_clash_and_a_failed_check_reads_clash(conn, report_type):
+    """Tour I, I9: the crude cooler PM read "✗ No clash: at the same time as “10-E-3001 insulation cladding loose”" and
+    Plan's "9 with a clash" counted field looks sent to an operator as clashes with the work on the same asset. A look
+    needs no isolation and no crew: it clashes with no job. Two jobs on one asset still do, and the line reads Clash."""
+    start = (datetime.now(UTC) + timedelta(days=4)).replace(microsecond=0)
+    e = raise_report(conn, "cladding", "20-TT-2250B cladding loose", ["tag:20-TT-2250B"])
+    look = plan.plan_exception(conn, e["id"], "planner", start, start + timedelta(hours=4), crew="morgan")
+    pm = plan.propose(conn, "maintenance", "PM on 20-TT-2250B", "planner", start, start + timedelta(hours=8),
+                      refs=["tag:20-TT-2250B"], status="scheduled", crew="role:planner")
+    conn.commit()
+    rows = {i["id"]: i for i in plan.items(conn, start - timedelta(days=1), start + timedelta(days=1))}
+    assert not [c for c in rows[pm["id"]]["clashes"] if c["with"] == look["id"]], rows[pm["id"]]["clashes"]
+    assert not [c for c in rows[look["id"]]["clashes"] if c["with"] == pm["id"]], rows[look["id"]]["clashes"]
+    clash = next(p for p in plan.prerequisites(conn, pm["id"])["prerequisites"] if p["kind"] == "clash")
+    assert not [d for d in clash["detail"] if "cladding" in d] and clash["label"] == "No clash"
+    other = plan.propose(conn, "maintenance", "Recalibrate 20-TT-2250B", "planner", start, start + timedelta(hours=2),
+                         refs=["tag:20-TT-2250B"], status="scheduled", crew="kai")
+    conn.commit()
+    clash = next(p for p in plan.prerequisites(conn, pm["id"])["prerequisites"] if p["kind"] == "clash")
+    assert not clash["satisfied"] and clash["label"] == "Clash", clash
+    assert any("Recalibrate 20-TT-2250B" in d for d in clash["detail"]), clash
+    for x in (pm, other):
+        plan.update(conn, x["id"], "planner", status="cancelled")
+    conn.commit()
+
+
+def test_options_go_once_a_step_past_the_choice_is_open(conn, report_type):
+    """Tour I, I3: 1594 recommended Dispatch now while its open step was Approve proposed action. A case at a desk
+    with a step open that is not where its dispatch is decided has no options; the queue's own step keeps them."""
+    from fuzer.core import work
+
+    e = raise_report(conn, "past choice", "20-TT-2250B cable tray loose", ["tag:20-TT-2250B"])
+    options.choose(conn, e["id"], "riley", "escalate")  # the engineer's Work the case: still the choice
+    conn.commit()
+    item = conn.execute("select item_id from exception_record where id = %s", (e["id"],)).fetchone()["item_id"]
+    assert work.steps_past_dispatch(conn, item) == []
+    assert options.for_exception(conn, e["id"])["applies"] is True
+    options.choose(conn, e["id"], "riley", "dispatch", to="sam")  # the Field check, handed on to a desk
+    work.reassign(conn, item, "riley", "role:ops_lead", "back to the desk to arrange")
+    conn.commit()
+    assert work.steps_past_dispatch(conn, item) == ["Field check"]
+    out = options.for_exception(conn, e["id"])
+    assert out["applies"] is False and out["why_not"] == "its step “Field check” is open", out

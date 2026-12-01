@@ -792,12 +792,17 @@ export interface Handover {
   acknowledged_by: string | null; acknowledged_at: string | null; acknowledged_note: string | null;
   /** Acknowledged, or a later shift's handover replaced it: kept as it was, with no notes or acknowledgement (E12). */
   read_only?: boolean;
+  /** The handover this shift took over, and where it stands: whether it was acknowledged, or replaced by a later one. */
+  before?: { id: number; shift_start: string; shift_end: string; status: HandoverStatus; acknowledged_by: string | null;
+    acknowledged_at: string | null; replaced: boolean } | null;
 }
 /** Where a handover stands, in the page's words (fuzer.ops.handover.status). */
 export type HandoverStatus = "in progress" | "acknowledged" | "not acknowledged";
 export interface HandoverRow {
   id: number; shift_start: string; shift_end: string; state: string; status: HandoverStatus; notes_by: string | null;
   acknowledged_by: string | null; acknowledged_at: string | null; item_id: number | null; lines: number | null;
+  /** Not acknowledged and a later shift has ended since: it takes no acknowledgement any more. */
+  replaced?: boolean;
 }
 
 /** An update drafted for the system that raised work the field finished (#466). */
@@ -1032,6 +1037,8 @@ export interface PlanChange {
   /** What was done to it (P5.23c): when, by whom (Fuzer or a person), what; once approved, what it changed, before
    * and after; and who reverted it. */
   history: { at: string; by: string; did: string }[]; changed: PlanChanged[];
+  /** What Revert puts back, counted as approving counted it ("18 jobs"), or null when it changed nothing. */
+  put_back?: string | null;
   reverted_by: string | null; reverted_at: string | null;
   writebacks: { id: number; record: string | null; state: string; item_id: number | null; approver_role: string }[];
   notices: PlanNotice[];
@@ -1480,7 +1487,8 @@ export const workApi = {
     duplicate_of?: { item_id: number; title: string } | null;
     vocabulary: CloseoutVocabulary; repeats: { again: number; at: string }[]; equipment?: boolean;
     /** Work someone asked for: it closes as done as asked. */ asked?: boolean;
-    /** A message's case: one that only said what was done closes as log only. */ message?: boolean }>("GET", `/work/items/${id}/closeout`),
+    /** A message's case: one that only said what was done closes as log only. */ message?: boolean;
+    /** Closing it says what it was: false for a published report (the daily report, a handover). */ needed?: boolean }>("GET", `/work/items/${id}/closeout`),
   answerRecheck: (id: number, by: string, held: boolean, note?: string) =>
     request<CaseCloseout>("POST", `/work/items/${id}/recheck`, undefined, { by, held, note }),
   /** `item` is the case as the close-out left it (tour F12). */

@@ -12,6 +12,8 @@ export interface SignedInUser {
   inspect?: boolean;
   /** The roles this demo session acts as in this project (none: every role); kept per session. */
   acting_here?: string[];
+  /** When this session ends (its set lifetime): the page warns before. */
+  session_ends?: string | null;
 }
 
 export interface AuthSession {

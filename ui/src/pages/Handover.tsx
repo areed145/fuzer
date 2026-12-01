@@ -62,11 +62,11 @@ export function HandoverPage({ query }: { query: URLSearchParams }) {
       {(list.data?.length ?? 0) > 0 && (!id || h.data !== undefined || !!h.error) && (
         <Card title="Past handovers">
           <Table density="compact">
-            <thead><tr><th>Shift</th><th>Lines</th><th>Acknowledged</th></tr></thead>
+            <thead><tr><th>Shift</th><th>Acknowledged</th></tr></thead>
             <tbody>{past.shown.map((r) => (
               <tr key={r.id}><td><a href={href("/handover", { id: String(r.id) })}>{when(r.shift_start)} to {when(r.shift_end)}</a></td>
-                <td>{r.lines ?? 0}</td>
-                <td>{r.acknowledged_by ? `${personName(r.acknowledged_by)}, ${when(r.acknowledged_at!)}` : <Text muted>{r.status}</Text>}</td></tr>
+                <td>{r.acknowledged_by ? `${personName(r.acknowledged_by)}, ${when(r.acknowledged_at!)}`
+                  : <Text muted>{r.replaced ? "replaced by a later shift" : r.status}</Text>}</td></tr>
             ))}</tbody>
           </Table>
           {past.more}
@@ -108,6 +108,12 @@ function HandoverView({ h, person, canAct, reload }: { h: Handover; person: stri
         {/* a running shift's lines are as of now; a past one says when it was drafted */}
         {!running && <Text muted> · drafted {when(h.drafted_at)}</Text>}
       </Text>
+      {/* The running shift takes no acknowledgement: where it happens is the shift it took over (tour I: nothing could be
+          acknowledged on any device, and no page said why) */}
+      {running && h.before && <Text as="p" small>Handed to this shift:{" "}
+        <a href={href("/handover", { id: String(h.before.id) })}>{when(h.before.shift_start)} to {when(h.before.shift_end)}</a>,{" "}
+        {h.before.acknowledged_by ? `acknowledged by ${personName(h.before.acknowledged_by)} ${when(h.before.acknowledged_at!)}`
+          : h.before.replaced ? "not acknowledged, replaced by a later shift" : "not acknowledged yet: open it to acknowledge"}</Text>}
       {/* Notes and Acknowledge lead (#1351): the banner opens the page here, and on a phone they were eight screens down. */}
       {h.notes && (fixed || !canAct) && <p>{h.notes} <Text small muted>({personName(h.notes_by)}, {when(h.notes_at!)})</Text></p>}
       {!fixed && canAct && (

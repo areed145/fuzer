@@ -556,7 +556,7 @@ def test_failing_agent_retries_then_goes_to_a_person(conn):
     # the step keeps one plain line; the error is the server log's (P5.32a)
     assert t["kind"] == "user" and t["role"] == "engineer" and t["error"] == "the agent could not finish it"
     assert len(events(conn, out["item_id"], "agent_failed")) == 2
-    assert events(conn, out["item_id"], "handed_off")[-1]["data"]["reason"] == "the agent failed 3 times"
+    assert events(conn, out["item_id"], "handed_off")[-1]["data"]["reason"] == "Fuzer could not do it in 3 tries"
     assert worker.run_once(conn, {"troubleshooter": broken}, "w", now=now + timedelta(hours=1)) is None
     engine.complete(conn, t["id"], "alice", {"done_by_hand": True})
     assert engine.item(conn, out["item_id"])["outcome"] == "end_low"
@@ -631,7 +631,7 @@ def test_a_step_given_to_a_person_while_the_model_was_unreachable_goes_back_to_i
     engine.claim(conn, taken["id"], "bob")
     shown = engine.item(conn, starts[0])
     reason = [e for e in shown["events"] if e["kind"] == "handed_off"][-1]["data"]["reason"]
-    assert reason == "the agent failed 3 times"
+    assert reason == "Fuzer could not do it in 3 tries"
     assert engine.task(conn, old["id"])["task"]["error"] == "the model could not be reached"
     assert engine.task(conn, other["id"])["task"]["error"] == "the agent could not finish it"
     assert "401" not in str(engine.my_work(conn, "carol", roles=["engineer"]))

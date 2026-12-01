@@ -175,6 +175,16 @@ def closeout(kind: str, decision: dict | None) -> str:
     return "data_problem"
 
 
+def chosen(kind: str, decision: dict | None) -> list[str] | None:
+    """The entities a message question was answered with, which its case is about from then (tour I, H12): not every
+    candidate the question listed. None for any other answer."""
+    d = decision or {}
+    if kind != "message" or d.get("decision") != "choose":
+        return None
+    value = d.get("value")
+    return [value] if isinstance(value, str) else [v for v in value or [] if isinstance(v, str)] or None
+
+
 def answered(conn, item_id: int, by: str = BY) -> int | None:
     """Close the case of one question just answered, as `sync` would, without refreshing every other open question.
     Returns the case's work item, or None when it has none or another open question still holds it."""
@@ -185,7 +195,8 @@ def answered(conn, item_id: int, by: str = BY) -> int | None:
             (r["kind"], r["subject"])).fetchone():
         return None
     row = clear_exception(conn, TYPES[r["kind"]].name, f"{r['kind']}:{r['subject']}", by,
-                          reason=f"answered by {r['decided_by']}", closeout=closeout(r["kind"], r["decision"]))
+                          reason=f"answered by {r['decided_by']}", closeout=closeout(r["kind"], r["decision"]),
+                          about=chosen(r["kind"], r["decision"]))
     return row["item_id"] if row else None
 
 
@@ -210,6 +221,7 @@ def sync(conn, by: str = BY) -> dict:
             answered = bool(done and done["status"] == "decided")
             reason = f"answered by {done['decided_by']}" if answered else "the question no longer arises"
             clear_exception(conn, t, key, by, reason=reason,
-                            closeout=closeout(kind, done["decision"]) if answered else None)
+                            closeout=closeout(kind, done["decision"]) if answered else None,
+                            about=chosen(kind, done["decision"]) if answered else None)
             out["cleared"] += 1
     return out

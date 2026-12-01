@@ -49,6 +49,8 @@ test("alarm kinds, units, queues, plurals, kinds and acronyms", () => {
   assert.equal(kindWord("document", {}), "Document");
   assert.equal(acronyms("365-day preventive maintenance, lp production separator"), "365-day preventive maintenance, LP production separator");
   assert.equal(acronyms("st1 test separator, help"), "ST1 test separator, help");
+  // tour I, H9: a title with a date in it on Plan read "Step change on 20-GT-2000A from 2026-11-30 13:10"
+  assert.match(acronyms("Step change on 20-GT-2000A from 2026-11-30 13:10"), /^Step change on 20-GT-2000A from Nov 30(, 2026)?, 1:10 PM$/);
 });
 
 test("a signed-in account reads as its name, never its actor id", () => {
@@ -58,8 +60,11 @@ test("a signed-in account reads as its name, never its actor id", () => {
   assert.equal(person(id), "Adam Reeder");
   assert.equal(person("user:demo"), "Demo account");
   assert.equal(person("system"), "Fuzer");
-  // a hyphen in an agent's name kept it raw: "agent:maintenance-integrity wrote the specialist brief" (tour C8)
-  assert.equal(person("agent:maintenance-integrity"), "Maintenance integrity agent");
+  // a hyphen in an agent's name kept it raw: "agent:maintenance-integrity wrote the specialist brief" (tour C8); every
+  // agent reads as Fuzer (tour I, H9: "Maintenance integrity agent", "Reporter agent" on cases)
+  assert.equal(person("agent:maintenance-integrity"), "Fuzer");
+  assert.equal(person("agent:field_ops_facilities"), "Fuzer");
+  assert.equal(person("detector:rotating_screen"), "Rotating screen detector");
   assert.equal(say(`handed over by ${id}`), "handed over by Adam Reeder");
 });
 
@@ -69,7 +74,7 @@ test("#16 what raised an event reads as words, not its code", () => {
   // the SRE is Fuzer's own loop (tour H9: "Reported 3 times by SRE", "started by SRE agent")
   assert.equal(detectorName("sre"), "Fuzer");
   assert.equal(person("agent:sre"), "Fuzer");
-  assert.equal(detectorName("agent:opportunity_scan"), "Opportunity scan agent");
+  assert.equal(detectorName("agent:opportunity_scan"), "Fuzer");
   assert.equal(detectorName("SAP PM"), "SAP PM");
   // a row's source is a system or the person who raised it, read here, never as an actor (tour D8:
   // "Machine health · rotating_screen")
@@ -85,4 +90,8 @@ test("dates written into text read as the pages show them, never an id or an ins
   for (const kept of ["10-V-2004@2026-11-30", "OKLOG-2025-12-24-01146#1", "at 2026-11-30T12:00:00+00:00", "/reports?day=2026-11-30"]) {
     assert.equal(say(kept), kept);
   }
+  // tour I, H11: a model's day without its year ("0% since 12-02 07:30", "trips on 11-22 and 11-24")
+  assert.equal(say("has read 0% since 12-02 07:30"), "has read 0% since Dec 2, 7:30 AM");
+  assert.equal(say("trips on 11-22 and 11-24"), "trips on Nov 22 and Nov 24");
+  for (const kept of ["pages 10-12", "20-K-2300A", "10-P-1001C", "OK-J12-09", "13-45 bar"]) assert.equal(say(kept), kept);
 });

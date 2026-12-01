@@ -3,8 +3,9 @@
 An SAP notification is someone saying "this asset needs attention". While it is open and no work order has been
 raised for it, nobody is working it: it becomes a `sap_notification` exception, matched to the equipment it
 concerns, waiting on the Exceptions page for the IOC to dispatch it to the field, plan it, or leave it for SAP's
-planners. When an order is raised for it, or SAP completes it, the exception clears. One the field reports done
-closes with its case and is held (not raised again) until SAP's status for it changes. The field's report drafts the
+planners. When an order is raised for it, or SAP completes it, the exception clears. One that closes with a case (the
+field reports it done, or the case holding it closes out, its own or another event's it joined) is held (not raised
+again) until SAP's status for it changes. The field's report drafts the
 SAP update on the maintenance planner's Inbox (ops/closeout.py, #466); once it is sent and SAP applies it, the next
 intake sees the new status and the hold ends.
 
@@ -99,14 +100,16 @@ def sync_notifications(conn, max_age_days: int | None = None, enabled: bool | No
         """).fetchall()
     already = {r["key"] for r in conn.execute(
         "select key from exception_record where type = %s and state = 'open'", (SAP_NOTIFICATION,))}
-    # Notifications the field said were done: SAP doesn't hear of it, so the same open notification would come
-    # straight back. Each is held while SAP still shows the status it had when the field closed it; a new status
-    # (or an order, which clears it above) means SAP moved, and a status that is still open raises it again.
-    done_in_field = {r["key"]: r["status"] for r in conn.execute(
+    # Notifications a case here closed (the field said done, or the case holding it closed out, its own or the trip
+    # it joined, tour I, I4): SAP doesn't hear of it, so the same open notification would come straight back as a
+    # new case. Each is held while SAP still shows the status it had when the case closed; a new status (or an
+    # order, which clears it above) means SAP moved, and a status that is still open raises it again.
+    closed_here = {r["key"]: r["status"] for r in conn.execute(
         """
-        select distinct on (key) key, evidence->>'status' as status, evidence->'field'->-1->>'status' as said
-        from exception_record where type = %s and state = 'closed' order by key, closed_at desc
-        """, (SAP_NOTIFICATION,)) if r["said"] == "done"}
+        select distinct on (key) key, evidence->>'status' as status, state
+        from exception_record where type = %s and state in ('closed', 'cleared') and item_id is not null
+        order by key, closed_at desc nulls last, id desc
+        """, (SAP_NOTIFICATION,)) if r["state"] == "closed"}
     raised = cleared = held = 0
     for r in rows:
         f = {k: v for k, v in r["f"].items() if v not in (None, "")}
@@ -120,8 +123,8 @@ def sync_notifications(conn, max_age_days: int | None = None, enabled: bool | No
             continue
         if key in already or str(f.get("created", ""))[:10] < since:
             continue  # raised already (a repeat would only bump its count), or too old to send anyone to
-        if key in done_in_field and done_in_field[key] == f.get("status"):
-            held += 1  # done in the field; waiting for SAP's planners to close or change it
+        if key in closed_here and closed_here[key] == f.get("status"):
+            held += 1  # closed with its case here; waiting for SAP's planners to close or change it
             continue
         text = f.get("short_text") or f.get("description") or "SAP notification"
         raise_exception(conn, SAP_NOTIFICATION, key, f"{text} (notification {key})", BY, source="sap",

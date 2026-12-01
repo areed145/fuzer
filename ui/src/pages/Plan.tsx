@@ -301,6 +301,7 @@ function Detail({ item, person, onChange }: { item: PlanItem; person: string | n
   }, onChange);
   const asked = useAsync(() => api.planPrerequisites(item.id), [item.id, item.status, item.released_at, item.start_at]);
   const pre = Array.isArray(asked.data?.prerequisites) ? asked.data : null;  // nothing shown until it reads
+  const met = pre?.prerequisites.filter((p) => p.satisfied && !p.detail.length) ?? [];
   const fieldJob = (item.place ?? "field") === "field" && ["proposed", "scheduled", "in_progress"].includes(item.status);
   // field work reaches the field through Release; with a prerequisite open it goes only with a reason
   const release = () => person && run("Releasing", async () => {
@@ -330,7 +331,9 @@ function Detail({ item, person, onChange }: { item: PlanItem; person: string | n
           ? <Badge tone="ok">Released {whenDay(item.released_at)}{item.released_by ? ` by ${personName(item.released_by)}` : ""}</Badge>
           : <Badge tone={pre.ready ? "ok" : "warn"}>{pre.ready ? "Ready" : "Not ready"}</Badge>}
         {item.release_reason && <Text as="span" small muted> Why it went anyway: {item.release_reason}</Text>}
-        <List plain>{pre.prerequisites.map((p) => <li key={p.kind} className={p.satisfied ? "" : "error"}>
+        {/* what is met is one line, what holds it each on its own (tour I, H16: six ✓ lines a job made Plan 8 phone screens) */}
+        <List plain>{met.length > 0 && <li key="met">✓ {met.map((p) => p.label).join(" · ")}</li>}
+          {pre.prerequisites.filter((p) => !met.includes(p)).map((p) => <li key={p.kind} className={p.satisfied ? "" : "error"}>
           {p.satisfied ? "✓" : "✗"} {p.label}{p.detail.length ? `: ${say(p.detail.join("; "))}` : ""}</li>)}</List>
       </Text>}
       {item.clashes.map((c, n) => <p key={n} className={`small ${c.kind === "bundle" ? "" : "error"}`}>
@@ -534,7 +537,7 @@ function OutagesCard({ from, person }: { from: string; person: string | null }) 
   // under a customer, what that outage alone takes from them: the volume its notice says (tour G, G8)
   const outage = (o: Outage, lost?: { volume_bbl: number | null; usd: number | null }) => <li key={o.key}><strong>{acronyms(o.title)}</strong>{" "}
     <Text small muted>{short(o.start)}–{short(o.end)} · {o.hours} h down{lost && loss(lost) ? ` · ${loss(lost)}` : ""}</Text>
-    {person && o.hits.length > 0 && <>{" "}<Button size="sm" variant="secondary" disabled={!!busy} onClick={() => windows(o)}>Propose windows</Button></>}</li>;
+    {person && <>{" "}<Button size="sm" variant="secondary" disabled={!!busy} onClick={() => windows(o)}>Propose windows</Button></>}</li>;
   const listed = (keys: string[], lost?: Record<string, { volume_bbl: number | null; usd: number | null }>) =>
     <List small>{keys.map((k) => of.get(k)).filter((o): o is Outage => !!o).map((o) => outage(o, lost?.[o.key]))}</List>;
   return (

@@ -180,8 +180,12 @@ def test_a_steward_question_carries_the_message_and_its_answer_makes_the_case(re
     # who chose it is kept as their actor, for the page to name (#1383): never "Matched by chosen by user:demo"
     items = {i["label"]: i["value"] for i in ex["evidence"]["finding"]["items"]}
     assert items["Chosen by"] == "ana" and "Matched by" not in items
-    assert conn.execute("select state from exception_record where type = 'message_to_match' and key = "
-                        "'message:MSG-0007'").fetchone()["state"] == "cleared"  # the steward's case closed
+    asked = conn.execute("select x.state, x.subjects, w.subjects as case_subjects from exception_record x "
+                         "join work_item w on w.id = x.item_id where x.type = 'message_to_match' and x.key = "
+                         "'message:MSG-0007'").fetchone()
+    assert asked["state"] == "cleared"  # the steward's case closed
+    # about the entity chosen, not the five candidates it asked about (tour I, H12)
+    assert asked["subjects"] == [chosen] and asked["case_subjects"] == [chosen], asked
     assert conn.execute("select outcome from message where id = 'MSG-0017'").fetchone()["outcome"] == "handled"
     # each steward case closes as what the answer was (tour D11): a choice "Matched", no work "No work needed"
     closed = {r["key"]: r["disposition"] for r in conn.execute(
@@ -574,14 +578,35 @@ def test_a_gas_smell_is_due_an_hour_from_its_report_at_every_step_and_escalates_
                  (old["exception_id"],))
     conn.execute("update work_token set due_at = now() + interval '4 hours' where item_id = %s and state = 'waiting'",
                  (old["item_id"],))
+    # tour I, H3: tour G's 1678 never got High
+    conn.execute("update work_item set priority = null where id = %s", (old["item_id"],))
     conn.commit()
     assert messages.hold_hours(conn) >= 1
+    assert conn.execute("select priority from work_item where id = %s", (old["item_id"],)).fetchone()["priority"] \
+        == messages.HAZARD_PRIORITY
     assert messages.hold_hours(conn) == 0  # held once: nothing moves again
     flow.tick(conn)
     step = conn.execute("select role, due_at, escalated_at from work_token where item_id = %s and state = 'waiting' "
                         "and kind = 'user'", (old["item_id"],)).fetchone()
     assert step["role"] == "operator" and step["escalated_at"] is not None, step  # escalated, still the field's
     assert step["due_at"] <= datetime.now(UTC) - timedelta(minutes=59)
+    # the history names the deadline missed and Fuzer, not the role's 8 h and "messages" (tour I, I2)
+    up = conn.execute("select data from work_event where item_id = %s and kind = 'escalated' order by id desc limit 1",
+                      (old["item_id"],)).fetchone()["data"]
+    assert up["due_why"] == messages.HAZARD_REASON and "within" not in up["why"], up
+    assert messages.HAZARD_REASON in up["why"]
+    actors = {r["actor"] for r in conn.execute("select actor from work_event where item_id = %s and kind = "
+                                                "'item_changed'", (old["item_id"],))}
+    assert actors == {"system"}, actors
+    # tour I, H3: in the operator queue it leads, marked High, over a process upset ranked higher by its value
+    upset = engine.raise_(conn, "machine_trip", "H3 upset", "Step change on 20-GT-2000A", "agent:sre",
+                          refs=["tag:20-GT-2000A"], priority=50000.0, role="operator")
+    conn.commit()
+    queued = [j for j in engine.field_jobs(conn, "femi", brief=True) if j["queued"]]
+    assert queued[0]["item_id"] == old["item_id"] and queued[0]["priority"] == messages.HAZARD_PRIORITY, queued[:2]
+    assert upset["item_id"] in {j["item_id"] for j in queued}
+    work.cancel_case(conn, upset["item_id"], "ivy", "test over")
+    conn.execute("update exception_record set state = 'closed' where id = %s", (upset["id"],))
     waiting = worklist.figures(conn, "ivy")["waiting_on_you"]
     first = [r["item_id"] for r in waiting["first"]]
     assert old["item_id"] in first, first
@@ -682,3 +707,41 @@ def test_tour_h_the_steward_sees_a_proposal_the_ioc_case_and_no_change_to_the_sa
     assert hits[0]["label"] == "10-P-1001C", [h["label"] for h in hits]
     assert not any(h["label"].endswith(("1001A", "1001B", "1011A", "1011B")) for h in hits), [h["label"] for h in hits]
     conn.rollback()
+
+
+def test_tour_i_a_letter_narrows_a_proposal_and_a_note_naming_nothing_is_answered_at_once(read):
+    """Tour I (H12, I6): "oil export pump C ..." proposed pumps A, B and C, raw register hits not narrowed by the C,
+    and an untagged note showed "Sending..." for 10-12 s while the register was searched. The letter picks out pump C,
+    and the reply comes before the search, which follows on its own."""
+    conn, _ = read
+    from fuzer import api
+    from fuzer.graph import queries
+
+    pack = load_pack("okan")
+    pump = messages.receive(conn, pack, "femi", "oil export pump C outboard bearing feels hot to the touch")
+    q = queries.reviews(conn, kind="message", item=pump["review_item_id"])[0]["payload"]
+    labels = [c["label"] for c in q["candidates"]]
+    assert "10-P-1001C" in labels and not any(x.endswith(("1001A", "1001B")) for x in labels), labels
+    # no letter named, or none that ends a candidate: every hit stays
+    ids = [_id(conn, "tag:10-P-1001A"), _id(conn, "tag:10-P-1001B")]
+    assert messages.narrow(conn, ids, "A pump is noisy near the export header") == ids
+    assert messages.narrow(conn, ids, "export pump B is noisy") == ids[1:]
+    assert messages.narrow(conn, ids, "pump on train b is noisy") == ids[1:]
+    conn.rollback()
+
+    # answered before the search: the question waits for it, and the steward's case with it
+    quick = messages.receive(conn, pack, "femi", "oil export pump C suction strainer dirty", later=True)
+    assert quick["outcome"] == "steward" and quick["said"].startswith("Sent to the data steward"), quick
+    assert not queries.reviews(conn, kind="message", item=quick["review_item_id"])[0]["payload"]["candidates"]
+    conn.rollback()
+
+    with TestClient(api.app) as client:
+        note = client.post("/messages", json={"by": "femi", "text": "oil export pump C coupling guard rattles"}).json()
+    assert note["outcome"] == "steward" and note["said"].startswith("Sent to the data steward"), note
+    # the reply did not wait on the register search: it is on the question once the background task ran
+    q = queries.reviews(conn, kind="message", item=note["review_item_id"])[0]["payload"]
+    assert [c["label"] for c in q["candidates"]][:1] == ["10-P-1001C"], q["candidates"]
+    assert "the register search for" in q["why"], q["why"]
+    asked = conn.execute("select state from exception_record where type = 'message_to_match' and key = %s",
+                         (f"message:{note['id']}",)).fetchone()
+    assert asked and asked["state"] == "open"  # the steward's case, made after the reply

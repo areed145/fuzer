@@ -76,8 +76,9 @@ def plain(text: str | None) -> str | None:
 
 
 def reason(text: str | None) -> str | None:
-    """A hand-off's kept reason without the error it carried ("agent reporter failed 3 times; last error: ...")."""
-    if not text or "last error:" not in text:
+    """A hand-off's kept reason without the error it carried or the agent's name ("agent reporter failed 3 times; last
+    error: ...", "the agent failed 3 times", tour I, H9): "Fuzer could not do it in 3 tries"."""
+    if not text:
         return text
     head = text.split("; last error:", 1)[0]
-    return re.sub(r"^agent [\w-]+ failed (\d+) times$", r"the agent failed \1 times", head)
+    return re.sub(r"^(?:agent [\w-]+|the agent) failed (\d+) times$", r"Fuzer could not do it in \1 tries", head)

@@ -71,7 +71,7 @@ export function Actor({ who }: { who: string }) {
 
 export function holder(assignee: string | null, role: string | null, kind?: string): string {
   if (assignee) return personName(assignee);
-  if (kind === "agent") return personName(`agent:${role}`);  // "Field operations facilities agent", never its key (tour H9)
+  if (kind === "agent") return personName(`agent:${role}`);  // Fuzer, never an agent's name (tour I, H9)
   return role ? queue(role) : "nobody";
 }
 
@@ -98,7 +98,9 @@ function escalation(e: WorkEvent): ReactNode {
   const iso = /SLA (P[0-9A-Z]+)/.exec(why)?.[1];
   const sla = iso ? duration(iso) : /was due within ([^,]+),/.exec(why)?.[1];
   const moved = d.to && d.to !== d.from;
-  return <span title={why || undefined}><strong>{step}</strong> was due{sla ? <> within {sla}</> : d.due ? <> {when(d.due)}</> : null}
+  // a due date set on the case (a gas smell's hour from the report) says why, not the role's SLA (tour I, I2)
+  const set = d.due_why ? <> ({say(String(d.due_why))})</> : null;
+  return <span title={why || undefined}><strong>{step}</strong> was due{sla ? <> within {sla}</> : d.due ? <> {when(d.due)}</> : null}{set}
     {d.from ? <> while it was with {to(d.from)}</> : null}.{moved ? <> It passed to {to(d.to)}.</> : <> It is overdue.</>}</span>;
 }
 
@@ -118,7 +120,7 @@ export function describe(e: WorkEvent): { text: ReactNode; body?: ReactNode } {
   switch (e.kind) {
     case "created": return { text: <>opened the case{d.assignee ? <> for {personName(d.assignee)}</> : ""}</>, body: d.reason && <Text as="p" small>{say(String(d.reason))}</Text> };
     case "started": return { text: <>started the {String(d.process_key ?? "").replace(/_/g, " ")} process</> };
-    case "step_started": return { text: <><strong>{step}</strong> is waiting for {d.assignee ? personName(d.assignee) : (d.agent ? `the ${personName(`agent:${d.agent}`)}` : to(`role:${d.role}`))}</> };
+    case "step_started": return { text: <><strong>{step}</strong> is waiting for {d.assignee ? personName(d.assignee) : (d.agent ? personName(`agent:${d.agent}`) : to(`role:${d.role}`))}</> };
     // which worker ran an agent's step, and its try, are the server log's (tour H9)
     case "claimed": return { text: <>took <strong>{el}</strong></> };
     case "released": return { text: <>let go of <strong>{el}</strong></> };
@@ -188,6 +190,10 @@ export function readable(v: string): string {
 
 const LIST_SHOWN = 4;
 
+/** An answer kept on a case without the offer it closed with ("I can draft any of these if you want."). */
+export const withoutOffer = (text: string): string =>
+  text.replace(/\s*(?:^|(?<=[.!?]\s*))(?:I can|I could|Happy to|Want me to|Let me know if)\b[^\n]*?(?:if you (?:want|like|wish)[^.?!\n]*[.!]?|\?)\s*$/i, "");
+
 function Value({ v }: { v: unknown }) {
   if (typeof v === "string") {
     if (isId(v)) return <EntityLinks ids={[v]} />;
@@ -197,7 +203,9 @@ function Value({ v }: { v: unknown }) {
   }
   if (Array.isArray(v) && v.length > 0 && v.every((x) => typeof x === "string" && isId(x))) return <EntityLinks ids={v as string[]} />;
   if (v && typeof v === "object" && !Array.isArray(v) && typeof (v as any).answer === "string") {
-    return <Markdown text={say((v as any).answer)} />;  // an agent's dates as the pages show them (tour H, H11)
+    // an agent's dates as the pages show them (tour H, H11), and no closing offer: nobody can reply on a case ("I can
+    // draft any of these … if you want", tour I, H11)
+    return <Markdown text={say(withoutOffer((v as any).answer))} />;
   }
   if (v && typeof v === "object" && !Array.isArray(v)) {
     // A nested record (a priority score's breakdown, say) folds under its own reason, so the facts a person

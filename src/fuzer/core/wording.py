@@ -94,11 +94,15 @@ def _local(at: str) -> str:
     return f"{t.day} {t:%b %H:%M}"
 
 
-def escalation(step: str, sla: str | None, due_utc: str, holder: str, to_role: str | None) -> str:
+def escalation(step: str, sla: str | None, due_utc: str, holder: str, to_role: str | None,
+               set_why: str | None = None) -> str:
     """Why a step escalated, as a person says it (#1072): "'Work the case' was due within 4 hours, by 12 Nov 18:29,
-    while it was with sam. It moved to the ops lead queue." Times on the plant's clock."""
+    while it was with sam. It moved to the ops lead queue." Times on the plant's clock. A due date set on the case
+    says why instead of an SLA: "'Field check' was due by 1 Dec 12:43 (a hazard to people: due an hour from the
+    report), while it was with kai." (tour I, I2)."""
     within = f" within {duration(sla)}" if sla else ""
-    return (f"'{step}' was due{within}, by {_local(due_utc)}, while it was with {say(holder)}."
+    reason = f" ({set_why})" if set_why else ""
+    return (f"'{step}' was due{within}, by {_local(due_utc)}{reason}, while it was with {say(holder)}."
             + (f" It moved to the {queue(to_role)}." if to_role else ""))
 
 

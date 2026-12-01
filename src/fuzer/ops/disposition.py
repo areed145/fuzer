@@ -142,6 +142,18 @@ def asked_case(conn, item_id: int) -> bool:
         (item_id,)).fetchone()["x"]
 
 
+# A report a workflow publishes (the daily report, a shift's handover) closes when it is published: it was no problem,
+# so it asks for no close-out ("Close-out missing … What it was: real problem / false alarm" on daily report 1720,
+# tour I, I1)
+PUBLISHED = ("daily_report", "shift_handover")
+
+
+def needed(conn, item_id: int) -> bool:
+    """Whether closing the case says what it was: every case but a published report and a re-check."""
+    row = conn.execute("select type from work_item where id = %s", (item_id,)).fetchone()
+    return row is not None and row["type"] not in (*PUBLISHED, "recheck")
+
+
 def message_case(conn, item_id: int) -> bool:
     """A case a message to the IOC opened (ops.messages): one that only said what was done closes as log only."""
     return conn.execute("select 1 from exception_record where item_id = %s and type = 'message_report' limit 1",
@@ -158,7 +170,7 @@ def form(conn, pack: Pack, item_id: int) -> dict:
         suggestion = {k: v for k, v in suggestion.items() if k not in TERMS}
     return {"item_id": item_id, "record": get(conn, item_id), "follow_up": follow_up(conn, item_id), "suggestion": suggestion,
             "vocabulary": vocabulary(pack), "repeats": repeats, "equipment": equipment,
-            "asked": asked_case(conn, item_id), "message": message_case(conn, item_id),
+            "asked": asked_case(conn, item_id), "message": message_case(conn, item_id), "needed": needed(conn, item_id),
             "duplicate_of": duplicate_candidate(conn, item_id)}
 
 
@@ -349,10 +361,11 @@ def _send_to_field(conn, item: dict, by: str, to: str, note: str | None, outcome
     case = conn.execute("select subjects, priority from work_item where id = %s", (item["id"],)).fetchone()
     e = exceptions.raise_(conn, FIELD_FOLLOW_UP, f"follow-up:{item['id']}", f"Follow-up: {item['title']}", by,
                           refs=list(case["subjects"] or []), priority=case["priority"],
-                          # who asked it and what is left, so the case reads "Demo account reported this: ... Left
-                          # to do: ...", never "Another system found this" without the close-out's note (tour G, G20)
+                          # who asked it and the close-out's note, so the case reads "Demo account reported this: ...
+                          # The close-out said: ...", never "Another system found this" without it (tour G, G20); the
+                          # note says what was done too, so it is never called what is left to do (tour I, G20)
                           finding=findings.external(by, {"Reported by": by, "follows up": f"case {item['id']}",
-                                                         **({"left to do": note} if note else {})}))
+                                                         **({"close-out note": note} if note else {})}))
     row = exceptions.dispatch(conn, e["id"], by, to, field_ask(item, note, outcome))
     conn.execute("update work_item set payload = coalesce(payload, '{}'::jsonb) || %s where id = %s",
                  (Jsonb({FOLLOW_UP: item["id"]}), row["item_id"]))
@@ -425,11 +438,12 @@ def summary(row: dict, v: dict) -> str:
 
 
 def missing(conn, limit: int = 200) -> list[dict]:
-    """Closed cases with no close-out yet, newest first: the ones still to fill in."""
+    """Closed cases with no close-out yet, newest first: the ones still to fill in (never a published report)."""
     return conn.execute("select i.id, i.title, i.type, i.closed_at from work_item i "
                         "left join case_disposition d on d.item_id = i.id "
-                        "where i.closed_at is not null and i.state = 'done' and d.item_id is null and i.type <> 'recheck' "
-                        "order by i.closed_at desc limit %s", (limit,)).fetchall()
+                        "where i.closed_at is not null and i.state = 'done' and d.item_id is null "
+                        "and i.type <> all(%s) order by i.closed_at desc limit %s",
+                        ([*PUBLISHED, "recheck"], limit)).fetchall()
 
 
 RECHECK = "recheck"  # the case type that asks whether a fix held

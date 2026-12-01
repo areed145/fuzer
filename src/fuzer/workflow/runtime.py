@@ -538,10 +538,17 @@ def _escalate(conn, process_id: int, token_id: int, now: datetime) -> int:
     if hops >= roles.MAX_HOPS or to == t["role"]:
         to = None
     sla_text = n.attrs.get("sla") if hops == 0 and n.attrs.get("sla") else (roles.role(conn, t["role"]) or {}).get("default_sla")
+    # a due date someone set on the case (a gas smell's hour from the report) is the deadline missed, said with its
+    # reason, not the role's SLA ("Field check was due within 8 hours" an hour after the report, tour I, I2)
+    moved = conn.execute("select data->>'reason' as reason from work_event where item_id = %s and kind = 'item_changed' "
+                         "and (data->'due'->>'to')::timestamptz = %s order by id desc limit 1",
+                         (t["item_id"], t["due_at"])).fetchone() if t["item_id"] else None
+    if moved:
+        sla_text = None
     from ..core.wording import escalation
 
     due = t["due_at"].astimezone(UTC) if t["due_at"].tzinfo else t["due_at"]
-    why = escalation(n.label, sla_text, f"{due:%Y-%m-%d %H:%M}", holder, to)
+    why = escalation(n.label, sla_text, f"{due:%Y-%m-%d %H:%M}", holder, to, moved and moved["reason"])
     cols = {"escalated_at": now}
     if to:
         cols |= {"role": to, "assignee": roles.pick(conn, to, now)}
@@ -549,7 +556,8 @@ def _escalate(conn, process_id: int, token_id: int, now: datetime) -> int:
             cols["due_at"] = now + sla  # the next role gets its own SLA, and escalates on from there
     _update(run, t, **cols)
     run.event("escalated", proc, t, why=why, **{"from": holder, "to": f"role:{to}" if to else holder,
-                                                 "due": t["due_at"].isoformat()})
+                                                 "due": t["due_at"].isoformat()},
+              **({"due_why": moved["reason"]} if moved and moved["reason"] else {}))
     run.flush()
     return 1
 

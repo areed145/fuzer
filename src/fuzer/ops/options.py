@@ -22,11 +22,11 @@ Read from what Fuzer already has, never from equipment type:
                             reports (gas, H2S, fire: messages.HAZARD) or its type carries (safety, HSE), which never reads low. Neither
                             on record: no risk word, and the criticality is named as not known (#1365)
     when it is done         dispatch now: the operator queue's time to respond (its SLA), for a hazard report no
-                            later than its report's hour (messages.deadline); the next visit: a field
-                            operator already sent to or on site at the same asset (#1365), else a planned job on its
-                            equipment (never another case's field look on the plan, tour H, H4; its assets or what
-                            they are part of, short of the area) under way or starting
-                            within `options.window_days`; shelve: until the next
+                            later than its report's hour (messages.deadline); the next visit: a planned job on its
+                            equipment (never another field job, on site or on the plan, tour H/I, H4; its assets or
+                            what they are part of, short of the area) under way or starting within
+                            `options.window_days`, done by a crew that does the trade the case needs and before it is
+                            due (the hazard's hour or the type's due policy, tour I, I7); shelve: until the next
                             turnaround or shutdown of the area, at most `exceptions.max_shelve_days`, never for a
                             safety report (gas, a smell, fire, a leak, #1408) or a limit with production behind it
                             (#1381); escalate: the engineer queue's SLA (the ops
@@ -41,8 +41,8 @@ Read from what Fuzer already has, never from equipment type:
                             shelve: off every queue until its date; escalate: to that queue
     readiness and clashes   readiness.check (the field's last report, permit, spares, simultaneous operations, MOC;
                             no maintenance crew, since a field operator does it, #1401) for dispatch now, less the
-                            visit it can ride along with: someone already at the asset is the ride along, not a
-                            clash; for riding along, the parts on a planned visit's own order too (one waiting
+                            visit it can ride along with, which is no clash; for riding along, the parts on a
+                            planned visit's own order too (one waiting
                             on spares is not ready, tour G, G14) and its clashes on the plan, never one with the event's
                             own bars. A case the field already has on the same asset is `field_case`, not a clash
     price                   the pack's value config (oil per bbl, gas per Mscf)
@@ -51,6 +51,9 @@ A case with a specialist brief also offers keep on watch (nothing sent; never on
 or a leak with production behind it), recommended when the brief proposes keeping it on watch and nothing is deferred,
 as the brief's reader would (tour F, F3). A brief that proposes field work instead ("Restart after checks") is what
 dispatch now asks the field to do, and a dispatch recommended says so (tour H, H4).
+
+Options are the choice still to make: a case at a desk with a step past it open (Approve proposed action, the planner
+adding a ride-along to an order; any step that is not where its dispatch is decided) has none (tour I, I3).
 
 The recommendation is a rule, the same on every case, so two people reading one case get one answer: riding along
 when it is ready and does not leave a high risk waiting, where a separate trip (`options.trip_usd`) has to save more
@@ -158,6 +161,25 @@ def _parallel(conn, unit: str) -> int:
     return max(1, int(rows["n"] or 1))
 
 
+def _twins(conn, item: str) -> int:
+    """How many of a tag and its twins there are: the tags in the same system named as it is but for the last letter
+    (10-P-1001A, B and C). One when it has none."""
+    label = (conn.execute("select label from entity_label where fuzer_id = %s", (item,)).fetchone() or {}).get("label")
+    if not label or not label[-1:].isalpha() or not label[:-1]:
+        return 1
+    row = conn.execute(
+        """
+        select count(distinct sib.src) as n from edge p join edge sib on sib.dst = p.dst and sib.rel = 'part_of'
+        join entity_label l on l.fuzer_id = sib.src
+        where p.rel = 'part_of' and p.src = %s and l.label ~ %s
+        """, (item, "^" + re.escape(label[:-1]) + "[A-Za-z]$")).fetchone()
+    return max(1, int(row["n"] or 1))
+
+
+def _and(xs: list[str]) -> str:
+    return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
+
+
 def _prices(conn) -> dict:
     from ..analysis import value
     from ..core import pack as packs
@@ -206,10 +228,15 @@ def loss(conn, row: dict, prices: dict) -> tuple[dict | None, dict | None, list[
             # one train of several in parallel carries its share; a machine that takes down a set of units (a driver
             # sharing its train's parent) is one train of however many its widest unit has twins
             n = max(_parallel(conn, u["id"]) for u in tripped["units"])
-            oil, gas = oil / n, gas / n
             wells = len(tripped["wells"])
-            said = (f"the {plural(wells, 'well')} behind {tripped['item']['label']} on the flow network at their latest test"
-                    + (f", its share of {n} trains in parallel" if n > 1 else ""))
+            if subjects[0] in {u["id"] for u in tripped["units"]}:
+                said = f"the {plural(wells, 'well')} behind {tripped['item']['label']} on the flow network"
+            else:  # not on the network itself: what the units it is part of carry, shared with its twins (tour I, H14)
+                n = max(n, _twins(conn, subjects[0]))
+                said = (f"the {plural(wells, 'well')} behind {_and([u['label'] for u in tripped['units']])}, the flow "
+                        f"units {tripped['item']['label']} is part of,")
+            oil, gas = oil / n, gas / n
+            said += " at their latest test" + (f", its share of {n} in parallel" if n > 1 else "")
             figure = {"oil_bbld": round(oil, 1), "gas_mscfd": round(gas, 1),
                       "usd_per_day": round(_usd(oil, gas, prices)), "wells": wells, "basis": said}
             if down:
@@ -333,49 +360,21 @@ def _deferred(now: dict | None, hours: float, prices: dict) -> dict | None:
 
 # ---- the windows -------------------------------------------------------------------------------------------------
 
-def _alongside(conn, row: dict, at: datetime) -> dict | None:
-    """A field operator already sent to or on site at one of the event's own assets, on another open job: the visit
-    to ride along with, now (#1365). Work in the operator queue nobody has taken is not someone there."""
-    from . import exceptions
-
-    field = exceptions.operators(conn)
-    if not field:
-        return None
-    for r in conn.execute(
-        """
-        select e.id, e.title, e.evidence, w.assignee from exception_record e join work_item w on w.id = e.item_id
-        where e.state = 'open' and e.joined_to is null and e.id <> %s and e.subjects && %s::text[]
-          and w.state not in ('done', 'cancelled') and w.assignee = any(%s)
-        order by e.updated_at desc, e.id
-        """, (row["id"], list(row["subjects"] or []), sorted(field))).fetchall():
-        reports = ((r["evidence"] or {}).get("field") or []) if isinstance(r["evidence"], dict) else []
-        last = next((f for f in reversed(reports) if (f or {}).get("status") != "note"), None) or {}
-        if last.get("status") in ("done", "could_not_do"):
-            continue  # back from the field (a note after it changes nothing): nobody there now
-        there = "on site" if last.get("status") == "on_site" and last.get("by") == r["assignee"] else "sent there"
-        return {"id": None, "exception": r["id"], "person": r["assignee"], "job": r["title"],
-                "title": f"{r['assignee']}, {there} for "
-                f"“{r['title']}”", "kind": "field_job", "start_at": at, "end_at": at + timedelta(hours=JOB_HOURS),
-                "crew": r["assignee"], "basis": f"{r['assignee']} is {there} on its asset now, then {JOB_HOURS:g} h "
-                "for the job"}
-    return None
-
-
 def _visit(conn, row: dict, at: datetime, days: int) -> dict | None:
-    """The next visit to the event's own equipment that it could ride along with: a field operator at the same asset
-    now (`_alongside`), else a plan item scheduled or under way, ending after now and starting within `days`, not this
-    event's own, on one of its assets or on what they are part of short of an area (an instrument's exchanger, a
-    well's tags), never a field job that came back done or could not do (#1381). An area can be half a plant (one
-    demo field's compression area holds half its tags), so a job elsewhere in it is not a visit to this one (#1358)."""
-    from . import exceptions
+    """The next visit to the event's own equipment that it could ride along with: a plan item scheduled or under way,
+    ending after now and starting within `days`, not this event's own, on one of its assets or on what they are part
+    of short of an area (an instrument's exchanger, a well's tags), never a field job that came back done or could not
+    do (#1381). An area can be half a plant (one demo field's compression area holds half its tags), so a job
+    elsewhere in it is not a visit to this one (#1358). Another field job at the asset is no visit (tour I, H4): the
+    case it is shows as `field_case`, to add this one to. A visit done by its crew is one whose crew does the trade
+    the case's words need (`readiness.trade_of`); with none that does, the first is returned with `wrong_crew`."""
+    from . import exceptions, readiness
     from .plan import ACTIVE, LOOK
 
     subjects = list(row["subjects"] or [])
     if not subjects:
         return None
-    if along := _alongside(conn, row, at):
-        return along
-    r = conn.execute(
+    rows = conn.execute(
         """
         with recursive up (fuzer_id, depth) as (
             select s, 0 from unnest(%(s)s::text[]) s
@@ -384,8 +383,9 @@ def _visit(conn, row: dict, at: datetime, days: int) -> dict | None:
             join entity k on k.fuzer_id = e.dst and k.kind not in ('area', 'facility') where up.depth < 4),
         mine as (select array_agg(fuzer_id) as ids from up)
         select p.id, p.title, p.kind, p.start_at, p.end_at, p.crew, p.source, p.source_key,
-               (select r.name from plan_demand d join plan_resource r on r.code = d.resource
-                where d.item_id = p.id and r.kind = 'crew' order by d.quantity desc, r.name limit 1) as crew_name,
+               (select json_build_object('name', r.name, 'center', r.work_center) from plan_demand d
+                join plan_resource r on r.code = d.resource where d.item_id = p.id and r.kind = 'crew'
+                order by d.quantity desc, r.name limit 1) as crew_of,
                (select w.assignee from exception_record v join work_item w on w.id = v.item_id
                 where v.id = p.exception_id and w.closed_at is null) as held_by
         from plan_item p, mine
@@ -399,11 +399,24 @@ def _visit(conn, row: dict, at: datetime, days: int) -> dict | None:
                               in ('done', 'could_not_do'))
           and (p.subjects && mine.ids or exists (select 1 from edge x where x.src = any(p.subjects)
                                                  and x.rel = 'part_of' and x.dst = any(mine.ids)))
-        order by p.start_at, p.id limit 1
+        order by p.start_at, p.id limit 10
         """, {"active": list(ACTIVE), "at": at, "until": at + timedelta(days=days), "e": row["id"],
-              "s": subjects, "look": LOOK}).fetchone()
-    if not r:
+              "s": subjects, "look": LOOK}).fetchall()
+    if not rows:
         return None
+    # a visit its crew does: one the ask's trade is not theirs (a gauge on the fitters' seal repair, tour I, I7) is
+    # passed over for the next that is, and said when none is
+    trade = readiness.trade_of(case_text(conn, row["id"]))
+
+    def fits(r: dict) -> bool:
+        named = bool(r["crew"]) and not r["crew"].startswith("role:")  # a person booked on it does a look
+        return named or not (trade and r["crew_of"]) or readiness.does(trade, *r["crew_of"].values())
+
+    r = next((dict(r) for r in rows if fits(r)), None)
+    if r is None:
+        return {**rows[0], "wrong_crew": trade, "crew_name": (rows[0]["crew_of"] or {}).get("name")}
+    crew_of = r.pop("crew_of") or {}
+    r["crew_name"] = crew_of.get("name")
     # who goes on the visit: the person it is booked to, else whoever holds the field job it is (a dispatch's bar)
     crew = r["crew"] if r["crew"] and not r["crew"].startswith("role:") else None
     held = r.pop("held_by")
@@ -416,11 +429,11 @@ def _visit(conn, row: dict, at: datetime, days: int) -> dict | None:
 
 
 def _beside(ready: dict, visit: dict | None) -> dict:
-    """Readiness for dispatch now, less the same-asset clash with the visit it can ride along with: someone already at
-    the asset is the ride along, not a clash (#1365)."""
+    """Readiness for dispatch now, less the same-asset clash with the visit it can ride along with: the visit is the
+    ride along, not a clash (#1365)."""
     if not visit:
         return ready
-    ref = {"exception": visit["exception"]} if visit.get("exception") else {"plan_item": visit["id"]}
+    ref = {"plan_item": visit["id"]}
     gone = {x["say"] for c in ready["checks"] if c["check"] == "simops" for x in c.get("conflicts") or []
             if x["kind"] == "same_asset" and x["with"] == ref}
     if not gone:
@@ -503,6 +516,13 @@ def _applies(conn, row: dict) -> str | None:
         return f"it is {row['state']}"
     if row["stage"] not in OPEN_STAGES:
         return "the field has it" if row["stage"] == "field" else f"it is {row['stage']}"
+    # a step past the choice is open (Approve proposed action, the planner adding it to an order): the choice is made
+    # and the options go (tour I, I3)
+    if row["stage"] == "desk" and row["item_id"] and (steps := work.steps_past_dispatch(conn, row["item_id"])):
+        return f"its step “{steps[0]}” is open"
+    if row["stage"] == "desk" and row.get("planned"):  # with a desk to put on a visit's order
+        start = row["planned"]["start_at"]
+        return f"it is on the plan for {datetime.fromisoformat(start) if isinstance(start, str) else start:%a %d %b}"
     if row["stage"] == "back" and _last_report(row) == "done":
         return "the field reported it done: close it out"
     if row.get("shelved_until") and row["shelved_until"] > datetime.now(row["shelved_until"].tzinfo):
@@ -528,7 +548,7 @@ def for_case(conn, item_id: int, viewer: list[str] | None = None) -> dict:
 
 def for_exception(conn, exception_id: int, at: datetime | None = None, viewer: list[str] | None = None) -> dict:
     """The options for an event; `viewer` is the roles of whoever reads them, so none escalates to themselves."""
-    from . import readiness
+    from . import readiness, routing
 
     row = _event(conn, exception_id)
     # the database's clock, as shelve checks its expiry against: a shelf to the last day offered is not refused
@@ -589,9 +609,19 @@ def for_exception(conn, exception_id: int, at: datetime | None = None, viewer: l
                  + [b for b in parts["blockers"] if not _arrives_by(b, visit["start_at"])])
         # a visit held by its own parts won't go on its day: nothing rides along with it (tour H, H14)
         held = [b for b in theirs["blockers"] if b not in parts["blockers"] and not _arrives_by(b, visit["start_at"])]
-    if visit and held:
+    # wanted sooner than the visit: a hazard's hour, or the type's own due policy (an SAP priority's hours, tour I, I7)
+    wanted = due or routing.due(conn, row)
+    if visit and visit.get("wrong_crew"):
         options.append({"key": "window", "label": "Ride along with the next visit", "available": False,
-                        "unavailable": f"{visit.get('job') or visit['title']} waits on parts: {held[0]}"})
+                        "unavailable": f"{visit['title']}: its crew, {visit['crew_name']}, does no "
+                                       f"{visit['wrong_crew']} work"})
+    elif visit and wanted and visit["start_at"] + timedelta(hours=JOB_HOURS) > wanted:
+        options.append({"key": "window", "label": "Ride along with the next visit", "available": False,
+                        "unavailable": f"the next visit, {visit['start_at']:%a %d %b}, is after it is due "
+                                       f"({wanted:%a %d %b})"})
+    elif visit and held:
+        options.append({"key": "window", "label": "Ride along with the next visit", "available": False,
+                        "unavailable": f"{visit['title']} waits on parts: {held[0]}"})
     elif visit:
         options.append({
             "key": "window", "label": "Ride along with the next visit",
@@ -601,13 +631,10 @@ def for_exception(conn, exception_id: int, at: datetime | None = None, viewer: l
             "deferred": _deferred(now, hours, prices), "risk": _risk(base, hours, crit, behind),
             "ready": not short, "blockers": short, "warnings": [], "unknown": [parts["note"]] if parts.get("unknown") else [],
             "clashes": _plan_clashes(conn, visit["id"], visit["start_at"], visit["end_at"], row), "available": True,
-            "person": visit.get("person"), "with_exception": visit.get("exception"),
-            "visit": visit.get("job") or visit["title"],
-            "operator": visit.get("person") or visit.get("operator")
-            or (f"role:{readiness.PLANNER}" if visit.get("order") else None),
+            "visit": visit["title"],
+            "operator": visit.get("operator") or (f"role:{readiness.PLANNER}" if visit.get("order") else None),
             "order": visit.get("order"), "crew_name": visit.get("crew_name"),
-            "basis": visit.get("basis") or f"{visit['kind'].replace('_', ' ')} on the plan on its equipment, then "
-                                           f"{JOB_HOURS:g} h for the job"})
+            "basis": f"{visit['kind'].replace('_', ' ')} on the plan on its equipment, then {JOB_HOURS:g} h for the job"})
     else:
         options.append({"key": "window", "label": "Ride along with the next visit", "available": False,
                         "unavailable": f"nothing scheduled on its equipment in the next {days} days"})
@@ -725,8 +752,6 @@ def recommend(options: list[dict], now: dict | None, trip_usd: float) -> tuple[s
                 else "the risk of waiting is not known (no criticality on record)")
         cost = (f"{_money(saved)} more deferred than going now, less than a separate trip "
                 f"({money(trip_usd)})" if now and saved > 0 else "nothing deferred while it waits")
-        if w.get("person"):
-            return "window", f"{w['person']} is already there: riding along does it with {cost}; {risk}.", "readiness"
         return "window", f"The visit on {w['detail'].rsplit(', ', 1)[-1]} does it with {cost}; {risk}.", "deferred"
     alt = min(waiting, key=lambda o: (usd(o), o["hours"])) if waiting else None
     if d["ready"]:
@@ -842,9 +867,9 @@ def choose(conn, exception_id: int, by: str, option: str, reason: str | None = N
         if row["item_id"] and priority is not None:
             work.set_priority(conn, row["item_id"], by, priority, "set when dispatched")
     elif option == "window":
-        # A field step for whoever goes on the visit, asking what was reported (#1390): someone already at the asset
-        # takes it with them now; a visit on the plan takes it on its day, booked to its operator, else the operator
-        # queue. Never only a bar on the plan with the case left at the desk.
+        # A field step for whoever goes on the visit, asking what was reported (#1390): the visit on the plan takes it
+        # on its day, booked to its operator, else the operator queue. Never only a bar on the plan with the case left
+        # at the desk.
         said = case_text(conn, eid)
         # A work order with nobody named on it is done by its crew (tour F, F5): the case joins the order, through the
         # planner who keeps it, and the visit on the plan says what rides along, so the crew is told with the order.
@@ -853,26 +878,23 @@ def choose(conn, exception_id: int, by: str, option: str, reason: str | None = N
         told = (ask or "").strip() or (f"Add to {order} “{o['visit']}”{crew} on {o['detail'].rsplit(', ', 1)[-1]}: "
                                        f"{said}" if order else f"While you are on “{o['visit']}”: {said}")
         to = o.get("operator") or f"role:{exceptions.OPERATOR_ROLE}"
-        if o.get("person"):
-            row = exceptions.dispatch(conn, eid, by, to, told)
-        else:
-            from ..core.plan import PlanError
+        from ..core.plan import PlanError
 
-            start = datetime.fromisoformat(o["start"])
-            try:
-                plan.plan_exception(conn, eid, by, start, start + timedelta(hours=JOB_HOURS),
-                                    crew=None if order else to,
-                                    notes=f"Rides along with {o['detail']}. Why: {why}", rides_with=o["plan_item"])
-            except PlanError as e:
-                raise OptionsError(str(e)) from e
-            if order:
-                conn.execute("update plan_item set notes = concat_ws(' · ', notes, %s::text), updated_by = %s, "
-                             "updated_at = now() where id = %s", (f"Rides along: {said}", by, o["plan_item"]))
-            row = exceptions.dispatch(conn, eid, by, to, told, planned=True)
-            if row["item_id"]:
-                # done by the visit's end: due at its start, a visit under way made the case overdue at once (tour G3)
-                work.set_due(conn, row["item_id"], by, datetime.fromisoformat(o["end"]) if order
-                             else start + timedelta(hours=JOB_HOURS), f"rides along with {o['detail']}")
+        start = datetime.fromisoformat(o["start"])
+        try:
+            plan.plan_exception(conn, eid, by, start, start + timedelta(hours=JOB_HOURS),
+                                crew=None if order else to,
+                                notes=f"Rides along with {o['detail']}. Why: {why}", rides_with=o["plan_item"])
+        except PlanError as e:
+            raise OptionsError(str(e)) from e
+        if order:
+            conn.execute("update plan_item set notes = concat_ws(' · ', notes, %s::text), updated_by = %s, "
+                         "updated_at = now() where id = %s", (f"Rides along: {said}", by, o["plan_item"]))
+        row = exceptions.dispatch(conn, eid, by, to, told, planned=True)
+        if row["item_id"]:
+            # done by the visit's end: due at its start, a visit under way made the case overdue at once (tour G3)
+            work.set_due(conn, row["item_id"], by, datetime.fromisoformat(o["end"]) if order
+                         else start + timedelta(hours=JOB_HOURS), f"rides along with {o['detail']}")
     elif option == "shelve":
         row = exceptions.shelve(conn, eid, by, why, o["until"])
     elif option == "watch":

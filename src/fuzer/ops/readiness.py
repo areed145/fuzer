@@ -176,18 +176,26 @@ TRADES = {
 }
 
 
+def trade_of(text: str | None) -> str | None:
+    """The trade a job's words need (`TRADES`: instrument, electrical), or None when they name none."""
+    return next((t for t, (words, _) in TRADES.items() if words.search(text or "")), None)
+
+
+def does(trade: str, *names: str | None) -> bool:
+    """Whether a crew or work center, by any of its names ("Instrument technicians", "INST"), does `trade`."""
+    return any(TRADES[trade][1].search(n or "") for n in names)
+
+
 def _trade_centers(conn, centers: list[dict], job: int | None) -> list[dict]:
     """Of the work centers that do the equipment's work, the one the job's own words need: an instrument job goes to
     the instrument crew even where the equipment's orders went to the mechanical one. As they were when the words name
     no trade, or no work center is that trade's."""
-    title = _title(conn, job)
-    trade = next((t for t, (words, _) in TRADES.items() if words.search(title)), None) if title else None
+    trade = trade_of(_title(conn, job))
     if trade is None:
         return centers
-    names = TRADES[trade][1]
 
     def fits(c: dict) -> bool:
-        return bool(names.search(c["description"] or "") or names.search(c["label"] or ""))
+        return does(trade, c["description"], c["label"])
 
     mine = [c for c in centers if fits(c)]
     if mine:

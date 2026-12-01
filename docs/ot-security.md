@@ -81,7 +81,7 @@ How long Fuzer keeps what it records about people is a setting each, with these 
 
 | What | Setting | Default |
 |---|---|---|
-| Sign-in sessions | `access.session_hours` | A session ends 8 h after sign-in; ended sessions and unfinished sign-ins are deleted daily |
+| Sign-in sessions | `access.session_hours` | A session ends 8 h after sign-in (the page warns 10 minutes before and says so when it ends; a demo session signed in again in the same browser keeps the roles it acted as); ended sessions and unfinished sign-ins are deleted daily |
 | Access events (sign-ins, permission changes, audit exports) | `audit.retention_days` | 0: every one kept |
 | Assistant conversations, with their answers and images | `assistant.retention_days` | 0: kept until their owner deletes them |
 

@@ -9,7 +9,7 @@ with no citation, a citation that isn't in the facts, or a number that isn't in 
 
 A kept note is shown only while the figures it talks about are the page's (P5.26e, #1367): a stat it cites, or whose
 value it says, that reads differently now makes the note stale, and a stale note is not shown (nothing is rewritten
-by a read). A measure key is never shown in the note's words: it reads as the measure's label.
+by a read; on the report's own view the next visit with AI access writes it again, at most once an hour). A measure key is never shown in the note's words: it reads as the measure's label.
 
     facts(conn, pack, key, scope, window, at)        the report's panel results, made small enough for one call
     check(note, facts)                               {uncited_points, unknown_citations, unknown_numbers, ok}
@@ -20,7 +20,7 @@ by a read). A measure key is never shown in the note's words: it reads as the me
 
 import json
 import re
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 
 from psycopg.types.json import Jsonb
 
@@ -62,6 +62,7 @@ COMMENTARY = ("summary", "note", "narrative", "view")  # text about the figures,
 LIST_CAP = 12   # rows of a table or cut kept for the call
 SERIES_CAP = 4  # points of a long series kept: its first, its last, its lowest and its highest
 FACTS_CAP = 24_000
+UNASKED_EVERY = timedelta(hours=1)  # a stale note on the report's own view is written again unasked, at most this often
 
 NUMBER = re.compile(r"(?<![\w.:-])-?\d[\d,]*(?:\.\d+)?(?![\w:-])")
 REF = re.compile(r"^(fz-[\w-]+|case:\d+)$")
@@ -333,10 +334,14 @@ def panel(conn, pack, report: dict, panel: dict, scope: dict, window: dict) -> d
     at = date.fromisoformat(window["at"])
     kept = current(conn, pack, report["key"], scope.get("id"), window["key"], at, window.get("asked", True))
     today = report_pages.default_at(conn, report) == window["at"]  # today, or the last production day
-    # Written unasked only when none was ever kept: a stale one is rewritten when someone asks (a paid call)
-    never = kept is None and latest(conn, report["key"], scope.get("id"), window["key"], at) is None
+    # Written unasked when none is shown: never kept, or the kept one went stale (its figures moved, or it counted a
+    # list's first rows) and is older than UNASKED_EVERY. Due only when none was kept left the report's own view with
+    # "Write the note" for the rest of the day once one went stale (tour I, H10).
+    last = None if kept is not None else latest(conn, report["key"], scope.get("id"), window["key"], at)
+    gap = kept is None and (last is None or datetime.now(UTC) - datetime.fromisoformat(last["written_at"])
+                            >= UNASKED_EVERY)
     return {"summary": kept, "can_write": llm.has_credentials("agents"),
-            "due": never and today and window["key"] == report["window"]["default"]
+            "due": gap and today and window["key"] == report["window"]["default"]
             and scope.get("id") == report_pages.default_scope(conn, pack, report)["id"],
             "as_of": kept["at"] if kept else None, "refs": sorted({c for p in (kept or {}).get("points") or []
                                                                    for c in p["cites"] if REF.match(c)})}

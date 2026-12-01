@@ -123,3 +123,41 @@ def test_a_notification_done_in_the_field_is_held_until_sap_moves(conn):
         status("NOCO")
         intake.sync_notifications(conn, enabled=True)
         conn.commit()
+
+
+def test_a_notification_closed_inside_the_case_it_joined_is_held(conn):
+    """Tour I, I4: SAP notification 93213972 joined compressor trip 1393, which was closed out; the next refresh
+    raised it again as a new case (1752) in To dispatch. A notification that closed with the case holding it is held
+    the same as one done in the field."""
+    from fuzer.core.exceptions import TYPES, ExceptionType
+    from fuzer.ops import exceptions as ex
+
+    TYPES["host_trip"] = ExceptionType("host_trip", "Host trip", audience=("ioc", "field"))
+    # its own compressor, so the other tests' notification on the pump joins nothing here
+    conn.execute("insert into entity (fuzer_id, kind) values ('fz-n-6', 'notification'), ('fz-comp-6', 'equipment')")
+    conn.execute("insert into entity_key (kind, key, fuzer_id) values ('notification', '1006', 'fz-n-6')")
+    conn.execute("insert into edge (src, rel, dst, sources, confidence) values ('fz-n-6', 'concerns', 'fz-comp-6', "
+                 "'{t}', 1)")
+    for k, v in {"short_text": "K-601 tripped on a process upset", "status": "OSNO", "created": TODAY}.items():
+        conn.execute("insert into golden (fuzer_id, field, value, source, rule) values ('fz-n-6', %s, %s, 'sap', 't')",
+                     (k, Jsonb(v)))
+    conn.commit()
+    try:
+        host = ex.raise_(conn, "host_trip", "K-601 trip", "K-601 tripped", "agent:sre", refs=["fz-comp-6"],
+                         role="ops_lead")
+        conn.commit()
+        intake.sync_notifications(conn, enabled=True)
+        joined = conn.execute("select joined_to from exception_record where type = 'sap_notification' and key = '1006' "
+                              "and state = 'open'").fetchone()
+        assert joined and joined["joined_to"] == host["id"], joined
+        work.close_case(conn, host["item_id"], "done", "ioc-ann", reason="restarted after checks")
+        ex.reconcile(conn)
+        conn.commit()
+        out = intake.sync_notifications(conn, enabled=True)
+        assert out["raised"] == 0 and out["held"] >= 1 and "1006" not in _open(conn), out
+    finally:
+        conn.rollback()
+        TYPES.pop("host_trip", None)
+        conn.execute("update golden set value = '\"NOCO\"' where fuzer_id = 'fz-n-6' and field = 'status'")
+        intake.sync_notifications(conn, enabled=True)
+        conn.commit()

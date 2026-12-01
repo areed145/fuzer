@@ -15,7 +15,7 @@ A job is named as Plan shows it: its title in words ("Preventive maintenance cru
 change's constraints are (replan.named). A resource by its code, its kind or a word of its name (replan._resources).
 
     read(conn, text)              the typed rule, or a PlanError naming the forms
-    add / switch / remove         a planner's rules
+    add / switch / remove         a planner's rules (the same rule twice is refused)
     rules(conn)                   each rule said back in words, with the jobs breaking it while it is on
     breaks(conn)                  per job, the rules it breaks (Plan's red mark on its bar)
 """
@@ -178,7 +178,13 @@ def _by(by: str) -> str:
 
 
 def add(conn, text: str, by: str) -> list[dict]:
+    """Add a rule; the same rule twice, however it is typed, is refused, naming the one already there."""
     rule = read(conn, text)
+    said = ("text", "say", "first_label")  # how it was typed and said back; the rest is what it checks
+    same = plain({k: v for k, v in rule.items() if k not in said})
+    if had := conn.execute("select enabled, rule->>'say' as say from plan_rule where rule - %s::text[] = %s limit 1",
+                           (list(said), Jsonb(same))).fetchone():
+        raise PlanError(f"that rule is already there{'' if had['enabled'] else ', switched off'}: {had['say']}")
     conn.execute("insert into plan_rule (text, rule, created_by, updated_by) values (%s, %s, %s, %s)",
                  (rule["text"], Jsonb(plain(rule)), _by(by), by))
     return rules(conn)

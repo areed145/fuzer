@@ -26,13 +26,17 @@ export function closeoutLine(r: CaseCloseout, v: CloseoutVocabulary): string {
   return [terms ? `${what}: ${terms}` : what, outcome].filter(Boolean).join("; ");
 }
 
-export function CaseCloseoutCard({ itemId, person, closed, readOnly, reload, startOpen = false, openItems = 0 }:
+export function CaseCloseoutCard({ itemId, person, closed, outcome = null, readOnly, reload, startOpen = false, openItems = 0 }:
   { itemId: number; person: string; closed: boolean; readOnly: boolean; startOpen?: boolean;
+    /** the case's outcome as its header says it: the record is read again when it changes (a plan change reverted) */
+    outcome?: string | null;
     /** Shows the case as the close-out left it, then reads it again. */ reload: (now?: CaseNow | null) => void;
     /** checklist items still open: finishing leaves them open in the record */ openItems?: number }) {
   // Read again once the case closes: closed, the card moves out of Waiting on, and the answer kept from before the close
   // (no record) showed there as "Close-out missing" until the read after it came in (tour G2).
-  const form = useAsync(() => api.caseCloseout(itemId), [itemId, closed]);
+  // And when the case's outcome changes under it: reverting a plan change rewrites the record's note, and the card went
+  // on saying "approved: 18 jobs booked" under a header that said reverted (tour I, G11).
+  const form = useAsync(() => api.caseCloseout(itemId), [itemId, closed, outcome]);
   const [open, setOpen] = useState(startOpen && !closed);
   const landed = useRef(false);
   if (!form.data) return form.error ? <Status error={form.error} onRetry={form.reload} /> : null;
@@ -53,6 +57,8 @@ export function CaseCloseoutCard({ itemId, person, closed, readOnly, reload, sta
       </Card>
     );
   }
+  // a published report (the daily report, a handover) closes with what it published, not a close-out (tour I, I1)
+  if (form.data.needed === false) return null;
   if (readOnly) return closed ? <Text as="p" small muted>Close-out missing.</Text> : null;
   // work someone asked for is finished, not closed out as a problem (the glossary's Finish)
   if (!closed && !open) return <Button variant="primary" onClick={() => setOpen(true)}>{form.data.asked ? "Finish" : "Close out"}</Button>;

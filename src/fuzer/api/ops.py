@@ -4,7 +4,7 @@ import re
 from datetime import date, datetime
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response
 from pydantic import BaseModel
 
 from ..graph import queries
@@ -921,18 +921,22 @@ class MessageNote(BaseModel):
 
 
 @router.post("/messages")
-def message_note(m: MessageNote, conn=Depends(get_conn)):
+def message_note(m: MessageNote, background: BackgroundTasks, conn=Depends(get_conn)):
     """A note a field operator sends from the phone (P2.8): read as any message to the IOC is, into a case about the
-    entity it names, a question for the data steward, or nothing to do. Returns the message with its outcome."""
+    entity it names, a question for the data steward, or nothing to do. Returns the message with its outcome at once;
+    the register search for a note that names nothing, and the steward's case, follow after the reply (tour I, I6)."""
     from ..core.jsonsafe import plain
     from ..ops import messages
     _loaded_types()
+    pack = deps.pack()
     try:
-        out = messages.receive(conn, deps.pack(), m.by, m.text)
+        out = messages.receive(conn, pack, m.by, m.text, later=True)
     except messages.MessageError as e:
         conn.rollback()
         raise HTTPException(400, str(e)) from e
     conn.commit()
+    if out["outcome"] == "steward":
+        background.add_task(messages.propose_later, out["id"], pack)
     return plain(out)
 
 

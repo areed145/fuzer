@@ -251,6 +251,7 @@ def _finding(m: dict, reading: Reading) -> Finding:
 HAZARD_DUE = timedelta(hours=1)
 HAZARD_PRIORITY = 0.9  # High
 HAZARD_REASON = "a hazard to people: due an hour from the report"
+SYSTEM = "system"  # Fuzer's own rule, as the history names it
 
 
 def hazard(conn, exception_id: int) -> bool:
@@ -267,13 +268,21 @@ def deadline(conn, exception_id: int, text: str | None = None) -> datetime | Non
     return row["first_seen"] + HAZARD_DUE if row and row["first_seen"] else None
 
 
-def hold_hour(conn, exception_id: int, item_id: int | None, by: str, text: str | None = None) -> bool:
-    """Keep a hazard report's open case due at its `deadline`: a step that opened since (a dispatch, a take, the IOC's
-    close once the field is back) gets the report's hour, not its role's SLA counted from now. A step already
-    escalated keeps what its escalation gave it. True when it moved a due date."""
+def hold_hour(conn, exception_id: int, item_id: int | None, text: str | None = None) -> bool:
+    """Keep a hazard report's open case due at its `deadline` and High (`HAZARD_PRIORITY`): a step that opened since (a
+    dispatch, a take, the IOC's close once the field is back) gets the report's hour, not its role's SLA counted from
+    now, and one raised before the rule, or set lower since, is High again (tour I, H3: 1678 never got High). A step
+    already escalated keeps what its escalation gave it. True when it moved a due date or the priority. The move is
+    Fuzer's rule, whoever's action opened the step: the history read "messages changed due" (tour I, I2)."""
     when = deadline(conn, exception_id, text)
     if when is None or not item_id:
         return False
+    low = conn.execute("select 1 from work_item where id = %s and closed_at is null and coalesce(priority, 0) < %s",
+                       (item_id, HAZARD_PRIORITY)).fetchone()
+    if low:
+        work.set_priority(conn, item_id, SYSTEM, HAZARD_PRIORITY, "a hazard to people is High")
+        conn.execute("update exception_record set priority = greatest(coalesce(priority, 0), %s) where id = %s",
+                     (HAZARD_PRIORITY, exception_id))
     off = conn.execute(
         """
         select 1 from work_item i where i.id = %(i)s and i.closed_at is null and (
@@ -283,12 +292,12 @@ def hold_hour(conn, exception_id: int, item_id: int | None, by: str, text: str |
                 and i.due is distinct from %(w)s))
         """, {"i": item_id, "w": when}).fetchone()
     if not off:
-        return False
-    work.set_due(conn, item_id, by, when, HAZARD_REASON)
+        return bool(low)
+    work.set_due(conn, item_id, SYSTEM, when, HAZARD_REASON)
     return True
 
 
-def hold_hours(conn, by: str = SOURCE) -> int:
+def hold_hours(conn) -> int:
     """Every open hazard report's case held to its report's hour (`hold_hour`), run by the work tick before it
     escalates, so one opened before this rule, or a step opened since, is due then and escalates once it passes
     (tour H3: gas smells sat in the operator queue 4.5 h, still "due in 4 h"). Returns how many moved."""
@@ -296,7 +305,7 @@ def hold_hours(conn, by: str = SOURCE) -> int:
         "select e.id, e.item_id, m.text from exception_record e join message m on m.exception_id = e.id "
         "where e.state = 'open' and e.type = %s and e.item_id is not null and e.joined_to is null",
         (MESSAGE_REPORT,)).fetchall()
-    return sum(hold_hour(conn, r["id"], r["item_id"], by, r["text"] or "") for r in rows)
+    return sum(hold_hour(conn, r["id"], r["item_id"], r["text"] or "") for r in rows)
 
 
 def _raise_case(conn, m: dict, reading: Reading, by: str) -> dict:
@@ -306,7 +315,7 @@ def _raise_case(conn, m: dict, reading: Reading, by: str) -> dict:
     ex = raise_exception(conn, MESSAGE_REPORT, m["id"], title(m["text"]), by, refs=reading.refs, source=SOURCE,
                          finding=_finding(m, reading), priority=HAZARD_PRIORITY if danger else None)
     if danger:
-        hold_hour(conn, ex["id"], ex.get("item_id"), by, m["text"])
+        hold_hour(conn, ex["id"], ex.get("item_id"), m["text"])
     return ex
 
 
@@ -342,6 +351,30 @@ def propose(conn, pack, text: str) -> tuple[list[str], str | None]:
     return [], None
 
 
+# The letter of one of a set (pump C, train B): a capital letter on its own after the first word, or after "train"
+_LETTER = re.compile(r"(?<!^)(?<![.!?]\s)\b([A-H])\b(?![-'’])|\btrain\s+([a-hA-H])\b")
+
+
+def narrow(conn, ids: list[str], text: str) -> list[str]:
+    """Of the entities a message's words find, the ones the letter it names picks out (tour I, H12): "oil export pump
+    C" finds pumps A, B and C, and C is the one meant; "first stage scrubber train B" keeps the B scrubber and its
+    tags. An entity is picked when a name of it (its tag, the tag it is at, its description) ends in that letter. All
+    of them when the message names no letter or none ends in it."""
+    from ..graph.queries.records import names
+
+    letters = {(m.group(1) or m.group(2)).upper() for m in _LETTER.finditer(text or "")}
+    if not letters or len(ids) < 2:
+        return ids
+    got = names(conn, ids)
+
+    def ends(name: str | None) -> bool:
+        name = (name or "").strip()
+        return len(name) > 1 and name[-1].upper() in letters and not name[-2].isalpha()
+
+    kept = [i for i in ids if any(ends((got.get(i) or {}).get(k)) for k in ("label", "at", "description"))]
+    return kept or ids
+
+
 def _ask_steward(conn, m: dict, reading: Reading, pack=None) -> int:
     ids, _ = match(conn, reading.candidates)
     why = reading.why
@@ -349,6 +382,7 @@ def _ask_steward(conn, m: dict, reading: Reading, pack=None) -> int:
         ids, phrase = propose(conn, pack, m["text"])
         if phrase:
             why = f"{why}; the register search for “{phrase}” finds these"
+    ids = narrow(conn, ids, m["text"])
     labels = {r["fuzer_id"]: r["label"] for r in conn.execute(
         "select fuzer_id, label from entity_label where fuzer_id = any(%s)", (ids,))}
     payload = {"message": {**_message(m), "sender_name": _sender_name(conn, m["sender"])}, "why": why, "question": f"Which entity is this about? {_short(m['text'], 80)}",
@@ -360,8 +394,9 @@ def _ask_steward(conn, m: dict, reading: Reading, pack=None) -> int:
         (REVIEW_KIND, m["id"], Jsonb(payload))).fetchone()["id"]
 
 
-def _take(conn, pack, register, m: dict, by: str) -> dict:
-    """Read one message, act on what it says and keep it with its outcome."""
+def _take(conn, pack, register, m: dict, by: str, propose_now: bool = True) -> dict:
+    """Read one message, act on what it says and keep it with its outcome. `propose_now` false leaves the register
+    search for a message that names nothing to `propose_later`."""
     if m["channel"] not in CHANNELS:
         raise MessageError(f"a message's channel is one of {', '.join(CHANNELS)}, not {m['channel']!r}")
     if not (m.get("text") or "").strip():
@@ -377,7 +412,7 @@ def _take(conn, pack, register, m: dict, by: str) -> dict:
         if safety(m["text"]):  # the IOC has it at once, about nothing yet; the steward's answer settles the entity
             ex = _raise_case(conn, m, Reading("case", why=f"not yet, {reading.why}"), by)
             exception_id, item_id = ex["id"], ex.get("item_id")
-        review_id = _ask_steward(conn, m, reading, pack)
+        review_id = _ask_steward(conn, m, reading, pack if propose_now else None)
     row = conn.execute(
         """
         insert into message (id, channel, sender, subject, text, received_at, outcome, refs, confidence, why,
@@ -421,17 +456,47 @@ def read_new(conn, pack, by: str = SOURCE) -> dict:
     return out
 
 
-def receive(conn, pack, by: str, text: str, channel: str = "phone") -> dict:
+def receive(conn, pack, by: str, text: str, channel: str = "phone", later: bool = False) -> dict:
     """A note a person sent from the phone (or another channel), read as a loaded message is. Returns the message with
-    its outcome and the case it opened (`item_id`). The caller commits."""
+    its outcome and the case it opened (`item_id`). The caller commits. `later`: a note that names nothing is answered
+    at once and its register search and the steward's case wait for `propose_later`, run after the reply (tour I, I6:
+    "Sending…" for 12 s on an untagged note)."""
     from ..core import clock
 
     m = {"id": f"note-{uuid.uuid4().hex[:12]}", "channel": channel, "sender": by, "subject": None,
          "text": (text or "").strip(), "received_at": clock.now().isoformat(timespec="seconds")}
-    got = _take(conn, *reader(conn, pack), m, by)
-    if got["outcome"] == "steward":
+    got = _take(conn, *reader(conn, pack), m, by, propose_now=not later)
+    if got["outcome"] == "steward" and not later:
         _steward_work(conn)
     return {**got, "said": _said(conn, got)}
+
+
+def propose_later(message_id: str, pack) -> None:
+    """What `receive(later=True)` left, on its own connection after the reply: the register search's proposal for a
+    note that names nothing (narrowed by the letter it names), on its question, then the steward's case for it."""
+    import logging
+
+    from ..core import db
+
+    try:
+        with db.connect() as conn:
+            q = conn.execute("select q.id, q.payload, m.text from message m join review_item q on q.id = m.review_item_id "
+                             "where m.id = %s and q.status = 'open'", (message_id,)).fetchone()
+            if q and not (q["payload"] or {}).get("candidates"):
+                pack, _ = reader(conn, pack)
+                ids, phrase = propose(conn, pack, q["text"])
+                if phrase:
+                    ids = narrow(conn, ids, q["text"])
+                    labels = {r["fuzer_id"]: r["label"] for r in conn.execute(
+                        "select fuzer_id, label from entity_label where fuzer_id = any(%s)", (ids,))}
+                    p = q["payload"]
+                    p = {**p, "why": f"{p.get('why')}; the register search for “{phrase}” finds these",
+                         "candidates": [{"fuzer_id": i, "label": labels.get(i)} for i in ids]}
+                    conn.execute("update review_item set payload = %s where id = %s", (Jsonb(p), q["id"]))
+            _steward_work(conn)
+            conn.commit()
+    except Exception as e:  # the note is kept and answered already: the steward still sees it, unproposed
+        logging.getLogger(__name__).warning("proposing for message %s failed: %s", message_id, e)
 
 
 def _said(conn, m: dict) -> str:

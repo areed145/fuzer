@@ -275,7 +275,7 @@ def _agent_failed(conn, token_id, worker, error, now, max_attempts, backoff, hol
         _update(run, t, kind="user", role=role, assignee=None, claimed_by=None, lease_until=None, error=error,
                 due_at=run.now + DEFAULT_SLA)
         run.event("handed_off", proc, t, actor=actor, **{"from": actor, "to": f"role:{role}",
-                  "reason": f"the agent failed {t['attempts']} times" if error in (_retry.FAILED, _retry.UNREACHED)
+                  "reason": f"Fuzer could not do it in {t['attempts']} tries" if error in (_retry.FAILED, _retry.UNREACHED)
                   else error})
         out = {"task_id": token_id, "handed_to": role}
     else:

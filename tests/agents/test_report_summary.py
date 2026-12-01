@@ -3,7 +3,7 @@ the daily report, read by everyone, and never written by a read."""
 
 import json
 import re
-from datetime import date
+from datetime import date, timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -183,7 +183,16 @@ def test_a_note_whose_figures_moved_is_not_shown(okan_db):
     assert rs.stale(conn, pack, rs.latest(conn, "work", sc, "7d", day), sc, "7d", day) == ["backlog"]
     assert rs.current(conn, pack, "work", sc, "7d", day) is None
     r = report_pages.panel_data(conn, pack, "work", "summary", sc, "7d", day)
-    assert r["summary"] is None and r["due"] is False, "a stale note is never rewritten by a read"
+    assert r["summary"] is None and r["due"] is False, "a stale note just written is not written again at once"
+    # tour I, H10: a stale note on the report's own view is due again once it is an hour old, so the next visit with
+    # AI access writes it (the read itself writes nothing); before, only a period with no note ever kept was due
+    conn.execute("update report_summary set created_at = created_at - interval '61 minutes' "
+                 "where report_key = 'work' and at = %s", (day,))
+    conn.commit()
+    r = report_pages.panel_data(conn, pack, "work", "summary", sc, "7d", day)
+    assert report_pages.default_at(conn, rs.reports.get(pack, "work")) == day.isoformat()  # the report's own view
+    assert r["summary"] is None and r["due"] is True
+    assert report_pages.panel_data(conn, pack, "work", "summary", sc, "7d", day - timedelta(days=1))["due"] is False
     # a stat the note neither cites nor quotes may move without making it stale
     other = next(p for p in f["panels"] if p["type"] == "stat" and p["id"] != "backlog")
     kept_with(other["id"], 123456)

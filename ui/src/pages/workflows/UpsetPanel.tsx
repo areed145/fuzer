@@ -21,8 +21,14 @@ const lag = (m: number) => m === 0 ? "same time" : `${Math.abs(m) >= 120 ? `${(M
 export function UpsetPanel({ upsetId, itemId, person, canMerge, onMerged }: {
   upsetId: number; itemId: number; person: string; canMerge: boolean; onMerged: () => void;
 }) {
-  const view = useAsync(() => api.upsetView(upsetId), [upsetId]);
+  // an upset the plant's upsets no longer hold (rebuilt since the case opened) has nothing to show: no panel, not
+  // "Couldn't load: no upset 329 · Try again" (tour I, I5)
+  const view = useAsync(() => api.upsetView(upsetId).catch((e: Error & { status?: number }) => {
+    if (e.status === 404) return null;
+    throw e;
+  }), [upsetId]);
   const v = view.data;
+  if (view.data === null) return null;
   return (
     <UICard className="upset-panel" title="How it spread">
       <Status of={view} />

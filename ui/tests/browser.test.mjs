@@ -365,7 +365,7 @@ test("a report waiting on an agent no worker has claimed says the agent worker m
   assert.equal(await note.getByRole("link", { name: "application settings" }).count(), 1);
   current = report(false, 90);  // a worker holds it: just drafting
   await page.reload();
-  await page.getByText("the reporter agent is drafting it", { exact: false }).waitFor();
+  await page.getByText("Fuzer is drafting it", { exact: false }).waitFor();
   // The reload shows the answer kept from before at once, then the fresh one (stale-while-revalidate).
   await page.getByRole("note").filter({ hasText: "Waiting for an agent worker" }).waitFor({ state: "detached" });
 });
@@ -870,6 +870,49 @@ for (const [size, viewport] of [["phone", { width: 390, height: 844 }], ["deskto
   });
 }
 
+// P5.33b (#1452, tour I, H13): a case whose recommended option is a ride-along still has Dispatch now in one tap, and
+// Choose who opened on a desk brings its Dispatch now into view with room under it, not on the screen's bottom edge.
+// a short screen, so the opened form runs past its bottom edge and has to be brought into view
+for (const [size, viewport] of [["phone", { width: 390, height: 640 }], ["desktop", { width: 1440, height: 640 }]]) {
+  test(`P5.33b Dispatch now is one tap when a ride-along is recommended, and Choose who sits clear of the edge (${size})`, async () => {
+    await page.setViewportSize(viewport);
+    const chosen = [];
+    const options = caseOptions({ recommended: "window", reason: "The visit on Wed 25 Nov does it with nothing deferred while it waits; waiting leaves the risk low.",
+      loss: null, options: caseOptions().options.map((o) => o.key === "window" ? { ...o, deferred: null, risk: { level: "Low", why: "criticality B" } } : o) });
+    await page.route("**/work/items/21", (route) => route.fulfill({ json: { id: 21, title: "Export pump C sounds rough", type: "message",
+      state: "open", subjects: [], created_by: "user:demo", created_at: "2026-11-22T12:00:00Z", events: [], processes: [],
+      payload: { exception_id: 7 } } }));
+    await page.route("**/work/items/21/options", (route) => route.fulfill({ json: options }));
+    await page.route("**/work/people", (route) => route.fulfill({ json: [] }));
+    await page.route("**/exceptions/7/options/choose", (route) => {
+      chosen.push(route.request().postDataJSON());
+      return route.fulfill({ json: { choice: { id: 1, chosen: "dispatch", recommended: "window", accepted: false }, event: { id: 7, item_id: 21, stage: "field", state: "open" } } });
+    });
+    await page.goto(`${url}/#/cases/21`);
+    await page.evaluate(() => localStorage.setItem("fuzer.reviewer", "riley"));
+    await page.reload();
+    const card = page.getByLabel("Options");
+    await card.getByText("Recommended", { exact: true }).waitFor();
+    // the recommended option keeps the one primary button; Dispatch now is one tap beside it
+    assert.deepEqual(await card.locator(".ui-button-primary").allTextContents(), ["Add to the visit"]);
+    const now = card.getByRole("button", { name: "Dispatch now", exact: true });
+    await now.waitFor();
+    await card.getByRole("button", { name: "Choose who…" }).click();
+    const send = card.locator(".case-option-form").getByRole("button", { name: "Dispatch now", exact: true });
+    await send.waitFor();
+    await page.waitForTimeout(300);
+    const box = await send.boundingBox();
+    assert.ok(box && box.y + box.height <= viewport.height - 40, `clear of the bottom edge (${box?.y} + ${box?.height} of ${viewport.height})`);
+    await card.getByRole("button", { name: "Choose who…" }).click();  // closed again: the one tap is back
+    await now.click();
+    await page.getByRole("status").filter({ hasText: "Dispatched to the operator queue." }).waitFor();
+    assert.deepEqual(chosen, [{ by: "riley", option: "dispatch" }]);
+    const width = await page.evaluate(() => document.documentElement.scrollWidth);
+    assert.ok(width <= viewport.width, `no sideways scroll (${width})`);
+    await page.evaluate(() => localStorage.removeItem("fuzer.reviewer"));
+  });
+}
+
 // P5.29b (#1401): a message about a tag the field already has a case on says so and links that case, with no clash;
 // a shelf that is not offered says why in words, never a word quoted from the title (tour E, E6, E14).
 for (const [size, viewport] of [["phone", { width: 390, height: 844 }], ["desktop", { width: 1440, height: 900 }]]) {
@@ -1112,10 +1155,15 @@ for (const [size, viewport] of [["phone", { width: 390, height: 844 }], ["iPad l
     assert.ok(opened && opened.y + opened.height <= viewport.height, `the form's button is in view once opened (H13, ${opened?.y})`);
     await form.getByLabel("Send to").selectOption("kai");
     await form.getByLabel("What to check or do (they see this)").fill("Walk down PTW-30015 isolations before the valve is touched");
-    assert.equal(await form.locator("input, select").count(), 5, "who, what, when, priority and one why");
+    assert.equal(await form.locator("input, select, textarea").count(), 5, "who, what, when, priority and one why");
+    // P5.33a (tour I, I10): the ask is a box of several lines, and the time picked reads as the pages write times
+    assert.equal(await form.locator("textarea").getAttribute("rows"), "3");
+    await form.getByLabel("Wanted back by").fill("2026-12-01T13:43");
+    await form.getByText(/^Dec 1(, 2026)?, 1:43 PM$/).waitFor();
+    await form.getByLabel("Wanted back by").fill("");
     assert.equal(await form.getByText("Why", { exact: false }).count(), 1, "one why box");
     const edge = await option.boundingBox();
-    for (const box of await form.locator("input, select, .ui-button").evaluateAll((els) => els.map((e) => {
+    for (const box of await form.locator("input, select, textarea, .ui-button").evaluateAll((els) => els.map((e) => {
       const r = e.getBoundingClientRect(); return { left: r.left, right: r.right };
     }))) assert.ok(box.left >= edge.x - 1 && box.right <= edge.x + edge.width + 1, `a field runs out of its card (${JSON.stringify(box)} in ${edge.x}+${edge.width})`);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "no sideways scroll");
@@ -3124,6 +3172,25 @@ test("expired server session exits protected pages and preserves a sign-in recov
   await page.getByRole("button", { name: "Reload sign-in" }).click();
   await page.getByRole("link", { name: "Continue with Microsoft" }).waitFor();
 });
+
+// P5.33c (#1453, tour I, I11): the session ended mid-job with no warning and the next action failed silently.
+for (const [size, viewport] of [["phone", { width: 390, height: 844 }], ["desktop", { width: 1440, height: 900 }]]) {
+  test(`P5.33c a session warns before it ends and says so the moment it does (${size})`, async () => {
+    await page.setViewportSize(viewport);
+    const ends = new Date(Date.now() + 4_000).toISOString();
+    let gone = false;
+    await page.route("**/auth/me", (route) => route.fulfill({ json: {
+      mode: "microsoft", configured: true, user: gone ? null : { ...signedInUser, session_ends: ends } } }));
+    await page.goto(`${url}/#/`);
+    await page.getByRole("alert").filter({ hasText: /^Your session ends .*sign in\s+again; your saved work is kept\.$/ }).waitFor();
+    // at its end the page asks the server, which says it ended: the ended page, before any action fails
+    gone = true;
+    await page.getByRole("heading", { level: 1, name: "Your session has ended", exact: true }).waitFor();
+    await page.getByRole("button", { name: "Reload sign-in" }).click();
+    await page.getByRole("link", { name: "Continue with Microsoft" }).waitFor();
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  });
+}
 
 test("Okan journey connects Demo, asset, source evidence and a cited finding without writes or AI", async () => {
   const methods = [];
@@ -5842,8 +5909,9 @@ test("P5.29e a case names a hyphenated agent in words and says opened by only fo
   for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
     await page.setViewportSize(viewport);
     await page.goto(`${url}/#/cases/7`);
-    await page.getByText("Maintenance integrity agent").first().waitFor();
-    assert.doesNotMatch(await page.locator("main").innerText(), /agent:|maintenance-integrity/);
+    await page.locator(".timeline").getByText("Fuzer").first().waitFor();
+    // P5.33a (tour I, H9): no agent's name either
+    assert.doesNotMatch(await page.locator("main").innerText(), /agent:|maintenance-integrity|integrity agent/i);
     assert.doesNotMatch(await page.locator(".case-head").innerText(), /opened by|stewardship/, "a job's key is not who opened it");
     // P5.30d (tour F, C8): History says it plainly: no job key opening it, no engine process starting, no "workflow completed:"
     const history = await page.locator(".timeline").innerText();
@@ -12668,9 +12736,15 @@ for (const [size, viewport] of PHONE_DESK) {
   test(`P5.23c a plan change lists its history and what it changed, and Revert puts the plan back (${size})`, async () => {
     await page.setViewportSize(viewport);
     await page.addInitScript(() => localStorage.setItem("fuzer.reviewer", "pat"));
-    const item = { ...demoTask.item, id: 40, title: "Plan change to review", type: "plan_change", state: "done", closed_at: null,
-      processes: [], events: [], sources: [planSource(12)] };
+    let item = { ...demoTask.item, id: 40, title: "Plan change to review", type: "plan_change", state: "done",
+      closed_at: "2026-11-20T09:00:00Z", outcome: "approved: 1 job moved", processes: [], events: [], sources: [planSource(12)] };
     await page.route("**/work/items/40", (route) => route.fulfill({ json: item }));
+    // its Close-out says what stands: the approval, then the revert, without a reload (tour I, G11)
+    const record = (note) => ({ item_id: 40, disposition: "done", failure_mode: null, mechanism: null, cause: null, activity: null,
+      outcome: null, note, duplicate_of: null, by: "pat", at: "2026-11-20T09:00:00Z" });
+    let closeout = record("approved: 1 job moved");
+    await page.route("**/work/items/40/closeout", (route) => route.fulfill({ json: { item_id: 40, record: closeout, repeats: [],
+      vocabulary: { dispositions: { done: "Done as asked" }, outcomes: {}, failure_modes: {}, mechanisms: {}, causes: {}, activities: {} } } }));
     const history = [
       { at: "2026-11-20T08:05:00Z", by: "agent:planner", did: "Worked out: 1 planned job to move" },
       { at: "2026-11-20T09:00:00Z", by: "pat", did: "Approved: 1 job moved, 1 SAP change queued, 1 notice drafted" }];
@@ -12683,6 +12757,7 @@ for (const [size, viewport] of PHONE_DESK) {
       text: "20-K-2200B tripped. Your job moved." };
     const approved = { ...planChangeOf([], planMove("2026-11-21T08:00:00Z", "2026-11-21T16:00:00Z", "20-K-2200B tripped")),
       open: false, state: "approved", approved_by: "pat", approved_at: "2026-11-20T09:00:00Z", history, changed, notices: [notice],
+      put_back: "1 job and 1 capacity window",
       writebacks: [{ id: 21, record: "50000303", state: "awaiting_approval", item_id: 55, approver_role: "maintenance_planner" }] };
     let current = approved;
     const calls = [];
@@ -12691,7 +12766,9 @@ for (const [size, viewport] of PHONE_DESK) {
       calls.push(route.request().postDataJSON());
       current = { ...approved, state: "reverted", reverted_by: "pat", reverted_at: "2026-11-20T10:00:00Z",
         writebacks: [{ ...approved.writebacks[0], state: "rejected" }],
-        history: [...history, { at: "2026-11-20T10:00:00Z", by: "pat", did: "Reverted: 4 changes put back" }] };
+        history: [...history, { at: "2026-11-20T10:00:00Z", by: "pat", did: "Reverted: 1 job and 1 capacity window put back" }] };
+      item = { ...item, outcome: "reverted: 1 job and 1 capacity window put back" };
+      closeout = record(item.outcome);
       return route.fulfill({ json: current });
     });
     await page.goto(`${url}/#/cases/40`);
@@ -12706,11 +12783,16 @@ for (const [size, viewport] of PHONE_DESK) {
     await table.getByText(/^Mechanical fitters from /).waitFor();
     assert.equal(await table.getByText("Start", { exact: true }).count(), 1);
     await card.getByRole("button", { name: "Revert" }).click();
-    await page.getByRole("dialog").getByText("Put back the 2 changes it made? SAP changes not yet sent are dropped.").waitFor();
+    const done = page.locator(".closeout-done");
+    await done.getByText("approved: 1 job moved", { exact: false }).waitFor();
+    // counted as approving counted it, not a change per field (tour I, G11: "Put back the 2 changes" for 1 job booked)
+    await page.getByRole("dialog").getByText("Put back the 1 job and 1 capacity window it changed? SAP changes not yet sent are dropped.").waitFor();
     await page.getByRole("dialog").getByRole("button", { name: "Revert", exact: true }).click();
     await card.getByText("Reverted by", { exact: false }).waitFor();
     assert.deepEqual(calls, [{ by: "pat" }]);
-    await steps.getByText(/Reverted: 4 changes put back/).waitFor();
+    await steps.getByText(/Reverted: 1 job and 1 capacity window put back/).waitFor();
+    await done.getByText("reverted: 1 job and 1 capacity window put back", { exact: false }).waitFor();
+    assert.equal(await done.getByText("approved: 1 job moved", { exact: false }).count(), 0);
     await card.getByRole("list", { name: "SAP changes" }).getByText("rejected", { exact: false }).waitFor();
     assert.equal(await card.getByRole("button", { name: "Revert" }).count(), 0);
     assert.equal(await card.getByLabel("Notice to sam").isDisabled(), true, "nothing moved, so nothing to tell");
@@ -12762,6 +12844,67 @@ for (const [size, viewport] of PHONE_DESK) {
     await people.locator(".ui-badge", { hasText: "over capacity" }).waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     assert.deepEqual(errors, []);
+  });
+}
+
+// P5.33c (#1453, tour I): nothing could be acknowledged on any device and no page said why. The running shift names the
+// shift it took over and where it stands, linking to it; the list says "replaced by a later shift", not "not acknowledged".
+for (const [size, viewport] of PHONE_DESK) {
+  test(`P5.33c the running handover says where acknowledging happens, and a replaced shift says so (${size})`, async () => {
+    await page.setViewportSize(viewport);
+    await page.addInitScript(() => localStorage.setItem("fuzer.reviewer", "ann"));
+    const row = (id, start, end, extra = {}) => ({ id, shift_start: start, shift_end: end, state: "draft", status: "not acknowledged",
+      acknowledged_by: null, acknowledged_at: null, item_id: 40 + id, lines: 1, notes_by: null, replaced: false, ...extra });
+    const running = row(3, "2099-11-26T06:00:00Z", "2099-11-26T18:00:00Z", { status: "in progress", item_id: null });
+    const handed = row(2, "2099-11-25T18:00:00Z", "2099-11-26T06:00:00Z");
+    const older = row(1, "2099-11-25T06:00:00Z", "2099-11-25T18:00:00Z", { replaced: true });
+    let before = { ...handed };
+    await page.route("**/handovers", (route) => route.fulfill({ json: [running, handed, older] }));
+    const facts = { sections: { Closed: [{ text: "PT-2001 reading erratic: done {at}", cites: ["case:5"], at: "2099-11-26T08:00:00Z" }] } };
+    await page.route("**/handovers/3", (route) => route.fulfill({ json: { ...running, facts, read_only: false, before,
+      drafted_at: "2099-11-26T09:00:00Z", notes: null, notes_at: null, acknowledged_note: null } }));
+    await page.route("**/handovers/2", (route) => route.fulfill({ json: { ...handed, facts, read_only: false, before: null,
+      drafted_at: "2099-11-26T06:02:00Z", notes: null, notes_at: null, acknowledged_note: null } }));
+    await page.goto(`${url}/#/handover`);
+    const line = page.getByText(/^Handed to this shift:/);
+    await line.getByText("not acknowledged yet: open it to acknowledge", { exact: false }).waitFor();
+    assert.equal(await page.getByRole("button", { name: "I have read it: acknowledge" }).count(), 0, "the running shift takes none");
+    await page.getByRole("table").getByText("replaced by a later shift").waitFor();
+    await line.getByRole("link").click();
+    await page.getByRole("button", { name: "I have read it: acknowledge" }).waitFor();
+    // once acknowledged, the running shift says by whom
+    before = { ...handed, status: "acknowledged", acknowledged_by: "ann", acknowledged_at: "2099-11-26T06:20:00Z" };
+    await page.goto(`${url}/#/handover`);
+    await page.getByText(/^Handed to this shift:.*acknowledged by/).waitFor();
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  });
+}
+
+// ---- P5.33c (#1453): an outage that ends as a contract starts is still under its customer, and can be moved again ----
+for (const [size, viewport] of PHONE_DESK) {
+  test(`P5.33c an outage next to a contract is listed under its customer at no loss and offers Propose windows (${size})`, async () => {
+    await page.setViewportSize(viewport);
+    await page.addInitScript(() => localStorage.setItem("fuzer.reviewer", "pat"));
+    const got = outagesFixture();
+    const tank = { ...got.outages[1], key: "item:9", title: "Floating roof seal inspection, crude tank A", item_ids: [9], hits: [],
+      volume_bbl: null, usd: null, next_to: [{ contract: "HR-TML-201", customer: "Northgate Crude Marketing", service: "marine loading",
+        point: "F1-FT-6010", starts: got.outages[1].end, ended: null }] };
+    got.outages.push(tank);
+    got.by_customer.push({ customer: "Northgate Crude Marketing", customer_type: "shipper", contracts: ["HR-TML-201"], outages: [tank.key],
+      times: 0, flagged: false, volume_bbl: null, usd: null, lost: { [tank.key]: { volume_bbl: null, usd: null } } });
+    const asked = [];
+    await page.route("**/plan?*", (route) => route.fulfill({ json: [] }));
+    await page.route("**/plan/outages?*", (route) => route.fulfill({ json: got }));
+    await page.route("**/plan/outages/*/windows", (route) => { asked.push(route.request().url()); return route.fulfill({ status: 400, json: { detail: "stop here" } }); });
+    await page.goto(`${url}/#/plan`);
+    const customers = page.locator(".plan-outages").getByRole("list", { name: "By customer" });
+    const north = customers.locator("li.plan-outage", { hasText: "Northgate Crude Marketing" });
+    await north.getByText("Floating roof seal inspection, crude tank A").waitFor();
+    // it hits no one as planned, and is still a window a planner can move (tour I, H7)
+    await north.getByRole("button", { name: "Propose windows" }).click();
+    await page.getByText("stop here").waitFor();
+    assert.ok(asked.length === 1 && decodeURIComponent(asked[0]).includes("item:9"), asked.join());
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   });
 }
 
@@ -13258,7 +13401,7 @@ for (const [size, viewport] of PHONE_DESK) {
         { id: 2, kind: "agent_failed", actor: "agent:reporter", element: "draft", at: "2026-12-01T07:01:20Z",
           data: { error: "the model could not be reached", attempt: 1, retry_at: "2026-12-01T07:02:20Z" } },
         { id: 3, kind: "handed_off", actor: "agent:reporter", element: "draft", at: "2026-12-01T07:05:00Z",
-          data: { from: "agent:reporter", to: "role:ops_lead", reason: "the agent failed 3 times" } },
+          data: { from: "agent:reporter", to: "role:ops_lead", reason: "Fuzer could not do it in 3 tries" } },
         { id: 4, kind: "step_started", actor: "system", element: "check", at: "2026-12-01T07:06:00Z",
           data: { agent: "field-operations-facilities" } }] };
     const retried = [];
@@ -13271,10 +13414,12 @@ for (const [size, viewport] of PHONE_DESK) {
     await page.goto(`${url}/#/cases/1720`);
     const next = page.locator(".case-next");
     await next.getByText("Draft report failed.", { exact: true }).waitFor();
-    // the agent step's holder reads in words (tour H9: "with field-operations-facilities agent")
-    await next.getByText("with Field operations facilities agent").waitFor();
+    // the agent step's holder reads in words (tour H9: "with field-operations-facilities agent"), and as Fuzer, never
+    // an agent's name (tour I, H9: "with Field operations facilities agent", "Reporter agent")
+    await next.getByText("with Fuzer").waitFor();
     const text = await page.locator("main").innerText();
     assert.doesNotMatch(text, /field-operations-facilities|SRE agent|worker|srv-|try \d|401|x-api-key|could not be reached/);
+    assert.doesNotMatch(text, /facilities agent|Reporter agent|the agent/i, text);
     await page.locator(".timeline").getByText("failed, retrying").first().waitFor();
     await next.getByRole("button", { name: "Try again" }).click();
     for (let i = 0; i < 20 && !retried.length; i++) await new Promise((r) => setTimeout(r, 50));
@@ -13641,5 +13786,49 @@ for (const [size, viewport] of [["phone", { width: 390, height: 844 }], ["deskto
     assert.equal(await page.getByText("kept with no case").count(), 0);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     assert.deepEqual(errors, []);
+  });
+}
+
+// P5.33a (#1451, tour I): a published daily report asked "Close-out missing … What it was" (I1); a follow-up called its
+// close-out's whole note "Left to do" (G20); several reports listed a title with "2026-11-27 04:45" and an agent's name
+// (H9).
+for (const [size, viewport] of PHONE_DESK) {
+  test(`P5.33a a report asks for no close-out and a case reads for people (${size})`, async () => {
+    await page.setViewportSize(viewport);
+    await page.addInitScript(() => localStorage.setItem("fuzer.reviewer", "riley"));
+    const vocabulary = { dispositions: { real: "A real problem", false_alarm: "False alarm" }, outcomes: {}, failure_modes: {},
+      mechanisms: {}, causes: {}, activities: {} };
+    const y = new Date().getFullYear();
+    const finding = (items) => ({ detector: "test", origin: "external", origin_label: "Reported by", method: null, standard: null,
+      start: null, end: null, confidence: null, items, checks: [], subjects: [], value_usd: null });
+    const source = (id, title, items = []) => ({ id, type: "follow_up", key: `k${id}`, title, source: "sre", state: "open",
+      value_usd: null, first_seen: "2026-11-27T04:45:00Z", last_seen: "2026-11-27T04:45:00Z", joined_to: null, subjects: [],
+      label: "Compressor trip", finding: finding(items) });
+    await page.route("**/work/items/1720", (route) => route.fulfill({ json: { ...demoTask.item, id: 1720,
+      title: "Daily operations report", type: "daily_report", state: "done", closed_at: "2026-12-01T09:35:00Z", processes: [],
+      events: [] } }));
+    await page.route("**/work/items/1720/closeout", (route) => route.fulfill({ json: { item_id: 1720, record: null, vocabulary,
+      repeats: [], equipment: false, asked: false, needed: false, suggestion: {} } }));
+    await page.goto(`${url}/#/cases/1720`);
+    await page.getByRole("heading", { name: "Daily operations report" }).first().waitFor();
+    await page.waitForLoadState("networkidle");
+    assert.doesNotMatch(await page.locator("main").innerText(), /Close-out missing|What it was/);
+
+    await page.route("**/work/items/1774", (route) => route.fulfill({ json: { ...demoTask.item, id: 1774,
+      title: "Follow-up: gas at the test separator drain", type: "follow_up", state: "open", closed_at: null, processes: [],
+      events: [{ id: 1, kind: "commented", actor: "agent:maintenance-integrity", element: null, at: "2026-12-01T11:00:00Z",
+        data: { text: "Lube oil pressure trending down" } }],
+      sources: [source(5, "Follow-up: gas at the test separator drain", [
+        { label: "Reported by", kind: "text", value: "user:demo" },
+        { label: "Close-out note", kind: "text", value: "Gland was leaking; tightened to 0 percent. Packing is worn: replace it." }]),
+      source(6, `Train from 20-V-2101A tripped ${y}-11-27 04:45`)] } }));
+    await page.route("**/work/items/1774/closeout", (route) => route.fulfill({ json: { item_id: 1774, record: null, vocabulary,
+      repeats: [], equipment: false, asked: false, needed: true, suggestion: {} } }));
+    await page.goto(`${url}/#/cases/1774`);
+    const found = page.locator(".case-findings");
+    await found.getByText("tripped Nov 27, 4:45 AM").first().waitFor();
+    const text = await page.locator("main").innerText();
+    assert.doesNotMatch(text, /Left to do|\d{4}-\d{2}-\d{2} \d{2}:\d{2}|Maintenance integrity agent/, text);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   });
 }

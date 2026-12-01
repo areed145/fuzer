@@ -1,6 +1,6 @@
 import "../../styles/work.css";
 import { count, when } from "../../format";
-import { Button, ConfirmAction, Disclosure, Field, Input, Select, Badge as UIBadge, ErrorText, Line, Text, List, Notice } from "../../ui";
+import { Button, ConfirmAction, Disclosure, Field, Input, Select, Badge as UIBadge, ErrorText, Line, Text, Textarea, List, Notice } from "../../ui";
 import { useAuth, usePermission } from "../../Auth";
 import { Due, holder, priorityLevel, usePerson } from "../../work";
 /** Shared by the Workflows pages: links, urgency order, step badges and an "assign to" picker. */
@@ -107,6 +107,13 @@ export function WorkLine({ r, title, extra }: {
 
 /** Whether a person is someone to send work to here: an owner spans every role without being on the team, so is
  * listed only once given roles here or a project to cover ("Adam Reeder (every role)" in every picker, tour F17). */
+/** A picked "Wanted back by" (the browser's local time) as the pages write times: the picker itself shows the
+ * browser's own format ("mm/dd/yyyy", tour I, I10). */
+export const dueWords = (due: string): string | undefined => {
+  const t = due ? new Date(due) : null;
+  return t && !Number.isNaN(t.getTime()) ? when(t.toISOString()) : undefined;
+};
+
 export const onTheTeam = (p: { owner?: boolean; assigned_roles?: string[]; cover_roles?: string[] }) =>
   !p.owner || !!p.assigned_roles?.length || !!p.cover_roles?.length;
 
@@ -228,9 +235,9 @@ export function SendToField({ exceptionId, person, onDone }: { exceptionId: numb
           <option value="role:operator">{queue("operator")}, whoever is free</option>
         </Select></Field>
         <Field label="What to check or do (they see this)" width="lg">
-          <Input value={ask} onChange={(e) => { setAsk(e.target.value); setMissing(null); }} /></Field>
+          <Textarea width="full" rows={3} value={ask} onChange={(e) => { setAsk(e.target.value); setMissing(null); }} /></Field>
         {/* When it is wanted back (red team #23); left empty, the field check's own time applies. */}
-        <Field label="Wanted back by" width="md"><Input type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} /></Field>
+        <Field label="Wanted back by" width="md" hint={dueWords(due)}><Input type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} /></Field>
       </Line>
       {(notReady || blocked) && <Field label="Why send it anyway (kept on the case)" width="lg">
         <Input value={why} onChange={(e) => { setWhy(e.target.value); setBlocked([a.error ?? ""]); setMissing(null); }} /></Field>}
