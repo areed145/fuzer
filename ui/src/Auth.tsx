@@ -7,7 +7,11 @@ import { Logo } from "./brand";
 import { useRoute, errorMessage, useAction } from "./lib";
 import { ActionStatus, Badge, Button, ButtonLink, Card, ErrorText, Field, Input, PageHeader, Line, Notice, Heading } from "./ui";
 import { forgetKept, outboxSession, unreachable } from "./fieldOffline";
+import { when } from "./format";
 import "./styles/auth.css";
+
+/** How long before a session's end the page warns (tour I, I11: it ended mid-job with no warning). */
+const WARN_MS = 10 * 60_000;
 
 /** The last admitted session, kept on the phone (P5.14d) so the installed app still opens with no signal, to the jobs
  * and outbox kept there (P5.3c). It grants nothing: the server checks every request when the signal returns, the CSRF
@@ -76,6 +80,17 @@ export function AuthGate({ children }: { children: ReactNode }) {
   /** When the server can't be reached and the app runs on the session kept at this time. */
   const [offline, setOffline] = useState("");
   const reload = () => { setChecking(true); setRevision((value) => value + 1); };
+  // The session ended under the page: say so at once and keep what waits to send, rather than the next action failing.
+  const expired = () => {
+    outboxSession("", false);  // held, not dropped: it sends after the same account signs in again
+    admittedOnce.current = false;  // Reload sign-in then shows the sign-in, not this again
+    keep(null);
+    setSession(null);
+    setCsrf("");
+    setEnded(true);
+    setError("Your session has ended. Reload sign-in to continue. Your saved work is kept.");
+  };
+  const admittedOnce = useRef(false);
   // The first check usually answers in a moment: showing the sign-in card for it, then swapping in the app, moved the
   // whole page as it opened (#1069). The card shows only when the check is slow.
   const [slowCheck, setSlowCheck] = useState(false);
@@ -84,10 +99,13 @@ export function AuthGate({ children }: { children: ReactNode }) {
     let active = true;
     api.authSession().then((value) => {
       if (!active) return;
+      // signed in a moment ago and now not: the session ended (its time ran out), not a first visit
+      if (admittedOnce.current && value.mode === "microsoft" && !value.user) { expired(); return; }
       setCsrf(value.user?.csrf ?? "");
       if (value.mode === "microsoft") setTrustedPerson(value.user?.actor ?? "");
       setSession(value); setError(""); setEnded(false); setOffline("");
       const admits = value.mode === "local" || !!value.user?.enabled && (value.user.owner || value.user.permissions.includes("read"));
+      admittedOnce.current = admits;
       keep(admits ? value : null);
       outboxSession(value.user?.actor ?? "", admits);
     }).catch((failure: Error) => {
@@ -101,14 +119,6 @@ export function AuthGate({ children }: { children: ReactNode }) {
     return () => { active = false; };
   }, [revision]);
   useEffect(() => {
-    const expired = () => {
-      outboxSession("", false);  // held, not dropped: it sends after the same account signs in again
-      keep(null);
-      setSession(null);
-      setCsrf("");
-      setEnded(true);
-      setError("Your session has ended. Reload sign-in to continue. Your saved work is kept.");
-    };
     window.addEventListener("fuzer:unauthorized", expired);
     window.addEventListener("fuzer:access-changed", reload);
     window.addEventListener("online", reload);  // the signal is back: check the session with the server again
@@ -121,6 +131,19 @@ export function AuthGate({ children }: { children: ReactNode }) {
       document.removeEventListener("visibilitychange", refresh);
     };
   }, []);
+
+  // A session has a set lifetime (access.session_hours): warn before it ends, and at its end ask the server, which
+  // says it ended. Not on the phone's kept session with no signal: the field keeps working from what it kept.
+  const ends = offline ? null : session?.user?.session_ends ?? null;
+  const [ending, setEnding] = useState(false);
+  useEffect(() => {
+    setEnding(false);
+    if (!ends) return;
+    const left = Date.parse(ends) - Date.now();
+    const warn = window.setTimeout(() => setEnding(true), Math.max(0, left - WARN_MS));
+    const end = window.setTimeout(reload, Math.max(0, left) + 1_000);
+    return () => { window.clearTimeout(warn); window.clearTimeout(end); };
+  }, [ends]);
 
   const pending = session?.user;
   const signInResult = query.get("signin");
@@ -141,6 +164,8 @@ export function AuthGate({ children }: { children: ReactNode }) {
     return <AuthContext.Provider value={session}>
       {error && <Notice role="alert">Access could not be refreshed: {error}{" "}
         <Button onClick={reload}>Reload access</Button></Notice>}
+      {ending && ends && <Notice role="alert">Your session ends {when(ends)}. Finish what you are doing, then sign in
+        again; your saved work is kept.</Notice>}
       {offline && <div role="status" className="notice offline-notice">No signal. Showing what this phone kept; reports wait
         in the outbox and send when the signal returns.{" "}<Button onClick={reload} disabled={checking}>{checking ? "Checking..." : "Try again"}</Button></div>}
       {children}

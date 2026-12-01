@@ -140,3 +140,23 @@ def test_a_job_is_named_loosely_and_turnaround_activities_count(c):
     d = plan_rules.read(c, f"the crude cooler PM must be done by {day}")
     assert d["form"] == "deadline" and d["ref"] == pm["source_key"]
     assert d["say"].startswith("Preventive maintenance crude cooler done by ")
+
+
+def test_a_job_is_named_by_what_its_tag_is_and_the_same_rule_twice_is_refused(c):
+    """Tour I, H5: "retube the exchanger bundle before box up and couple the compressor" was refused, though the
+    register classes 20-E-2350A a heat exchanger and 20-K-2200B a compressor; and the same rule could be added twice."""
+    s = plan_rules.read(c, "retube the exchanger bundle before box up and couple the compressor")
+    assert s["form"] == "sequence" and (s["first"], s["then"]) == ("A0210", "A0130")
+    plan_rules.add(c, "Retube the 20-E-2350A bundle before Box up, align and couple 20-K-2200B", "user:pat")
+    c.commit()
+    with pytest.raises(PlanError, match="that rule is already there: Box up, align and couple 20-K-2200B starts once"):
+        plan_rules.add(c, "retube 20-E-2350A before box up 20-K-2200B", "user:pat")
+    c.rollback()
+    [r] = [r for r in plan_rules.rules(c) if r["form"] == "sequence" and r["say"] == s["say"]]
+    plan_rules.switch(c, r["id"], False, "user:pat")
+    c.commit()
+    with pytest.raises(PlanError, match="already there, switched off"):
+        plan_rules.add(c, "A0210 before A0130", "user:pat")
+    c.rollback()
+    plan_rules.remove(c, r["id"], "user:pat")
+    c.commit()

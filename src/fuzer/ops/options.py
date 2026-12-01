@@ -158,6 +158,25 @@ def _parallel(conn, unit: str) -> int:
     return max(1, int(rows["n"] or 1))
 
 
+def _twins(conn, item: str) -> int:
+    """How many of a tag and its twins there are: the tags in the same system named as it is but for the last letter
+    (10-P-1001A, B and C). One when it has none."""
+    label = (conn.execute("select label from entity_label where fuzer_id = %s", (item,)).fetchone() or {}).get("label")
+    if not label or not label[-1:].isalpha() or not label[:-1]:
+        return 1
+    row = conn.execute(
+        """
+        select count(distinct sib.src) as n from edge p join edge sib on sib.dst = p.dst and sib.rel = 'part_of'
+        join entity_label l on l.fuzer_id = sib.src
+        where p.rel = 'part_of' and p.src = %s and l.label ~ %s
+        """, (item, "^" + re.escape(label[:-1]) + "[A-Za-z]$")).fetchone()
+    return max(1, int(row["n"] or 1))
+
+
+def _and(xs: list[str]) -> str:
+    return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
+
+
 def _prices(conn) -> dict:
     from ..analysis import value
     from ..core import pack as packs
@@ -206,10 +225,15 @@ def loss(conn, row: dict, prices: dict) -> tuple[dict | None, dict | None, list[
             # one train of several in parallel carries its share; a machine that takes down a set of units (a driver
             # sharing its train's parent) is one train of however many its widest unit has twins
             n = max(_parallel(conn, u["id"]) for u in tripped["units"])
-            oil, gas = oil / n, gas / n
             wells = len(tripped["wells"])
-            said = (f"the {plural(wells, 'well')} behind {tripped['item']['label']} on the flow network at their latest test"
-                    + (f", its share of {n} trains in parallel" if n > 1 else ""))
+            if subjects[0] in {u["id"] for u in tripped["units"]}:
+                said = f"the {plural(wells, 'well')} behind {tripped['item']['label']} on the flow network"
+            else:  # not on the network itself: what the units it is part of carry, shared with its twins (tour I, H14)
+                n = max(n, _twins(conn, subjects[0]))
+                said = (f"the {plural(wells, 'well')} behind {_and([u['label'] for u in tripped['units']])}, the flow "
+                        f"units {tripped['item']['label']} is part of,")
+            oil, gas = oil / n, gas / n
+            said += " at their latest test" + (f", its share of {n} in parallel" if n > 1 else "")
             figure = {"oil_bbld": round(oil, 1), "gas_mscfd": round(gas, 1),
                       "usd_per_day": round(_usd(oil, gas, prices)), "wells": wells, "basis": said}
             if down:

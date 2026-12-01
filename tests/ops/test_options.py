@@ -946,3 +946,42 @@ def test_tour_h_another_cases_look_is_no_visit_and_the_briefs_proposal_is_offere
     if out["recommended"] == "dispatch":
         assert "specialist brief proposes “Restart after checks; reliability to review”" in out["reason"], out["reason"]
     assert options._ask(conn, e["id"]) == "Restart after checks; reliability to review"
+
+
+def test_a_pump_off_the_flow_network_carries_its_share_of_its_system_not_every_well_behind_it(conn, report_type):
+    """Tour I, H14: Options for 10-P-1001B said "the 174 wells behind 10-P-1001B": the pump is not on the flow network,
+    so it stood for its whole system, all of it, though pumps A and C carry the same oil. It now names the flow units it
+    is part of and takes one pump's share of the three."""
+    pump = raise_report(conn, "pump b", "Oil export pump B sounds rough", ["tag:10-P-1001B"])
+    cooler = raise_report(conn, "cooler", "Crude cooler 10-E-3001 cladding loose", ["tag:10-E-3001"])
+    p, k = (options.for_exception(conn, e["id"])["if_it_trips"] for e in (pump, cooler))
+    assert "behind 10-P-1001B" not in p["basis"] and "the flow units 10-P-1001B is part of" in p["basis"], p["basis"]
+    assert p["basis"].endswith("its share of 3 in parallel, if it trips"), p["basis"]
+    assert abs(p["oil_bbld"] * 3 - k["oil_bbld"]) <= 1, (p, k)
+    assert "behind 10-E-3001" not in k["basis"] and "in parallel" not in k["basis"], k["basis"]
+
+
+def test_a_field_look_on_the_asset_of_planned_work_is_no_clash_and_a_failed_check_reads_clash(conn, report_type):
+    """Tour I, I9: the crude cooler PM read "✗ No clash: at the same time as “10-E-3001 insulation cladding loose”" and
+    Plan's "9 with a clash" counted field looks sent to an operator as clashes with the work on the same asset. A look
+    needs no isolation and no crew: it clashes with no job. Two jobs on one asset still do, and the line reads Clash."""
+    start = (datetime.now(UTC) + timedelta(days=4)).replace(microsecond=0)
+    e = raise_report(conn, "cladding", "20-TT-2250B cladding loose", ["tag:20-TT-2250B"])
+    look = plan.plan_exception(conn, e["id"], "planner", start, start + timedelta(hours=4), crew="morgan")
+    pm = plan.propose(conn, "maintenance", "PM on 20-TT-2250B", "planner", start, start + timedelta(hours=8),
+                      refs=["tag:20-TT-2250B"], status="scheduled", crew="role:planner")
+    conn.commit()
+    rows = {i["id"]: i for i in plan.items(conn, start - timedelta(days=1), start + timedelta(days=1))}
+    assert not [c for c in rows[pm["id"]]["clashes"] if c["with"] == look["id"]], rows[pm["id"]]["clashes"]
+    assert not [c for c in rows[look["id"]]["clashes"] if c["with"] == pm["id"]], rows[look["id"]]["clashes"]
+    clash = next(p for p in plan.prerequisites(conn, pm["id"])["prerequisites"] if p["kind"] == "clash")
+    assert not [d for d in clash["detail"] if "cladding" in d] and clash["label"] == "No clash"
+    other = plan.propose(conn, "maintenance", "Recalibrate 20-TT-2250B", "planner", start, start + timedelta(hours=2),
+                         refs=["tag:20-TT-2250B"], status="scheduled", crew="kai")
+    conn.commit()
+    clash = next(p for p in plan.prerequisites(conn, pm["id"])["prerequisites"] if p["kind"] == "clash")
+    assert not clash["satisfied"] and clash["label"] == "Clash", clash
+    assert any("Recalibrate 20-TT-2250B" in d for d in clash["detail"]), clash
+    for x in (pm, other):
+        plan.update(conn, x["id"], "planner", status="cancelled")
+    conn.commit()

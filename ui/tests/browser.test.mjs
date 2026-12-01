@@ -3130,6 +3130,25 @@ test("expired server session exits protected pages and preserves a sign-in recov
   await page.getByRole("link", { name: "Continue with Microsoft" }).waitFor();
 });
 
+// P5.33c (#1453, tour I, I11): the session ended mid-job with no warning and the next action failed silently.
+for (const [size, viewport] of [["phone", { width: 390, height: 844 }], ["desktop", { width: 1440, height: 900 }]]) {
+  test(`P5.33c a session warns before it ends and says so the moment it does (${size})`, async () => {
+    await page.setViewportSize(viewport);
+    const ends = new Date(Date.now() + 4_000).toISOString();
+    let gone = false;
+    await page.route("**/auth/me", (route) => route.fulfill({ json: {
+      mode: "microsoft", configured: true, user: gone ? null : { ...signedInUser, session_ends: ends } } }));
+    await page.goto(`${url}/#/`);
+    await page.getByRole("alert").filter({ hasText: /^Your session ends .*sign in\s+again; your saved work is kept\.$/ }).waitFor();
+    // at its end the page asks the server, which says it ended: the ended page, before any action fails
+    gone = true;
+    await page.getByRole("heading", { level: 1, name: "Your session has ended", exact: true }).waitFor();
+    await page.getByRole("button", { name: "Reload sign-in" }).click();
+    await page.getByRole("link", { name: "Continue with Microsoft" }).waitFor();
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  });
+}
+
 test("Okan journey connects Demo, asset, source evidence and a cited finding without writes or AI", async () => {
   const methods = [];
   await page.route("**/stats", (route) => route.fulfill({ json: {
@@ -12674,9 +12693,15 @@ for (const [size, viewport] of PHONE_DESK) {
   test(`P5.23c a plan change lists its history and what it changed, and Revert puts the plan back (${size})`, async () => {
     await page.setViewportSize(viewport);
     await page.addInitScript(() => localStorage.setItem("fuzer.reviewer", "pat"));
-    const item = { ...demoTask.item, id: 40, title: "Plan change to review", type: "plan_change", state: "done", closed_at: null,
-      processes: [], events: [], sources: [planSource(12)] };
+    let item = { ...demoTask.item, id: 40, title: "Plan change to review", type: "plan_change", state: "done",
+      closed_at: "2026-11-20T09:00:00Z", outcome: "approved: 1 job moved", processes: [], events: [], sources: [planSource(12)] };
     await page.route("**/work/items/40", (route) => route.fulfill({ json: item }));
+    // its Close-out says what stands: the approval, then the revert, without a reload (tour I, G11)
+    const record = (note) => ({ item_id: 40, disposition: "done", failure_mode: null, mechanism: null, cause: null, activity: null,
+      outcome: null, note, duplicate_of: null, by: "pat", at: "2026-11-20T09:00:00Z" });
+    let closeout = record("approved: 1 job moved");
+    await page.route("**/work/items/40/closeout", (route) => route.fulfill({ json: { item_id: 40, record: closeout, repeats: [],
+      vocabulary: { dispositions: { done: "Done as asked" }, outcomes: {}, failure_modes: {}, mechanisms: {}, causes: {}, activities: {} } } }));
     const history = [
       { at: "2026-11-20T08:05:00Z", by: "agent:planner", did: "Worked out: 1 planned job to move" },
       { at: "2026-11-20T09:00:00Z", by: "pat", did: "Approved: 1 job moved, 1 SAP change queued, 1 notice drafted" }];
@@ -12689,6 +12714,7 @@ for (const [size, viewport] of PHONE_DESK) {
       text: "20-K-2200B tripped. Your job moved." };
     const approved = { ...planChangeOf([], planMove("2026-11-21T08:00:00Z", "2026-11-21T16:00:00Z", "20-K-2200B tripped")),
       open: false, state: "approved", approved_by: "pat", approved_at: "2026-11-20T09:00:00Z", history, changed, notices: [notice],
+      put_back: "1 job and 1 capacity window",
       writebacks: [{ id: 21, record: "50000303", state: "awaiting_approval", item_id: 55, approver_role: "maintenance_planner" }] };
     let current = approved;
     const calls = [];
@@ -12697,7 +12723,9 @@ for (const [size, viewport] of PHONE_DESK) {
       calls.push(route.request().postDataJSON());
       current = { ...approved, state: "reverted", reverted_by: "pat", reverted_at: "2026-11-20T10:00:00Z",
         writebacks: [{ ...approved.writebacks[0], state: "rejected" }],
-        history: [...history, { at: "2026-11-20T10:00:00Z", by: "pat", did: "Reverted: 4 changes put back" }] };
+        history: [...history, { at: "2026-11-20T10:00:00Z", by: "pat", did: "Reverted: 1 job and 1 capacity window put back" }] };
+      item = { ...item, outcome: "reverted: 1 job and 1 capacity window put back" };
+      closeout = record(item.outcome);
       return route.fulfill({ json: current });
     });
     await page.goto(`${url}/#/cases/40`);
@@ -12712,11 +12740,16 @@ for (const [size, viewport] of PHONE_DESK) {
     await table.getByText(/^Mechanical fitters from /).waitFor();
     assert.equal(await table.getByText("Start", { exact: true }).count(), 1);
     await card.getByRole("button", { name: "Revert" }).click();
-    await page.getByRole("dialog").getByText("Put back the 2 changes it made? SAP changes not yet sent are dropped.").waitFor();
+    const done = page.locator(".closeout-done");
+    await done.getByText("approved: 1 job moved", { exact: false }).waitFor();
+    // counted as approving counted it, not a change per field (tour I, G11: "Put back the 2 changes" for 1 job booked)
+    await page.getByRole("dialog").getByText("Put back the 1 job and 1 capacity window it changed? SAP changes not yet sent are dropped.").waitFor();
     await page.getByRole("dialog").getByRole("button", { name: "Revert", exact: true }).click();
     await card.getByText("Reverted by", { exact: false }).waitFor();
     assert.deepEqual(calls, [{ by: "pat" }]);
-    await steps.getByText(/Reverted: 4 changes put back/).waitFor();
+    await steps.getByText(/Reverted: 1 job and 1 capacity window put back/).waitFor();
+    await done.getByText("reverted: 1 job and 1 capacity window put back", { exact: false }).waitFor();
+    assert.equal(await done.getByText("approved: 1 job moved", { exact: false }).count(), 0);
     await card.getByRole("list", { name: "SAP changes" }).getByText("rejected", { exact: false }).waitFor();
     assert.equal(await card.getByRole("button", { name: "Revert" }).count(), 0);
     assert.equal(await card.getByLabel("Notice to sam").isDisabled(), true, "nothing moved, so nothing to tell");
@@ -12768,6 +12801,67 @@ for (const [size, viewport] of PHONE_DESK) {
     await people.locator(".ui-badge", { hasText: "over capacity" }).waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     assert.deepEqual(errors, []);
+  });
+}
+
+// P5.33c (#1453, tour I): nothing could be acknowledged on any device and no page said why. The running shift names the
+// shift it took over and where it stands, linking to it; the list says "replaced by a later shift", not "not acknowledged".
+for (const [size, viewport] of PHONE_DESK) {
+  test(`P5.33c the running handover says where acknowledging happens, and a replaced shift says so (${size})`, async () => {
+    await page.setViewportSize(viewport);
+    await page.addInitScript(() => localStorage.setItem("fuzer.reviewer", "ann"));
+    const row = (id, start, end, extra = {}) => ({ id, shift_start: start, shift_end: end, state: "draft", status: "not acknowledged",
+      acknowledged_by: null, acknowledged_at: null, item_id: 40 + id, lines: 1, notes_by: null, replaced: false, ...extra });
+    const running = row(3, "2099-11-26T06:00:00Z", "2099-11-26T18:00:00Z", { status: "in progress", item_id: null });
+    const handed = row(2, "2099-11-25T18:00:00Z", "2099-11-26T06:00:00Z");
+    const older = row(1, "2099-11-25T06:00:00Z", "2099-11-25T18:00:00Z", { replaced: true });
+    let before = { ...handed };
+    await page.route("**/handovers", (route) => route.fulfill({ json: [running, handed, older] }));
+    const facts = { sections: { Closed: [{ text: "PT-2001 reading erratic: done {at}", cites: ["case:5"], at: "2099-11-26T08:00:00Z" }] } };
+    await page.route("**/handovers/3", (route) => route.fulfill({ json: { ...running, facts, read_only: false, before,
+      drafted_at: "2099-11-26T09:00:00Z", notes: null, notes_at: null, acknowledged_note: null } }));
+    await page.route("**/handovers/2", (route) => route.fulfill({ json: { ...handed, facts, read_only: false, before: null,
+      drafted_at: "2099-11-26T06:02:00Z", notes: null, notes_at: null, acknowledged_note: null } }));
+    await page.goto(`${url}/#/handover`);
+    const line = page.getByText(/^Handed to this shift:/);
+    await line.getByText("not acknowledged yet: open it to acknowledge", { exact: false }).waitFor();
+    assert.equal(await page.getByRole("button", { name: "I have read it: acknowledge" }).count(), 0, "the running shift takes none");
+    await page.getByRole("table").getByText("replaced by a later shift").waitFor();
+    await line.getByRole("link").click();
+    await page.getByRole("button", { name: "I have read it: acknowledge" }).waitFor();
+    // once acknowledged, the running shift says by whom
+    before = { ...handed, status: "acknowledged", acknowledged_by: "ann", acknowledged_at: "2099-11-26T06:20:00Z" };
+    await page.goto(`${url}/#/handover`);
+    await page.getByText(/^Handed to this shift:.*acknowledged by/).waitFor();
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  });
+}
+
+// ---- P5.33c (#1453): an outage that ends as a contract starts is still under its customer, and can be moved again ----
+for (const [size, viewport] of PHONE_DESK) {
+  test(`P5.33c an outage next to a contract is listed under its customer at no loss and offers Propose windows (${size})`, async () => {
+    await page.setViewportSize(viewport);
+    await page.addInitScript(() => localStorage.setItem("fuzer.reviewer", "pat"));
+    const got = outagesFixture();
+    const tank = { ...got.outages[1], key: "item:9", title: "Floating roof seal inspection, crude tank A", item_ids: [9], hits: [],
+      volume_bbl: null, usd: null, next_to: [{ contract: "HR-TML-201", customer: "Northgate Crude Marketing", service: "marine loading",
+        point: "F1-FT-6010", starts: got.outages[1].end, ended: null }] };
+    got.outages.push(tank);
+    got.by_customer.push({ customer: "Northgate Crude Marketing", customer_type: "shipper", contracts: ["HR-TML-201"], outages: [tank.key],
+      times: 0, flagged: false, volume_bbl: null, usd: null, lost: { [tank.key]: { volume_bbl: null, usd: null } } });
+    const asked = [];
+    await page.route("**/plan?*", (route) => route.fulfill({ json: [] }));
+    await page.route("**/plan/outages?*", (route) => route.fulfill({ json: got }));
+    await page.route("**/plan/outages/*/windows", (route) => { asked.push(route.request().url()); return route.fulfill({ status: 400, json: { detail: "stop here" } }); });
+    await page.goto(`${url}/#/plan`);
+    const customers = page.locator(".plan-outages").getByRole("list", { name: "By customer" });
+    const north = customers.locator("li.plan-outage", { hasText: "Northgate Crude Marketing" });
+    await north.getByText("Floating roof seal inspection, crude tank A").waitFor();
+    // it hits no one as planned, and is still a window a planner can move (tour I, H7)
+    await north.getByRole("button", { name: "Propose windows" }).click();
+    await page.getByText("stop here").waitFor();
+    assert.ok(asked.length === 1 && decodeURIComponent(asked[0]).includes("item:9"), asked.join());
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   });
 }
 

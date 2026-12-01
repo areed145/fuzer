@@ -2,6 +2,7 @@
 
 import re
 import uuid
+from datetime import UTC, datetime
 
 import pytest
 from fastapi.routing import APIRoute
@@ -1019,3 +1020,25 @@ def test_demo_account_signs_in_with_username_and_password_only_while_the_demo_is
     assert methods == ["demo_password", "demo_password"]
     monkeypatch.delenv("FUZER_DEMO_TOKEN")  # the same switch ends password sessions too
     assert runtime.get("/stats").status_code == 401
+
+
+def test_a_session_says_when_it_ends_and_a_demo_signing_in_again_keeps_its_acting_roles(runtime, monkeypatch):
+    """Tour I, I11: the session ran out mid-job with no warning, and signing in again put the demo account back on
+    Every role. The session says when it ends (the page warns before), and the demo session that replaces an ended one
+    in the same browser acts as it did."""
+    monkeypatch.setenv("FUZER_DEMO_TOKEN", DEMO_TOKEN)
+    demo_signed_in(runtime)
+    ends = runtime.get("/auth/me").json()["user"]["session_ends"]
+    assert ends and datetime.fromisoformat(ends) > datetime.now(UTC)
+    assert runtime.put("/work/me/roles", json={"roles": ["operator"]}).status_code == 200
+    token = runtime.cookies.get("__Host-fuzer_session")
+    with db.connect() as conn:  # its set lifetime runs out
+        conn.execute("update access_session set expires_at = now() - interval '1 minute' where token_hash = %s",
+                     (access.digest(token),))
+        conn.commit()
+    assert runtime.get("/auth/me").json()["user"] is None
+    demo_signed_in(runtime)
+    assert runtime.get("/auth/me").json()["user"]["acting_here"] == ["operator"]
+    with TestClient(app, base_url="https://testserver") as other:  # a fresh browser starts on every role
+        demo_signed_in(other)
+        assert other.get("/auth/me").json()["user"]["acting_here"] == []

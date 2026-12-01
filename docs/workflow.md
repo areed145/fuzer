@@ -372,7 +372,9 @@ role's queue with the role's SLA and escalation (#509); the rest wait for the IO
   work, which the page links. **Draft the handover** writes the running shift's handover when there is none yet; while
   the shift runs its lines are read from live work each time it is opened (nothing is stored by reading). A handover
   that was acknowledged, or that a later shift's handover replaced, is kept as it was: it takes no notes and no
-  acknowledgement, and one replaced unread says so ("not acknowledged: a later shift's handover replaced it"). A line
+  acknowledgement, and one replaced unread says so ("not acknowledged: a later shift's handover replaced it", and
+  "replaced by a later shift" in the list). The running shift takes no acknowledgement until it ends: it names the shift
+  it took over and where that stands (acknowledged by whom, or waiting, with a link to acknowledge it there). A line
   names its case in its first 60 characters; the case it links has the whole title.
 
 ### The installed app on a phone

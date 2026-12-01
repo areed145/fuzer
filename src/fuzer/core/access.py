@@ -357,6 +357,27 @@ def session(conn, token: str) -> Principal | None:
     return replace(person, acting=dict(row["acting_roles"] or {})) if person and person.inspect else person
 
 
+def session_ends(conn, token: str):
+    """When a live session ends (its absolute lifetime, access.session_hours), or None."""
+    row = conn.execute("select expires_at from access_session where token_hash = %s and expires_at > now()",
+                       (digest(token),)).fetchone()
+    return row["expires_at"] if row else None
+
+
+def acting_of(conn, token: str) -> dict:
+    """The roles a demo session acted as, per project, whether or not it has ended (an ended one is kept until the
+    next sign-in deletes it)."""
+    row = conn.execute("select acting_roles from access_session where token_hash = %s and account_id = %s",
+                       (digest(token), DEMO_ID)).fetchone()
+    return dict(row["acting_roles"] or {}) if row else {}
+
+
+def keep_acting(conn, token: str, acting: dict) -> None:
+    """A new demo session acts as the roles the one it replaces in this browser did."""
+    conn.execute("update access_session set acting_roles = %s where token_hash = %s and account_id = %s",
+                 (Jsonb(acting), digest(token), DEMO_ID))
+
+
 def set_acting(conn, token: str, project: str | None, roles: list[str]) -> dict:
     """Keep the roles this demo session acts as in `project` on the session itself (none: every role)."""
     row = conn.execute("select acting_roles from access_session where token_hash = %s and account_id = %s",

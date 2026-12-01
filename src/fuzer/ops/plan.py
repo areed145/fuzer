@@ -169,7 +169,9 @@ def _clashes(rows: list[dict]) -> dict[int, list[dict]]:
                     a["item_id"] and a["item_id"] == b["item_id"]):
                 continue  # two bars of one case: a case never clashes with itself (#1408)
             overlap = a["start_at"] < b["end_at"] and b["start_at"] < a["end_at"]
-            shared = set(a["subjects"]) & set(b["subjects"])
+            # a field operator's look on the asset is no clash with the work on it: it needs no isolation and no crew
+            # (tour I, I9: a loose cladding sent to morgan counted as a clash with the crude cooler PM)
+            shared = set(a["subjects"]) & set(b["subjects"]) if LOOK not in (a["kind"], b["kind"]) else set()
             if overlap and shared:
                 for x, y in ((a, b), (b, a)):
                     out[x["id"]].append({"kind": "same_asset", "with": y["id"], "title": y["title"],
@@ -646,7 +648,8 @@ def prerequisites(conn, item_id: int) -> dict:
                           (list(ACTIVE), row["end_at"], row["start_at"])).fetchall()
     clashes = [c["say"] for c in _clashes([row, *[o for o in others if o["id"] != row["id"]]])[row["id"]]
                if c["kind"] in ("same_asset", "crew")]
-    out.append({"kind": "clash", "label": "No clash", "satisfied": not clashes, "detail": clashes})
+    out.append({"kind": "clash", "label": "Clash" if clashes else "No clash", "satisfied": not clashes,
+                "detail": clashes})
     if row["needs_shutdown"]:
         down = _shutdown_cover(conn, row)
         out.append({"kind": "unit_down", "label": "Unit down", "satisfied": down,

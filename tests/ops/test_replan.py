@@ -388,10 +388,12 @@ def _the_agent_change_lists_its_steps_and_what_it_changed_and_revert_puts_it_bac
     r = replan.revert(c, p["exception_id"], "pat")
     c.commit()
     assert r["state"] == "reverted" and r["reverted_by"] == "pat" and r["reverted_at"]
-    assert r["history"][-1]["did"] == f"Reverted: {len(p['changed'])} changes put back"
+    # counted as approving counted it: 5 jobs booked, 5 jobs put back, not a change per field and booking (tour I, G11)
+    assert p["put_back"] == "5 jobs" and len(p["changed"]) > 5
+    assert r["history"][-1]["did"] == "Reverted: 5 jobs put back"
     # the case's header says it was reverted, not "approved … booked" (tour G, G11), and names no account id
     outcome = c.execute("select outcome from work_item where id = %s", (r["case"],)).fetchone()["outcome"]
-    assert outcome == f"reverted: {len(p['changed'])} changes put back"
+    assert outcome == "reverted: 5 jobs put back"
     # and so does its Close-out card, not "approved: N jobs booked" (tour H, G11)
     assert disposition.get(c, r["case"])["note"] == outcome
     assert not c.execute("select 1 from plan_demand where item_id = any(%s)", (list(was),)).fetchone()
@@ -399,7 +401,7 @@ def _the_agent_change_lists_its_steps_and_what_it_changed_and_revert_puts_it_bac
                                                     (list(was),))} == was
     said = c.execute("select data from work_event where item_id = %s and kind = 'commented' order by id desc limit 1",
                      (r["case"],)).fetchone()
-    assert "changes put back" in str(said["data"])
+    assert "5 jobs put back" in str(said["data"])
     with pytest.raises(PlanError, match="only an approved one is reverted"):
         replan.revert(c, p["exception_id"], "pat")
     c.rollback()

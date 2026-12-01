@@ -224,15 +224,37 @@ def _words(text: str) -> list[str]:
     return re.findall(r"[a-z0-9]+", (text or "").lower())
 
 
-_FILLER = {"the", "a", "an", "job", "jobs", "work", "of", "for", "on"}
+_FILLER = {"the", "a", "an", "and", "job", "jobs", "work", "of", "for", "on"}
+_TAG = re.compile(r"\b\d{2}-[A-Z]{1,4}-\d{3,5}[A-Z]?\b")
 
 
-def _says(want: list[str], title: str) -> bool:
-    """Whether a title says every word a planner typed: the word itself, or the initials of words in a row (PM is
-    Preventive maintenance)."""
+def _says(want: list[str], title: str, kinds: dict[str, set[str]] | None = None) -> bool:
+    """Whether a title says every word a planner typed: the word itself, the initials of words in a row (PM is
+    Preventive maintenance), or what a tag in it is ("the compressor" is 20-K-2200B when the register classes it a
+    compressor). `kinds` maps a tag to the words for its equipment class."""
     words = _words(title)
     initials = ["".join(w[0] for w in words[i:j]) for i in range(len(words)) for j in range(i + 2, len(words) + 1)]
-    return all(w in words or (w.isalpha() and w in initials) for w in want)
+    are = set().union(*((kinds or {}).get(t, set()) for t in _TAG.findall(title)))
+    return all(w in words or (w.isalpha() and w in initials) or w in are or w.removesuffix("s") in are for w in want)
+
+
+def _kinds(conn, titles: list[str]) -> dict[str, set[str]]:
+    """Per tag named in the titles, the words for what the register classes it (ISO 14224: a compressor, a heat
+    exchanger, a separator), singular."""
+    from ..core.taxonomy import load_standard
+    from ..graph import roles
+
+    tags = sorted({t for title in titles for t in _TAG.findall(title or "")})
+    if not tags:
+        return {}
+    classes = load_standard("iso14224").get("classes") or {}
+    out: dict[str, set[str]] = {}
+    for r in conn.execute("select distinct label, fuzer_id from entity_label where label = any(%s)", (tags,)):
+        for code in roles.classes(conn, r["fuzer_id"]):
+            c = classes.get(code) or {}
+            said = " ".join([c.get("name") or "", c.get("cfihos") or "", *(c.get("types") or {}).values()])
+            out.setdefault(r["label"], set()).update(w.removesuffix("s") for w in _words(said))
+    return out
 
 
 def named(conn, ref: str) -> dict:
@@ -253,6 +275,9 @@ def named(conn, ref: str) -> dict:
                         "where p.status = any(%s) order by p.start_at, p.id", (list(ACTIVE),)).fetchall() if want else []
     exact = [x for x in rows if _words(x["title"]) == typed]
     found = exact or [x for x in rows if _says(want, x["title"])]
+    if not found and rows:  # "the compressor" for the tag in a title
+        kinds = _kinds(conn, [x["title"] for x in rows])
+        found = [x for x in rows if _says(want, x["title"], kinds)]
     ids = {x["id"] for x in found}
     found = [x for x in found if x["parent_id"] not in ids]  # an order and its own operations are one job
     if not found:
@@ -572,9 +597,20 @@ def change(conn, exception_id: int) -> dict:
             "constraints": [{"text": c["text"], "form": c["form"]} for c in pc["constraints"]], "forms": list(FORMS),
             "proposal": _plant(pc["proposal"]), "approved_by": pc["approved_by"], "approved_at": pc["approved_at"],
             "writebacks": wbs, "notices": pc["notices"], "case": pc["case_id"], "picks": pc["picks"],
-            "history": pc["history"], "changed": _plant(pc["changed"]), "reverted_by": pc["reverted_by"],
+            "history": pc["history"], "changed": _plant(pc["changed"]), "put_back": _put_back(pc["changed"]),
+            "reverted_by": pc["reverted_by"],
             "reverted_at": pc["reverted_at"],
             "open": pc["state"] == "open" and pc["exception_state"] == "open"}
+
+
+def _put_back(changed: list[dict]) -> str | None:
+    """What reverting puts back, counted as approving counted it: a job once however many of its fields and bookings
+    changed (tour I, G11: "36 changes put back" for 18 jobs booked), then the schedules and capacity windows."""
+    jobs = {x["id"] for x in changed if x["what"] in ("job", "booking")}
+    said = [plural(n, w) for n, w in ((len(jobs), "job"),
+                                      (sum(x["what"] == "schedule" for x in changed), "schedule"),
+                                      (sum(x["what"] == "capacity" for x in changed), "capacity window")) if n]
+    return " and ".join(said) if said else None
 
 
 def _editable(conn, exception_id: int, by: str) -> tuple[dict, dict]:
@@ -1066,7 +1102,7 @@ def revert(conn, exception_id: int, by: str) -> dict:
             writeback.reject(conn, wid, by, reason="the plan change was reverted")
         except writeback.WritebackError:
             sent.append(writeback.get(conn, wid)["record"])
-    did = f"Reverted: {plural(len(pc['changed']), 'change')} put back" + (
+    did = f"Reverted: {_put_back(pc['changed'])} put back" + (
         f"; SAP order {', '.join(str(r) for r in sent)} was already approved to go: change it there" if sent else "")
     conn.execute("update plan_change set state = 'reverted', reverted_by = %s, reverted_at = now(), updated_at = now() "
                  "where key = %s", (by, pc["key"]))
@@ -1118,6 +1154,11 @@ def _outage_overloads(conn, ids: list[int]) -> list[dict]:
             if any(j.get("item_id") in ids for j in o["jobs"])]
 
 
+def _gap(a, b) -> str:
+    """How long from a to b, in hours (a contract next to an outage starts or ended within a day of it)."""
+    return plural(max(0, round((_when(b) - _when(a)).total_seconds() / 3600)), "hour")
+
+
 def _reasons(w: dict, planned: datetime, over: list[dict]) -> list[str]:
     days = round((w["start"] - planned).total_seconds() / 86400)
     out = ["as planned" if not days else f"{plural(abs(days), 'day')} {'later' if days > 0 else 'earlier'} than planned"]
@@ -1128,8 +1169,10 @@ def _reasons(w: dict, planned: datetime, over: list[dict]) -> list[str]:
         far = [k for k in w["not_running"] if k not in near]
         if far:
             out.append(f"{', '.join(far)} not running then")
-        out += [f"{k} not running then, " + (f"but starts {_say(_when(h['starts']))}, just after"
-                                              if h["starts"] else f"ended {_say(_when(h['ended']))}, just before")
+        out += [f"{k} not running then, " + (f"but starts {_say(_when(h['starts']))}, {_gap(w['end'], h['starts'])} "
+                                              "after it ends" if h["starts"] else
+                                              f"ended {_say(_when(h['ended']))}, {_gap(h['ended'], w['start'])} before "
+                                              "it starts")
                 + f": {h['customer'] or k} is told" for k, h in near.items()]
     twice = [c for c in w["customers"] if c["flagged"]]
     out.append("; ".join(f"{c['customer']} still hit {c['times']} times" for c in twice) if twice
@@ -1301,11 +1344,11 @@ def _customer_notices(d: dict, p: dict, notices: list[dict]) -> list[dict]:
             said.append("Your contracts it affects: " + "; ".join(
                 f"{h['contract']} ({h['service']}) at {h['point']}, about {h['volume_bbl']:,} bbl over {h['hours']:g} h"
                 for h in by[name]) + ".")
-        if near.get(name):  # not hit as planned, but a late finish or an early start would be (tour H, H7)
-            said.append("Your contracts it takes down the supply of, " + "; ".join(
-                f"{h['contract']} ({h['service']}) at {h['point']}, "
-                + (f"starting {_say(_when(h['starts']))}" if h["starts"] else f"ended {_say(_when(h['ended']))}")
-                for h in near[name]) + ", lose nothing if it keeps to these times.")
+        if near.get(name):  # not hit as planned, but a late finish or an early start would be (tour H, H7; tour I, I8)
+            said += [f"{h['contract']} ({h['service']}) at {h['point']} "
+                     + (f"starts {_say(_when(h['starts']))}, after the outage ends" if h["starts"]
+                        else f"ended {_say(_when(h['ended']))}, before the outage starts")
+                     + ": no loss if the times hold." for h in near[name]]
         out.append({"audience": "customer", "to": name, "name": name, "jobs": list(o["item_ids"]),
                     "text": " ".join(said)})
     return [{**x, "n": i, "sent_by": None, "sent_at": None} for i, x in enumerate(out)]

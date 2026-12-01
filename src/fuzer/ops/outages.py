@@ -142,7 +142,8 @@ def _union(spans: list[tuple[datetime, datetime]]) -> list[tuple[datetime, datet
 def by_customer(outs: list[dict], book: list[dict]) -> list[dict]:
     """Each customer an outage hits: the outages, how many separate times it is hit, and what it loses over the
     horizon, each contract's hours counted once however many outages hit it at once; `lost`, what each outage alone
-    takes from it (the volume and dollars its notice for that outage says)."""
+    takes from it (the volume and dollars its notice for that outage says). A customer whose contract starts just after
+    an outage or ended just before it (`next_to`) is listed under it too, losing nothing."""
     terms = {c["key"]: c for c in book}
     spans: dict[str, list] = defaultdict(list)
     who: dict[str, dict] = {}
@@ -156,10 +157,16 @@ def by_customer(outs: list[dict], book: list[dict]) -> list[dict]:
             lost = w["lost"].setdefault(o["key"], {"volume_bbl": [], "usd": []})
             lost["volume_bbl"].append(h["volume_bbl"])
             lost["usd"].append(h["usd"])
+        for h in o.get("next_to") or []:  # told all the same, at no loss (tour I, H7)
+            w = who.setdefault(h["customer"] or h["contract"], {"outages": [], "contracts": set(), "lost": {}})
+            if o["key"] not in w["outages"]:
+                w["outages"].append(o["key"])
+            w["contracts"].add(h["contract"])
+            w["lost"].setdefault(o["key"], {"volume_bbl": [], "usd": []})
     out = []
     for name, w in who.items():
         cs = sorted(w["contracts"])
-        losses = [_loss(terms[k], sum(_hours(a, b) for a, b in _union(spans[k]))) for k in cs]
+        losses = [_loss(terms[k], sum(_hours(a, b) for a, b in _union(spans[k]))) for k in cs if spans[k]]
         times = len(_union([x for k in cs for x in spans[k]]))
         out.append({"customer": name, "customer_type": terms[cs[0]]["customer_type"], "contracts": cs,
                     "outages": w["outages"], "times": times, "flagged": times > 1,
@@ -201,7 +208,8 @@ def outages(conn, start=None, days: int = HORIZON_DAYS) -> dict:
                     "crews": sorted(team.values(), key=lambda c: c["code"]), "people": sorted(g["people"]),
                     "over_capacity": sorted(loads.values(), key=lambda o: (o["from"], o["resource"])),
                     "breaks": [b for i in g["item_ids"] for b in broken.get(i, [])],
-                    "hits": hits, "volume_bbl": _sum(h["volume_bbl"] for h in hits), "usd": _sum(h["usd"] for h in hits)})
+                    "hits": hits, "volume_bbl": _sum(h["volume_bbl"] for h in hits), "usd": _sum(h["usd"] for h in hits),
+                    "next_to": _near(g, (g["start"], g["end"]), book, {h["contract"] for h in hits})})
     assets: dict[str, dict] = {}
     kinds = {r["fuzer_id"]: r["kind"] for r in conn.execute("select fuzer_id, kind from entity where fuzer_id = any(%s)",
                                                             (list(labels),))} if labels else {}
@@ -270,11 +278,17 @@ def impact(conn, key: str, spans: list[tuple[datetime, datetime]], start=None, d
                                   for r in rows if key in r["outages"]],
                     "alongside": shared,
                     "not_running": sorted(c["key"] for c in book if c["point"] in g["reach"] and c["key"] not in hit),
-                    "next_to": [{"contract": c["key"], "customer": c["customer"], "service": c["service"],
-                                 "point": c["point_label"], "starts": c["start"] if c["start"] and c["start"] >= b else None,
-                                 "ended": c["end"] + timedelta(days=1) if c["end"] and c["end"] + timedelta(days=1) <= a else None}
-                                for c in book if c["point"] in g["reach"] and c["key"] not in hit and _next_to(c, a, b)]})
+                    "next_to": _near(g, (a, b), book, hit)})
     return out
+
+
+def _near(g: dict, span: tuple[datetime, datetime], book: list[dict], hit: set[str]) -> list[dict]:
+    """The contracts the outage reaches but doesn't hit in `span` that start just after it or ended just before."""
+    a, b = span
+    return [{"contract": c["key"], "customer": c["customer"], "service": c["service"], "point": c["point_label"],
+             "starts": c["start"] if c["start"] and c["start"] >= b else None,
+             "ended": c["end"] + timedelta(days=1) if c["end"] and c["end"] + timedelta(days=1) <= a else None}
+            for c in book if c["point"] in g["reach"] and c["key"] not in hit and _next_to(c, a, b)]
 
 
 def _next_to(c: dict, a: datetime, b: datetime) -> bool:

@@ -399,14 +399,26 @@ def get(conn, handover_id: int, now: datetime | None = None) -> dict:
     r = _stored(conn, handover_id)
     if r["state"] != "acknowledged" and r["shift_end"] > now:
         r["facts"], r["drafted_at"] = facts(conn, r["shift_start"], now), now
-    return {**_ordered(r), "read_only": r["state"] == "acknowledged" or _superseded(conn, r, now)}
+    # the handover this shift took over, and whether it was acknowledged: on the running shift there is nothing to
+    # acknowledge, and the page says where acknowledging happens rather than showing no button (tour I)
+    before = conn.execute("select id, shift_start, shift_end, state, acknowledged_by, acknowledged_at from shift_handover "
+                          "where shift_end = %s", (r["shift_start"],)).fetchone()
+    return {**_ordered(r), "read_only": r["state"] == "acknowledged" or _superseded(conn, r, now),
+            "before": {**before, "status": status(before, now), "replaced": _superseded(conn, before, now)}
+            if before else None}
 
 
-def listing(conn, limit: int = 60) -> list[dict]:
-    return [{**r, "status": status(r)} for r in conn.execute(
+def listing(conn, limit: int = 60, now: datetime | None = None) -> list[dict]:
+    """The handovers, newest first, each with its status and `replaced`: not acknowledged, and a later shift has ended
+    since, so it takes no acknowledgement any more (the page says so, not a bare "not acknowledged")."""
+    now = now or datetime.now(UTC)
+    rows = conn.execute(
         "select id, shift_start, shift_end, state, notes_by, acknowledged_by, acknowledged_at, item_id, "
         "(select sum(jsonb_array_length(v)) from jsonb_each(facts->'sections') s(k, v)) as lines "
-        "from shift_handover order by shift_end desc limit %s", (limit,))]
+        "from shift_handover order by shift_end desc limit %s", (limit,)).fetchall()
+    ended = [r["shift_end"] for r in rows if r["shift_end"] <= now]
+    return [{**r, "status": status(r, now),
+             "replaced": r["state"] != "acknowledged" and any(e > r["shift_end"] for e in ended)} for r in rows]
 
 
 def add_notes(conn, handover_id: int, by: str, notes: str, now: datetime | None = None) -> dict:

@@ -49,14 +49,19 @@ def me(request: Request):
     if not access.configured():
         return {"mode": "microsoft", "configured": False, "user": None}
     with db.connect() as conn:
-        person = access.session(conn, request.cookies.get(cookie_name("session"), ""))
+        token = request.cookies.get(cookie_name("session"), "")
+        person = access.session(conn, token)
+        # when the session ends: the page warns before, and says so the moment it does, not at the next action that
+        # fails (tour I, I11)
+        ends = access.session_ends(conn, token) if person else None
         has_owner = bool(conn.execute("select 1 from access_account where owner").fetchone())
         visible = access.projects_for(conn, person) if person else []
         here = projects.current(conn)
     return {"mode": "microsoft", "configured": True, "project": here,
             "user": None if person is None else {
                 **asdict(person), "actor": person.actor, "permissions": sorted(person.permissions),
-                "projects": visible, "acting_here": person.acting.get(db.scope().project or "", [])},
+                "projects": visible, "acting_here": person.acting.get(db.scope().project or "", []),
+                "session_ends": ends},
             "needs_owner": not has_owner, "demo_sign_in": access.demo_enabled()}
 
 
@@ -135,10 +140,16 @@ class DemoSignIn(BaseModel):
 def _demo_response(request: Request, sign_in):
     try:
         with db.connect() as conn:
-            person, token = sign_in(conn)
             old = request.cookies.get(cookie_name("session"))
+            # the roles this browser's demo session acted as, kept through signing in again after it ended (tour I,
+            # I11: the session ran out mid-job and the next sign-in was back on Every role)
+            acting = access.acting_of(conn, old) if old else {}
+            person, token = sign_in(conn)
             if old:
                 conn.execute("delete from access_session where token_hash = %s", (access.digest(old),))
+                conn.commit()
+            if acting:
+                access.keep_acting(conn, token, acting)
                 conn.commit()
             hours = min(settings.get(conn, "access.session_hours"), access.DEMO_SESSION_HOURS)
     except access.AccessError as e:

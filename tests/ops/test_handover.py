@@ -5,6 +5,7 @@ handover nobody acknowledged says so, not "draft"; and saving notes mid-shift do
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from psycopg.types.json import Jsonb
 
 from fuzer.core import work
 from fuzer.core.exceptions import clear_exception, raise_exception
@@ -126,5 +127,32 @@ def test_saving_notes_mid_shift_leaves_the_shift_in_progress(okan_db):
         [listed] = [r for r in handover.listing(conn) if r["id"] == running["id"]]
         assert listed["status"] == "not acknowledged"
         assert handover.acknowledge(conn, running["id"], "lead-in")["status"] == "acknowledged"
+    finally:
+        conn.rollback()
+
+
+def test_the_running_shift_says_where_acknowledging_happens_and_a_replaced_one_says_so(okan_db):
+    """Tour I: nothing could be acknowledged on any device. The running shift takes none (it goes to the incoming lead
+    at its end) and older shifts were replaced, yet no page said which handover is acknowledged, or that it already was.
+    The running shift names the one it took over and where it stands; the list says replaced, not "not acknowledged"."""
+    conn = okan_db.conn
+    try:
+        running = handover.draft(conn, "lead-out", force=True, current=True)
+        start = running["shift_start"]
+        span = running["shift_end"] - start
+        prev = conn.execute("insert into shift_handover (shift_start, shift_end, facts, created_by) values (%s, %s, %s, 'test') "
+                            "on conflict (shift_end) do update set state = 'draft' returning id",
+                            (start - span, start, Jsonb({"sections": {}, "more": {}, "unknown": {}}))).fetchone()["id"]
+        older = conn.execute("insert into shift_handover (shift_start, shift_end, facts, created_by) values (%s, %s, %s, 'test') "
+                             "on conflict (shift_end) do update set state = 'draft' returning id",
+                             (start - 2 * span, start - span, Jsonb({"sections": {}, "more": {}, "unknown": {}}))).fetchone()["id"]
+        got = handover.get(conn, running["id"])
+        assert got["before"]["id"] == prev and got["before"]["status"] == "not acknowledged"
+        assert not got["before"]["replaced"], "the shift just handed over is the one to acknowledge"
+        rows = {r["id"]: r for r in handover.listing(conn)}
+        assert rows[older]["replaced"] and not rows[prev]["replaced"] and not rows[running["id"]]["replaced"]
+        handover.acknowledge(conn, prev, "lead-in")
+        got = handover.get(conn, running["id"])
+        assert got["before"]["status"] == "acknowledged" and got["before"]["acknowledged_by"] == "lead-in"
     finally:
         conn.rollback()
