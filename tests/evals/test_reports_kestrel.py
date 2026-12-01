@@ -251,7 +251,8 @@ def test_the_obligations_calendar_drafts_ahead_and_raises_work_for_one_coming_du
     # Past its due date and not submitted, it is work again, overdue.
     late = today + timedelta(days=6)
     out = reports.run_calendar(conn, pack, late)
-    [raised] = out["raised"]
+    # (on the 1st this month's window opens too, with no whole day to draft from: only last month's is overdue)
+    [raised] = [r for r in out["raised"] if r["key"] == f"flaring_return:{last}"]
     title = conn.execute("select title from exception_record where type = 'report_due' and key = %s and "
                          "state = 'open'", (raised["key"],)).fetchone()["title"]
     assert f"was due {(today + timedelta(days=5)).isoformat()}: version 1 draft, not submitted" in title
