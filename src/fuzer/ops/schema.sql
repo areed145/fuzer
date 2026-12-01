@@ -713,6 +713,12 @@ alter table case_disposition add column if not exists held boolean;
 alter table case_disposition add column if not exists held_note text;
 alter table case_disposition add column if not exists held_by text;
 alter table case_disposition add column if not exists held_at timestamptz;
+-- A plan change closes when its planner approves it, done as asked; those approved before it said so got none (tour G2).
+insert into case_disposition (item_id, disposition, note, by, at)
+select e.item_id, 'done', 'approved plan change', c.approved_by, coalesce(c.approved_at, i.closed_at)
+from plan_change c join exception_record e on e.id = c.exception_id join work_item i on i.id = e.item_id
+where c.approved_by is not null and i.state = 'done'
+on conflict (item_id) do nothing;
 create table if not exists case_repeat (
     again      bigint primary key,      -- the case (or re-check) that showed the problem came back
     first      bigint not null,         -- the case reopened as a repeat
@@ -1012,3 +1018,12 @@ create table if not exists message (
     review_item_id bigint,                  -- the steward's question, with who answered it and when
     read_at        timestamptz not null default now()
 );
+-- A steward's message question titled before P5.30d read "Which entity is this about? Field note from Demo account:
+-- <what was said>", and the handovers drafted then quote it (tour G, C8): it is titled with what was said.
+update work_item set title = regexp_replace(title, '^Which entity is this about\? [^:]* from [^:]*: ', '')
+where title like 'Which entity is this about? %';
+update exception_record set title = regexp_replace(title, '^Which entity is this about\? [^:]* from [^:]*: ', '')
+where title like 'Which entity is this about? %';
+update shift_handover set facts = regexp_replace(facts::text, 'Which entity is this about\? [^:"]* from [^:"]*: ', '',
+                                                 'g')::jsonb
+where facts::text like '%Which entity is this about? %';

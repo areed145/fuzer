@@ -22,6 +22,7 @@ const HOUR = 3_600_000, DAY = 24 * HOUR;
 // What Plan can show from From: a planner's day first, the longer ranges as choices.
 const SPANS: [number, string][] = [[1, "1 day"], [7, "1 week"], [14, "2 weeks"], [28, "4 weeks"], [56, "8 weeks"], [84, "12 weeks"],
                                    [182, "26 weeks"]];
+const ASSIGN_DAYS = 84;  // how far Auto-assign looks ahead when the dates shown are shorter (replan.ASSIGN_DAYS)
 const STATUSES = ["proposed", "scheduled", "in_progress", "done", "cancelled"];
 const day = (d: Date) => d.toISOString().slice(0, 10);
 const short = (at: string) => whenDay(at);
@@ -192,7 +193,8 @@ function PlanTimeline({ query, person, within }: { query: URLSearchParams; perso
       {!within && <PageHeader
         actions={<>
           {/* a crew proposed for each field job with none on these dates, as a plan change to review (P5.23b) */}
-          {person && <Button disabled={!!busy} onClick={() => run("Proposing crews", () => api.planAutoAssign(person, from, to),
+          {/* over the next twelve weeks from the day shown, or the dates shown when they reach further (tour G, G10) */}
+          {person && <Button disabled={!!busy} onClick={() => run("Proposing crews", () => api.planAutoAssign(person, from, days > ASSIGN_DAYS ? to : undefined),
             (c) => { if (c.case) location.hash = caseHref(c.case); })}>Auto-assign</Button>}
           <Button disabled={!!busy} onClick={() => run("Refreshing from SAP", () => api.planSync(), plan.reload)}>Refresh from SAP</Button>
         </>}>
@@ -401,7 +403,7 @@ function RulesCard({ person, onChange }: { person: string | null; onChange: () =
       </li>)}</List>}
       {person && <form onSubmit={(e) => { e.preventDefault(); run("Reading the rule", () => api.planRuleAdd(person, text), (x) => { put(x); setText(""); }); }}>
         <Line wrap>
-          <Input aria-label="Rule" placeholder="A0130 done by 15 Apr" value={text} onChange={(e) => setText(e.target.value)} />
+          <Input aria-label="Rule" placeholder="<job> done by 15 Apr" value={text} onChange={(e) => setText(e.target.value)} />
           <Button type="submit" variant="primary" disabled={!!busy || !text.trim()}>Add rule</Button>
         </Line>
       </form>}
@@ -469,6 +471,7 @@ function AtRiskCard({ from }: { from: string }) {
   const risk = useAsync(() => api.planAtRisk(new Date(Math.max(Date.now(), new Date(from).getTime())).toISOString(), 90), [from]);
   const [open, setOpen] = useState<number | null>(null);
   const d: AtRisk | undefined = risk.data && Array.isArray(risk.data.windows) ? risk.data : undefined;
+  if (d?.plant_wells === 0) return null;  // a plant with no wells (a pipeline) has no production at risk to show
   return (
     <Card title="Production at risk from planned shutdowns" className="plan-at-risk">
       <Status of={risk} />
@@ -511,10 +514,12 @@ function OutagesCard({ from, person }: { from: string; person: string | null }) 
   // three windows for it, with what each costs the customers it hits, as a plan change to review (P5.22c)
   const windows = (o: Outage) => person && run("Proposing windows", () => api.planOutageWindows(o.key, person),
     (c) => { if (c.case) location.hash = caseHref(c.case); });
-  const outage = (o: Outage) => <li key={o.key}><strong>{acronyms(o.title)}</strong>{" "}
-    <Text small muted>{short(o.start)}–{short(o.end)} · {o.hours} h down</Text>
+  // under a customer, what that outage alone takes from them: the volume its notice says (tour G, G8)
+  const outage = (o: Outage, lost?: { volume_bbl: number | null; usd: number | null }) => <li key={o.key}><strong>{acronyms(o.title)}</strong>{" "}
+    <Text small muted>{short(o.start)}–{short(o.end)} · {o.hours} h down{lost && loss(lost) ? ` · ${loss(lost)}` : ""}</Text>
     {person && o.hits.length > 0 && <>{" "}<Button size="sm" variant="secondary" disabled={!!busy} onClick={() => windows(o)}>Propose windows</Button></>}</li>;
-  const listed = (keys: string[]) => <List small>{keys.map((k) => of.get(k)).filter((o): o is Outage => !!o).map(outage)}</List>;
+  const listed = (keys: string[], lost?: Record<string, { volume_bbl: number | null; usd: number | null }>) =>
+    <List small>{keys.map((k) => of.get(k)).filter((o): o is Outage => !!o).map((o) => outage(o, lost?.[o.key]))}</List>;
   return (
     <Card title="Outages" className="plan-area plan-outages">
       <Status of={got} />
@@ -523,7 +528,7 @@ function OutagesCard({ from, person }: { from: string; person: string | null }) 
         {view === "customer" && (d.by_customer.length ? <List plain aria-label="By customer">{d.by_customer.map((c) => <li key={c.customer} className="plan-outage">
           <Line wrap><strong>{c.customer}</strong>{c.flagged && <Badge tone="danger">hit {c.times} times</Badge>}
             <Text small>{loss(c)}</Text></Line>
-          {listed(c.outages)}
+          {listed(c.outages, c.lost)}
         </li>)}</List> : <Empty>No outage hits a contract.</Empty>)}
         {view === "asset" && <List plain aria-label="By asset">{d.by_asset.map((a) => <li key={a.id} className="plan-outage">
           <Line wrap><strong>{a.label}</strong>{a.kind && <Text small muted>{kindWord(a.kind)}</Text>}</Line>

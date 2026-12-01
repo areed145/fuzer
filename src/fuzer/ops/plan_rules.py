@@ -1,18 +1,18 @@
 """Plan rules (P5.23a, #1420): a rule a planner types in words on Plan, read without a model into one of five typed
 rules, kept until it is switched off or removed, and checked against every job still to do.
 
-    deadline   A0130 done by 15 Apr                  each of its jobs finishes by then (the end of that day when no
+    deadline   <job> done by 15 Apr                  each of its jobs finishes by then (the end of that day when no
                                                      time is given)
     duration   no job longer than 36 h               each job (on a resource: no MECH job longer than 36 h) runs no
                                                      longer
     gap        at least 12 h between jobs on MECH    each job on the resource starts at least that long after the one
                                                      before it ends
     overlap    no overlap on crane                   no two jobs on the resource at the same time
-    sequence   A0220 before A0130                    every job of the second starts once the last of the first is done
+    sequence   <job> before <job>                    every job of the second starts once the last of the first is done
 
-A job is named as Plan names it: a schedule's activity (A0130), an SAP order (its bar and its operations) or a schedule
-(OK-TAR-2026, every activity in it). A resource by its code, its kind or a word of its name, as a plan change's
-constraints are (replan._resources).
+A job is named as Plan shows it: its title in words ("Preventive maintenance crude cooler"), a schedule's activity
+(A0130), an SAP order (its bar and its operations) or a schedule (OK-TAR-2026, every activity in it), read as a plan
+change's constraints are (replan.named). A resource by its code, its kind or a word of its name (replan._resources).
 
     read(conn, text)              the typed rule, or a PlanError naming the forms
     add / switch / remove         a planner's rules
@@ -29,21 +29,11 @@ from ..core import clock, gates
 from ..core.jsonsafe import plain
 from ..core.plan import PlanError
 from .plan import ACTIVE, _when
-from .replan import _day, _resources, _say
+from .replan import _day, _resources, _say, named
 
-FORMS = ("A0130 done by 15 Apr", "no job longer than 36 h", "at least 12 h between jobs on MECH",
-         "no overlap on crane", "A0220 before A0130")
+FORMS = ("<job> done by 15 Apr", "no job longer than 36 h", "at least 12 h between jobs on <crew>",
+         "no overlap on <resource>", "<job> before <job>")
 _HOURS = r"(\d+(?:\.\d+)?)\s*(?:h|hrs?|hours?)"
-
-
-def _named(conn, ref: str) -> str:
-    """A job's name as typed, checked against the plan: an activity, an SAP order or a schedule."""
-    r = ref.strip()
-    if not conn.execute("select 1 from plan_item where status = any(%(a)s) and (upper(code) = upper(%(r)s) "
-                        "or upper(project) = upper(%(r)s) or (source = 'sap' and source_key = %(r)s)) limit 1",
-                        {"a": list(ACTIVE), "r": r}).fetchone():
-        raise PlanError(f"nothing on the plan is called {r}: name an activity (A0130), an SAP order or a schedule")
-    return r
 
 
 def _on(conn, word: str) -> tuple[list[str], str]:
@@ -57,12 +47,13 @@ def read(conn, text: str) -> dict:
     """A rule typed in words, read without a model into one of the five forms, with `say`, the rule said back. Anything
     else is refused, naming the forms. A day with no year is the first such day from a month before the job's start."""
     t = " ".join((text or "").split()).rstrip(".")
-    if m := re.fullmatch(r"(\S+) (?:is |are |must be )?(?:done|finished|complete|completed) by (.+)", t, re.IGNORECASE):
-        ref = _named(conn, m[1])
-        by = _day(m[2], min((j["start_at"] for j in _of(_jobs(conn), ref)), default=None) or clock.aware(clock.now()))
+    if m := re.fullmatch(r"(.+?) (?:is |are |must be )?(?:done|finished|complete|completed) by (.+)", t, re.IGNORECASE):
+        job = named(conn, m[1])
+        by = _day(m[2], min((j["start_at"] for j in _of(_jobs(conn), job["ref"])), default=None)
+                  or clock.aware(clock.now()))
         if ":" not in m[2]:
             by += timedelta(days=1)  # by 15 Apr is by the end of 15 Apr
-        return {"text": t, "form": "deadline", "ref": ref, "by": by, "say": f"{ref} done by {_say(by)}"}
+        return {"text": t, "form": "deadline", "ref": job["ref"], "by": by, "say": f"{job['label']} done by {_say(by)}"}
     if m := re.fullmatch(rf"no (?:(.+?) )?jobs? (?:longer|more) than {_HOURS}", t, re.IGNORECASE):
         codes, names = _on(conn, m[1]) if m[1] else ([], "")
         hours = float(m[2])
@@ -76,11 +67,11 @@ def read(conn, text: str) -> dict:
     if m := re.fullmatch(r"no (?:overlap|overlapping jobs|two jobs at once) on (.+)", t, re.IGNORECASE):
         codes, names = _on(conn, m[1])
         return {"text": t, "form": "overlap", "resources": codes, "say": f"no two jobs on {names} at the same time"}
-    if m := re.fullmatch(r"(\S+) (?:before|ahead of|then) (\S+)", t, re.IGNORECASE):
-        first, then = _named(conn, m[1]), _named(conn, m[2])
-        return {"text": t, "form": "sequence", "first": first, "then": then,
-                "say": f"{then} starts once {first} is done"}
-    raise PlanError(f"Fuzer reads five forms: {'; '.join(FORMS)}")
+    if m := re.fullmatch(r"(.+?) (?:before|ahead of|then) (.+)", t, re.IGNORECASE):
+        first, then = named(conn, m[1]), named(conn, m[2])
+        return {"text": t, "form": "sequence", "first": first["ref"], "then": then["ref"],
+                "first_label": first["label"], "say": f"{then['label']} starts once {first['label']} is done"}
+    raise PlanError(f"Write a rule as one of: {'; '.join(FORMS)}")
 
 
 # ---- checking ------------------------------------------------------------------------------------------------------
@@ -99,6 +90,9 @@ def _jobs(conn) -> list[dict]:
 def _of(jobs: list[dict], ref: str) -> list[dict]:
     """The jobs a name means: an activity, every activity of a schedule, or an SAP order's bar and its operations."""
     r = ref.upper()
+    if r.startswith("ITEM:"):  # a job named by its title, with no activity or order to name it by
+        item = int(r.removeprefix("ITEM:"))
+        return [j for j in jobs if j["id"] == item or j["parent_id"] == item]
     orders = {j["id"] for j in jobs if j["source"] == "sap" and (j["source_key"] or "").upper() == r}
     return [j for j in jobs if (j["code"] or "").upper() == r or j["id"] in orders or j["parent_id"] in orders
             or ((j["project"] or "").upper() == r and not j["summary"])]
@@ -122,7 +116,8 @@ def check(rule: dict, jobs: list[dict]) -> list[dict]:
             return []
         done = max(j["end_at"] for j in first)
         ids = {j["id"] for j in first}
-        return [_hit(j, f"starts {_say(j['start_at'])}, before {rule['first']} is done {_say(done)}")
+        return [_hit(j, f"starts {_say(j['start_at'])}, before {rule.get('first_label') or rule['first']} is done "
+                        f"{_say(done)}")
                 for j in _of(jobs, rule["then"]) if j["id"] not in ids and j["start_at"] < done]
     on = [j for j in jobs if not j["summary"] and (not rule.get("resources") or set(j["resources"]) & set(rule["resources"]))]
     if form == "duration":

@@ -135,7 +135,8 @@ export function describe(e: WorkEvent): { text: ReactNode; body?: ReactNode } {
     case "step_cancelled": return { text: <><strong>{el}</strong> was cancelled</>, body: d.why && <Text as="p" small>{d.why}</Text> };
     case "completed_process": return { text: <>{d.state === "cancelled" ? "Cancelled" : "Done"}{d.outcome ? <>: <strong>{readable(say(String(d.outcome)))}</strong></> : null}</> };
     case "state_changed": return { text: <>case is now <strong>{d.state}</strong>{d.outcome ? ` (${d.outcome})` : ""}</>, body: d.reason && <Text as="p" small>{say(String(d.reason))}</Text> };
-    case "commented": return { text: <>commented</>, body: <p className="section-text small">{withCaseLinks(String(d.text ?? ""))}</p> };
+    // a person picked or named by their account ("Chose dispatch now to user:…") reads as their name
+    case "commented": return { text: <>commented</>, body: <p className="section-text small">{withCaseLinks(say(String(d.text ?? "")))}</p> };
     case "attached": return { text: <>attached an answer from Ask</>, body: <div className="attached-answer">
       <Text as="p" small><strong>{d.question}</strong></Text><Markdown text={String(d.answer ?? "")} /></div> };
     case "cancelled": return { text: <>cancelled the workflow</>, body: d.reason && <Text as="p" small>{say(String(d.reason))}</Text> };

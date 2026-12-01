@@ -3,13 +3,16 @@
  * notification are counted and left out of the lag, never read as zero. */
 import { api } from "../api";
 import { Badge, Table, Text, List, Heading } from "../ui";
-import { entityHref, ReadCard, useAsync } from "../lib";
+import { entityHref, ReadCard, useAsync, usePhoneFirst } from "../lib";
 
 const TONE = { growing: "danger", steady: "muted", shrinking: "ok" } as const;
 
 export function BacklogBurn() {
   const data = useAsync(() => api.backlogBurn(), []);
   const d = data.data;
+  // the latest months on a phone, the rest a tap away (tour G, G21)
+  const latest = [...(d?.months ?? [])].reverse();
+  const months = usePhoneFirst(latest, 6, "months");
   if (d && !d.months?.length) return null;
   return (
     <ReadCard of={data} className="backlog-burn" title="Is the backlog under control?" note={d && <>{d.source}. {d.note}</>}>
@@ -22,8 +25,8 @@ export function BacklogBurn() {
         <Table density="compact">
           <thead><tr><th>Month</th><th>Created</th><th>Closed</th><th>Open at month end</th></tr></thead>
           {/* the history starts where the sentence above does (#1386): "went from 1" over a first row reading 0 */}
-          <tbody><tr data-month="start"><td>{d.since}</td><td /><td /><td>{d.summary.open_at_start}</td></tr>
-            {d.months.map((m) => (
+          <tbody>{!months.more && <tr data-month="start"><td>{d.since}</td><td /><td /><td>{d.summary.open_at_start}</td></tr>}
+            {(months.more ? [...months.shown].reverse() : d.months).map((m) => (
             <tr key={m.month} data-month={m.month}>
               <td>{m.month}</td>
               <td>{m.created}</td>
@@ -33,6 +36,7 @@ export function BacklogBurn() {
             </tr>
           ))}</tbody>
         </Table>
+        {months.more}
         <Heading level={3}>Notification to order</Heading>
         <Text as="div" small>
           {d.lag.median_days != null

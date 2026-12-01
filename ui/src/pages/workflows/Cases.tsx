@@ -194,7 +194,9 @@ export function CasePage({ id, demo = false, closing = false }: { id: number; de
           {it.parent && <Text as="p" small>Part of <a href={caseHref(it.parent.id)}>{say(it.parent.title)}</a></Text>}
         </div>
       </div>
-      {message && <CaseMessage m={message} matched={matchedBy(it.sources)} person={person}
+      {/* a steward's question shows the message it asks about, once, with its own picker (tour G, G16): its case's
+          event is the question, not a message case, so Change the entity here could only fail */}
+      {message && !(asks && !demo) && <CaseMessage m={message} matched={matchedBy(it.sources, it.subjects)} person={person}
         exceptionId={!closed && !demo && typeof raised.exception_id === "number" ? raised.exception_id : null}
         onChanged={(now) => { if (now) setAbout(now.subjects.join(",")); showNow(now); }} />}
       {/* The decision first (#1071): who has it, what it waits on, how late, and the one next action, above the
@@ -232,18 +234,21 @@ const messageOf = (m: unknown): MessageSaid | null =>
 
 /** How a message's case was placed: the reader's "Matched by", or the steward's "Chosen by", whose value is an actor
  * and reads as their name (#1383). */
-const matchedBy = (sources?: CaseSource[]): string | null => {
+const matchedBy = (sources: CaseSource[] | undefined, subjects: string[]): ReactNode => {
   const items = sources?.find((x) => x.type === "message_report")?.finding.items ?? [];
   const chosen = items.find((i) => i.label === "Chosen by");
-  if (chosen) return `Entity chosen by ${personName(String(chosen.value))}`;  // says what was chosen (tour F, F17)
-  const item = items.find((i) => i.label === "Matched by");
+  // names what was chosen, not "Entity chosen by" (tour F, F17; tour G)
+  if (chosen) return subjects.length ? <><EntityLinks ids={subjects} /> chosen by {personName(String(chosen.value))}</>
+    : `Chosen by ${personName(String(chosen.value))}`;
+  // a safety report raised before it named anything kept "not yet, names no tag ..." as how it was matched (tour G, C8)
+  const item = items.find((i) => i.label === "Matched by" && !String(i.value).startsWith("not yet"));
   return item ? `Matched by ${String(item.value)}` : null;
 };
 
 /** The message a case was opened from, first on the case (P5.26a): "Radio call · GGCP CRO · Nov 23, 6:52 AM", then
  * everything it said. The title above it is a short summary. */
 function CaseMessage({ m, matched, person, exceptionId, onChanged }: {
-  m: MessageSaid; matched: string | null; person: string;
+  m: MessageSaid; matched: ReactNode; person: string;
   /** The open message case's event, where its entities can be changed (a wrong match, #1382); null when they can't. */
   exceptionId: number | null; onChanged: (now: CaseNow | null) => void;
 }) {
@@ -309,6 +314,8 @@ function NextStep({ it, person, demo, fieldOnly, answered = false, reload, show,
   const closed = !!it.closed_at;
   if (closed || (!open.length && demo)) return null;
   const next = open.find((s) => s.kind !== "agent" && (!s.assignee || s.assignee === person)) ?? open.find((s) => s.kind !== "agent");
+  // someone else holds it: the step says so with Take it over, and Close out waits until it is taken (tour G7)
+  const theirs = !!next?.assignee && next.assignee !== person;
   // A case with no process is held by whoever it was given to: they are who it waits on (P5.29d)
   const held = !open.length && (it.assignee || it.role);
   return (
@@ -339,7 +346,7 @@ function NextStep({ it, person, demo, fieldOnly, answered = false, reload, show,
       <div className="case-next-do">
         {next && !answered && <StepActions key={next.id} id={next.id} demo={demo} send={false} onChanged={reload} caseShowsProposal={proposal}
           complete={!closeout && !standsForCase(it, next)} />}
-        {closeout && <div className="case-next-close">{closeout}</div>}
+        {closeout && !theirs && <div className="case-next-close">{closeout}</div>}
       </div>
       {fieldOnly && <div className="row wrap case-next-actions"><ButtonLink variant="secondary" href={href("/inbox")}>My jobs</ButtonLink></div>}
       <ErrorText>{takeOver.error}</ErrorText>
@@ -414,7 +421,9 @@ function CaseActions({ it, person, reload, show, sent, onSent }: { it: WorkItem;
   const [due, setDue] = useState("");
   const [reason, setReason] = useState("");
   const a = useAction();
-  const send = () => a.run("to", () => api.reassignCase(it.id, person, to, reason || undefined), (r) => {
+  // its own action, so why a send was refused shows under Send, not below the next form (tour G7)
+  const s = useAction();
+  const send = () => s.run("to", () => api.reassignCase(it.id, person, to, reason || undefined), (r) => {
     onSent(to); setTo(""); setReason(""); show(r.item);
   });
   const role = sent?.startsWith("role:");
@@ -428,8 +437,9 @@ function CaseActions({ it, person, reload, show, sent, onSent }: { it: WorkItem;
         <Field label="Send to" width="md"><AssignPicker value={to} onChange={setTo} /></Field>
         <Field label="Why (kept in its history)" width="md">
           <Input value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
-        <Button variant="secondary" disabled={!to || !!a.busy} onClick={send}>Send</Button>
+        <Button variant="secondary" disabled={!to || !!s.busy} onClick={send}>Send</Button>
       </Line>
+      <ErrorText>{s.error}</ErrorText>
       </Disclosure>}
       <Disclosure className="small" label={<>Change priority or due time</>}>
         <Line wrap>
@@ -478,7 +488,9 @@ export function ProcessDiagram({ p, person, reload, focus }: { p: WorkProcess; p
  * nothing; only a person who opened it is named), no "started the queue item process" (the engine starting the
  * case's own process at the same moment), and an end said as Done or Cancelled, never "workflow completed:". */
 const unsaid = (e: WorkEvent, events: WorkEvent[]) => e.kind === "started"
-  && events.some((c) => c.kind === "created" && Math.abs(Date.parse(c.at) - Date.parse(e.at)) < 60_000);
+  // a standard workflow is the case's own, whenever it starts: a message case sent on later still said it (tour G, C8)
+  && (CLOSES_WITH_CASE.has(String(e.data.process_key))
+    || events.some((c) => c.kind === "created" && Math.abs(Date.parse(c.at) - Date.parse(e.at)) < 60_000));
 const unnamed = (e: WorkEvent, openedByPerson: boolean) =>
   e.kind === "step_started" || e.kind === "completed_process" || (e.kind === "created" && !openedByPerson);
 
@@ -493,10 +505,11 @@ export function Timeline({ it, person, readOnly = false, openedByPerson = true }
         {it.events.filter((e) => !unsaid(e, it.events)).map((e) => {
           const described = describe(e);
           // The brief has its own card above; History says it was written and points there, rather than printing it
-          // a second time (#1071).
+          // a second time (#1071). So does a brief that couldn't be written: its card says why, and its raw times were
+          // printed here (tour G1).
           const brief = !!it.brief?.entry && (e.kind === "agent_result" || e.kind === "completed")
-            && JSON.stringify(e.data ?? {}).includes("what_happened");
-          const t = brief ? <>wrote the specialist brief{" "}<Button variant="link" onClick={() =>
+            && (e.element === "brief" || JSON.stringify(e.data ?? {}).includes("what_happened"));
+          const t = brief ? <>{it.brief?.entry?.missing ? "has no specialist brief" : "wrote the specialist brief"}{" "}<Button variant="link" onClick={() =>
             document.querySelector(".case-brief")?.scrollIntoView({ behavior: "smooth", block: "start" })}>Read it</Button></>
             : e.kind === "created" && !openedByPerson ? <>Case opened{e.data.assignee ? <> for {personName(e.data.assignee)}</> : ""}</>
             : described.text;

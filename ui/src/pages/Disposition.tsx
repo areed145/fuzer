@@ -30,7 +30,9 @@ export function CaseCloseoutCard({ itemId, person, closed, readOnly, reload, sta
   { itemId: number; person: string; closed: boolean; readOnly: boolean; startOpen?: boolean;
     /** Shows the case as the close-out left it, then reads it again. */ reload: (now?: CaseNow | null) => void;
     /** checklist items still open: finishing leaves them open in the record */ openItems?: number }) {
-  const form = useAsync(() => api.caseCloseout(itemId), [itemId]);
+  // Read again once the case closes: closed, the card moves out of Waiting on, and the answer kept from before the close
+  // (no record) showed there as "Close-out missing" until the read after it came in (tour G2).
+  const form = useAsync(() => api.caseCloseout(itemId), [itemId, closed]);
   const [open, setOpen] = useState(startOpen && !closed);
   const landed = useRef(false);
   if (!form.data) return form.error ? <Status error={form.error} onRetry={form.reload} /> : null;

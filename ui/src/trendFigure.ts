@@ -1,7 +1,8 @@
 // The trend view's shape (GET /entities/{id}/trend-view) and the timeline's, with the names a trace reads by. The
 // chart itself draws a trend spec (trends/figure.ts); this stays for the asset page's latest readings (LiveReadings).
 
-export interface TrendLimit { type: "hihi" | "hi" | "lo" | "lolo"; value: number; basis: "alarm" | "iow" | "learned"; iow?: string }
+export interface TrendLimit { type: "hihi" | "hi" | "lo" | "lolo"; value: number; basis: "alarm" | "iow" | "learned"; iow?: string;
+  /** Out of order with another limit: "above HiHi" for a Hi set over its HiHi. */ order?: string }
 export interface TrendTrace {
   id: string;
   point: string;

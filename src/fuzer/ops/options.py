@@ -40,7 +40,8 @@ Read from what Fuzer already has, never from equipment type:
     readiness and clashes   readiness.check (the field's last report, permit, spares, simultaneous operations, MOC;
                             no maintenance crew, since a field operator does it, #1401) for dispatch now, less the
                             visit it can ride along with: someone already at the asset is the ride along, not a
-                            clash; the visit's own clashes on the plan for riding along, never one with the event's
+                            clash; for riding along, the parts on a planned visit's own order too (one waiting
+                            on spares is not ready, tour G, G14) and its clashes on the plan, never one with the event's
                             own bars. A case the field already has on the same asset is `field_case`, not a clash
     price                   the pack's value config (oil per bbl, gas per Mscf)
 
@@ -64,13 +65,16 @@ from psycopg.types.json import Jsonb
 
 from ..core import events, settings, work
 from ..core.exceptions import ExceptionError
+from .messages import INSIDE
 
 KEYS = ("dispatch", "window", "shelve", "escalate", "watch")
 DOWN_TYPES = ("machine_trip",)  # the thing is stopped: everything it reaches is deferred, not a share
 SHARE_TYPES = ("upset",)  # a process upset still going: the pack's share of what it reaches, as an upset's value says
 # Past or heading past a limit, or leaking: on kit with production behind it, never one to shelve (#1381).
+# A leak inside a machine (a leaking cylinder valve, a valve leaking by) lets nothing out (tour G, F3): messages.INSIDE.
 LIMIT_OR_LEAK = re.compile(r"(?i)\blimits?\b|\b(hi ?hi|lo ?lo|high|low)[- ](alarm|limit)\b"
-                           r"|\b(leak\w*|weep\w*|seep\w*|drip\w*)\b|\b(dropping|falling|rising|climbing|crept up|down to)\b")
+                           r"|\b(leak\w*" + INSIDE + r"|weep\w*|seep\w*|drip\w*)\b"
+                           r"|\b(dropping|falling|rising|climbing|crept up|down to)\b")
 LEAK = re.compile(r"(?i)^(leak|weep|seep|drip)")
 # What the field's report says it waits on that the ops lead arranges, not an engineer: the permit holder's work.
 PERMIT_WORK = ("a gas test", "a permit", "an isolation", "depressurising")
@@ -556,13 +560,18 @@ def for_exception(conn, exception_id: int, at: datetime | None = None, viewer: l
     if visit:
         hours = (visit["start_at"] - at).total_seconds() / 3600 + JOB_HOURS
         parts = next(c for c in ready["checks"] if c["check"] == "spares")  # the parts on the job's own order
+        # the visit's own parts: a visit waiting on spares is not ready to take anything along (tour G, G14)
+        # (someone already at the asset is there now, whatever their own job waits on)
+        theirs = readiness.spares(conn, readiness.orders(conn, plan_item=visit["id"]) if visit["id"] else [])
         # what the field said it waits on holds a ride along as it holds a dispatch (#1381)
         short = ([f"Field: {b}" for b in field["blockers"]]
-                 + [b for b in parts["blockers"] if not _arrives_by(b, visit["start_at"])])
+                 + [b for b in parts["blockers"] if not _arrives_by(b, visit["start_at"])]
+                 + [f"The visit waits on parts: {b}" for b in theirs["blockers"]
+                    if b not in parts["blockers"] and not _arrives_by(b, visit["start_at"])])
         options.append({
             "key": "window", "label": "Ride along with the next visit",
             "detail": f"{visit['title']}, {visit['start_at']:%a %d %b}", "plan_item": visit["id"],
-            "start": visit["start_at"].isoformat(), "crew": visit["crew"],
+            "start": visit["start_at"].isoformat(), "end": visit["end_at"].isoformat(), "crew": visit["crew"],
             "hours": round(hours, 1), "by": (at + timedelta(hours=hours)).isoformat(),
             "deferred": _deferred(now, hours, prices), "risk": _risk(base, hours, crit, behind),
             "ready": not short, "blockers": short, "warnings": [], "unknown": [parts["note"]] if parts.get("unknown") else [],
@@ -822,9 +831,9 @@ def choose(conn, exception_id: int, by: str, option: str, reason: str | None = N
                              "updated_at = now() where id = %s", (f"Rides along: {said}", by, o["plan_item"]))
             row = exceptions.dispatch(conn, eid, by, to, told, planned=True)
             if row["item_id"]:
-                # on the order before the crew sets out; done on the visit otherwise
-                work.set_due(conn, row["item_id"], by, start if order else start + timedelta(hours=JOB_HOURS),
-                             f"rides along with {o['detail']}")
+                # done by the visit's end: due at its start, a visit under way made the case overdue at once (tour G3)
+                work.set_due(conn, row["item_id"], by, datetime.fromisoformat(o["end"]) if order
+                             else start + timedelta(hours=JOB_HOURS), f"rides along with {o['detail']}")
     elif option == "shelve":
         row = exceptions.shelve(conn, eid, by, why, o["until"])
     elif option == "watch":
@@ -850,9 +859,11 @@ def choose(conn, exception_id: int, by: str, option: str, reason: str | None = N
                             value_usd=undetermined.at_stake(conn, row["item_id"]) or (o.get("deferred") or {}).get("usd"))
     if row["item_id"]:
         cost = (o.get("deferred") or {}).get("usd")
-        text = (f"Chose {o['label'].lower()}" + (f" ({o['detail']})" if o.get("detail") else "")
+        # a person picked with Choose who is not what was recommended, the operator queue (tour G17)
+        picked = option == "dispatch" and to and to != f"role:{exceptions.OPERATOR_ROLE}"
+        text = (f"Chose {o['label'].lower()}" + (f" to {to}" if picked else f" ({o['detail']})" if o.get("detail") else "")
                 + (f", deferring about {_money(cost)}" if cost else "")
-                + (", as recommended" if accepted
+                + ("" if picked and accepted else ", as recommended" if accepted
                    else f" instead of the recommended {rec_label.lower()}" if rec_label else "")
                 + f". Why: {why}")
         work.comment(conn, row["item_id"], by, text)

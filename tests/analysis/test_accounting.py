@@ -17,7 +17,7 @@ def _month(out, period, product="oil"):
 def test_differences_cite_both_sources_and_periods(okan_db):
     conn = okan_db.conn
     out = accounting.reconcile(conn)  # the year to Okan's latest daily report
-    assert out["summary"]["differs"] == 1 and out["summary"]["agrees"] >= 20
+    assert out["summary"]["differs"] == 1 and out["summary"]["agrees"] >= 12
     aug = _month(out, "2025-08")
     assert aug["verdict"] == "differs" and 2.5 < aug["difference_pct"] < 4.0
     acct, op = aug["accounting"], aug["operational"]
@@ -28,7 +28,7 @@ def test_differences_cite_both_sources_and_periods(okan_db):
     assert "proved" in acct["comment"]
     assert aug["difference"] == op["value"] - acct["value"]  # the difference is shown, neither figure restated
     # the gas that month agrees: only the oil meter was proved
-    assert _month(out, "2025-08", "gas")["verdict"] == "agrees"
+    assert _month(out, "2025-06", "gas")["verdict"] == "agrees"
     # December isn't closed, and its daily reports stop a day short: preliminary, with the gap said
     dec = _month(out, "2025-12")
     assert dec["verdict"] == "preliminary" and "30 of its 31 days" in dec["why"]
@@ -70,6 +70,40 @@ def test_a_rolled_demonstration_names_months_by_their_dates_and_never_lists_a_co
             assert not any(p == m["product"] and a <= m["operational"]["since"] <= b for p, a, b in spans), m
     s = out["summary"]
     assert s["not_compared"] == s["incomplete"] + s["no_accounting"] + s["no_operational"]
+    conn.rollback()
+
+
+def test_a_frozen_daily_reading_is_never_summed_against_the_books(okan_db):
+    """Tour G (G18): the daily report reads Okan's gas as unknown, the same 109,476 Mscf every day, while Against the
+    accounts summed it month by month (3,284,280 Mscf) and called it agreeing with the books. A month whose daily
+    figure is frozen isn't compared: no sum, no difference, and why."""
+    out = accounting.reconcile(okan_db.conn)
+    nov = _month(out, "2025-11", "gas")
+    assert nov["verdict"] == "incomplete" and nov["operational"]["value"] is None and nov["difference"] is None
+    assert "gives the same 109,476 Mscf: the reading looks frozen" in nov["why"], nov["why"]
+    assert nov["accounting"]["value"] and nov["operational"]["days"] == 30  # the books and the reports, both cited
+    assert _month(out, "2025-11")["verdict"] == "agrees"  # the oil, which moves, is compared
+    assert out["summary"]["not_compared"] >= sum(m["verdict"] == "incomplete" for m in out["months"])
+    okan_db.conn.rollback()
+
+
+def test_a_period_still_open_counts_only_the_days_that_have_passed(okan_db):
+    """Tour G (G18): on the rolled demonstration the open month's books run to today, so November read "daily reports
+    cover 30 of its 31 days" when every day that could have a report had one."""
+    from datetime import date, timedelta
+
+    from fuzer.core import clock
+
+    conn = okan_db.conn
+    shift = (clock.today() - date(2025, 12, 31)).days  # the books' open month ends today, as a rolled facility's does
+    conn.execute("""
+        update golden g set value = to_jsonb(((g.value #>> '{}')::date + %s)::text)
+        from entity e where e.fuzer_id = g.fuzer_id and (e.kind = 'production_day' and g.field = 'report_date'
+              or e.kind = 'accounting_volume' and g.field in ('period_start', 'period_end'))""", (shift,))
+    since = (date(2025, 12, 1) + timedelta(days=shift)).isoformat()
+    out = accounting.reconcile(conn, since, (clock.today() + timedelta(days=1)).isoformat())
+    open_ = next(m for m in out["months"] if m["accounting"] and m["product"] == "oil")
+    assert open_["verdict"] == "preliminary" and "of its" not in open_["why"], open_["why"]
     conn.rollback()
 
 

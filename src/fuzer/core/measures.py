@@ -60,6 +60,22 @@ FIELDS = {"label", "group", "unit", "better", "target", "definition", "formula",
           "window", "from", "aggregate", "stock", "grains", "cuts", "period"}
 FROM = {"kind", "at", "end", "links", "value", "over", "where", "unless", "missing", "empty"}
 REFS = 200
+FROZEN_DAYS = 14  # a figure at a cap can sit still for a week or so; a stuck meter does for weeks
+
+
+def frozen(values: list) -> float | None:
+    """The figure the last FROZEN_DAYS of a run of daily figures (oldest first) are all stuck at, or None: fewer of
+    them, a missing one, a change, or 0 (no injection or no flaring for a week is a reading, not a stuck one)."""
+    def number(v):
+        try:
+            return None if isinstance(v, bool) or v is None else float(v)
+        except (TypeError, ValueError):
+            return None
+
+    tail = [number(v) for v in values[-FROZEN_DAYS:]]
+    if len(tail) < FROZEN_DAYS or not tail[0] or any(v != tail[0] for v in tail):
+        return None
+    return tail[0]
 
 
 class MeasureError(ValueError):

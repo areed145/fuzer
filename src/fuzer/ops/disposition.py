@@ -222,7 +222,7 @@ def record(conn, pack: Pack, item_id: int, by: str, disposition: str, *, failure
                                       duplicate_of, suggested, by, recheck_at)
         values (%(item_id)s, %(disposition)s, %(failure_mode)s, %(mechanism)s, %(cause)s, %(activity)s, %(outcome)s,
                 %(note)s, %(duplicate_of)s, %(suggested)s, %(by)s,
-                case when %(disposition)s = 'real' then now() + make_interval(days => %(days)s) end)
+                case when %(recheck)s then now() + make_interval(days => %(days)s) end)
         on conflict (item_id) do update set disposition = excluded.disposition, recheck_at = excluded.recheck_at, failure_mode = excluded.failure_mode,
             mechanism = excluded.mechanism, cause = excluded.cause, activity = excluded.activity,
             outcome = excluded.outcome, note = excluded.note, duplicate_of = excluded.duplicate_of,
@@ -231,7 +231,10 @@ def record(conn, pack: Pack, item_id: int, by: str, disposition: str, *, failure
         """, {"item_id": item_id, "disposition": disposition, "failure_mode": failure_mode, "mechanism": mechanism,
               "cause": cause, "activity": activity, "outcome": outcome, "note": (note or "").strip() or None,
               "duplicate_of": duplicate_of, "suggested": Jsonb(suggested or {}), "by": by,
-              "days": int(settings.get(conn, "closeout.recheck_days"))}).fetchone()
+              "days": int(settings.get(conn, "closeout.recheck_days")),
+              # a fix that held is asked after; contained or not fixed has no fix yet, and its follow-up carries it
+              # (tour G, G20: a Not fixed close scheduled "Re-check: did the fix hold?")
+              "recheck": disposition == "real" and outcome not in FOLLOWS}).fetchone()
     from . import watch  # a case raised from the watch's proposal: the verdict counts for or against it (P3.11d)
 
     watch.on_closeout(conn, item_id, disposition, by)
@@ -259,13 +262,25 @@ def _reported(conn, item: dict) -> str:
     return (messages.text_of(conn, x["id"]) if x else None) or item["title"] or ""
 
 
+_WORD = re.compile(r"[a-z]{3,}")
+_SMALL = frozenset(("the", "and", "for", "with", "from", "near", "still", "there", "again", "its", "not", "out", "off",
+                    "are", "was", "has", "been", "this", "that", "one", "into", "over"))
+
+
+def _words(title: str | None) -> set[str]:
+    """A title's words, for telling which case says the same thing: no tags, numbers or small words, no plural s."""
+    return {w[:-1] if len(w) > 4 and w.endswith("s") else w for w in _WORD.findall((title or "").lower())} - _SMALL
+
+
 def duplicate_candidate(conn, item_id: int) -> dict | None:
     """The case a case most likely duplicates, for the close-out to suggest (tour F, F9): another case about the same
     equipment (`exceptions.anchors`: a tag, what it is installed at or part of), open, else closed within
-    `exceptions.join_hours`, the open and newest first. None when nothing matches."""
+    `exceptions.join_hours`; the one whose title shares the most words first, then one on the very same subject, the
+    open and newest first (tour G4: a gas smell was offered a fogged gauge on the vessel's level transmitter, not the
+    gas smell on the vessel). None when nothing matches."""
     from . import exceptions
 
-    me = conn.execute("select subjects from work_item where id = %s", (item_id,)).fetchone()
+    me = conn.execute("select subjects, title from work_item where id = %s", (item_id,)).fetchone()
     mine = exceptions.anchors(conn, list(me["subjects"] or [])) if me else set()
     if not mine:
         return None
@@ -279,8 +294,10 @@ def duplicate_candidate(conn, item_id: int) -> dict | None:
         order by closed_at is null desc, created_at desc limit 200
         """, {"i": item_id, "h": hours}).fetchall()
     of = exceptions.anchor_map(conn, sorted({s for r in rows for s in r["subjects"]}))  # one query for them all
-    return next(({"item_id": r["id"], "title": r["title"]} for r in rows
-                 if any(mine & of.get(s, set()) for s in r["subjects"])), None)
+    said, own = _words(me["title"]), set(me["subjects"])
+    near = [r for r in rows if any(mine & of.get(s, set()) for s in r["subjects"])]  # open and newest first already
+    best = max(near, key=lambda r: (len(said & _words(r["title"])), bool(own & set(r["subjects"]))), default=None)
+    return {"item_id": best["id"], "title": best["title"]} if best else None
 
 
 FOLLOW_UP = "follow_up_of"  # what a follow-up case carries: the case it follows up
@@ -322,7 +339,9 @@ def _send_to_field(conn, item: dict, by: str, to: str, note: str | None) -> int:
     case = conn.execute("select subjects, priority from work_item where id = %s", (item["id"],)).fetchone()
     e = exceptions.raise_(conn, FIELD_FOLLOW_UP, f"follow-up:{item['id']}", f"Follow-up: {item['title']}", by,
                           refs=list(case["subjects"] or []), priority=case["priority"],
-                          finding=findings.external(by, {"follows up": f"case {item['id']}",
+                          # who asked it and what is left, so the case reads "Demo account reported this: ... Left
+                          # to do: ...", never "Another system found this" without the close-out's note (tour G, G20)
+                          finding=findings.external(by, {"Reported by": by, "follows up": f"case {item['id']}",
                                                          **({"left to do": note} if note else {})}))
     row = exceptions.dispatch(conn, e["id"], by, to, note or f"Follow up case {item['id']}: {item['title']}")
     conn.execute("update work_item set payload = coalesce(payload, '{}'::jsonb) || %s where id = %s",

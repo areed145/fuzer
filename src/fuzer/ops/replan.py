@@ -63,13 +63,13 @@ HORIZON_DAYS = at_risk.HORIZON_DAYS  # how far past the disruption a typed const
 CAUSES = (*DOWN_TYPES, materials.TYPE, permits.TYPE)
 ASSIGN = "auto_assign"  # a plan change a planner asked for: a crew for each field job with none (its key's prefix)
 AGENT = "agent:planner"  # who works a plan change out
-ASSIGN_DAYS = 28  # how far ahead auto-assign looks when it is not told
+ASSIGN_DAYS = 84  # how far ahead auto-assign looks when it is not told: twelve weeks, the longest Plan shows
 OUTAGE = "outage_window"  # a plan change a planner asked for: a window for an outage (its key's prefix)
 WINDOWS = 3  # windows proposed for an outage
 NOTICE_DAYS = 7  # a window starts at least this far ahead, so customers are told a week before
 SEARCH_DAYS = 56  # how far ahead a window may start
 TRIED = 12  # candidate windows levelled for real, cheapest first, to find the WINDOWS that keep within capacity
-FORMS = ("keep A0200 on 12 Apr", "no crane work before 10 Apr", "crew MECH max 4")
+FORMS = ("keep <job> on 12 Apr", "no <crew or resource> work before 10 Apr", "crew <crew> max 4")
 
 
 def _type():
@@ -220,19 +220,55 @@ def _resources(conn, word: str) -> list[dict]:
     return exact or [r for r in rows if r["kind"] == w or w in r["name"].lower()]
 
 
+def _words(text: str) -> list[str]:
+    return re.findall(r"[a-z0-9]+", (text or "").lower())
+
+
+def named(conn, ref: str) -> dict:
+    """The job a planner names in a rule or a constraint, as Plan shows it: an activity (A0130), a schedule
+    (OK-TAR-2026), an SAP order (50000292), or its title in words ("Preventive maintenance crude cooler", every word of
+    it in the title). `ref` is what the plan is matched on afterwards (the code, the order, or item:<id> for a job named
+    by its title with neither) and `label` how it is said back. Refused when nothing matches, or when the words match
+    more than one job, naming them."""
+    r = " ".join((ref or "").split())
+    if conn.execute("select 1 from plan_item where status = any(%(a)s) and (upper(code) = upper(%(r)s) "
+                    "or upper(project) = upper(%(r)s) or (source = 'sap' and source_key = %(r)s)) limit 1",
+                    {"a": list(ACTIVE), "r": r}).fetchone():
+        return {"ref": r, "label": r}
+    want = _words(r)
+    rows = conn.execute("select p.id, p.title, p.code, p.source, p.source_key from plan_item p "
+                        "where p.status = any(%s) and p.parent_id is null order by p.start_at, p.id",
+                        (list(ACTIVE),)).fetchall() if want else []
+    exact = [x for x in rows if _words(x["title"]) == want]
+    found = exact or [x for x in rows if set(want) <= set(_words(x["title"]))]
+    if not found:
+        raise PlanError(f"nothing on the plan is called {r}: name a job as Plan shows it, or its activity or SAP order")
+    if len(found) > 1:
+        say = "; ".join(f"{x['title']} ({x['source_key'] if x['source'] == 'sap' else x['code'] or 'no order'})"
+                        for x in found[:3])
+        raise PlanError(f"{plural(len(found), 'job')} on the plan match {r}: {say}. Name one by its SAP order or "
+                        "activity")
+    [x] = found
+    key = x["source_key"] if x["source"] == "sap" and x["source_key"] else x["code"] or f"item:{x['id']}"
+    return {"ref": key, "label": x["title"]}
+
+
 def read(conn, text: str, start: datetime) -> dict:
-    """A constraint typed in words, read without a model. Three forms: keep <activity or order> on <day> (it starts
+    """A constraint typed in words, read without a model. Three forms: keep <job> on <day> (it starts
     that day), no <resource> work before <day> (the resource has nothing until then), crew <code> max <n> (that many
     for the window). Anything else is refused, naming the forms. `start` is the disruption's: the day a date with no
     year is read from, and where the windows begin."""
     t = " ".join((text or "").split())
-    if m := re.fullmatch(r"keep (\S+) (?:on|from|at) (.+)", t, re.IGNORECASE):
-        jobs = conn.execute(
+    if m := re.fullmatch(r"keep (.+?) (?:on|from|at) (.+)", t, re.IGNORECASE):
+        job = named(conn, m[1])
+        ref = job["ref"]
+        jobs = [{"id": int(ref.removeprefix("item:"))}] if ref.startswith("item:") else conn.execute(
             "select id from plan_item where status = any(%(a)s) and (code = %(r)s or (source = 'sap' and source_key = %(r)s "
             "and not exists (select 1 from plan_item c where c.parent_id = plan_item.id))) order by id",
-            {"a": list(ACTIVE), "r": m[1]}).fetchall()
+            {"a": list(ACTIVE), "r": ref}).fetchall()
         if not jobs:
-            raise PlanError(f"nothing on the plan is called {m[1]}: name an activity (A0200) or an SAP order")
+            raise PlanError(f"nothing on the plan is called {m[1]}: name a job as Plan shows it, or its activity or "
+                            "SAP order")
         return {"text": t, "form": "keep", "item_ids": [j["id"] for j in jobs], "at": _day(m[2], start)}
     if m := re.fullmatch(r"no (.+?) work before (.+)", t, re.IGNORECASE):
         found = _resources(conn, m[1])
@@ -246,7 +282,7 @@ def read(conn, text: str, start: datetime) -> dict:
             raise PlanError(f"no crew is called {m[1]}")
         return {"text": t, "form": "max", "resources": [found[0]["code"]], "capacity": float(m[2]),
                 "from": start, "until": start + timedelta(days=HORIZON_DAYS)}
-    raise PlanError(f"Fuzer reads three forms: {'; '.join(FORMS)}")
+    raise PlanError(f"Write a constraint as one of: {'; '.join(FORMS)}")
 
 
 # ---- the proposal ------------------------------------------------------------------------------------------------
@@ -314,9 +350,12 @@ def _snapshot(conn, start: datetime, end: datetime, ids=()) -> dict[int, dict]:
 def _kpis(conn, rows: dict[int, dict], scope: set[int], start: datetime, days: int) -> dict:
     """The finish of the work in the change, the oil deferred by shutdowns over the window (at_risk.windows) and the
     overloads on every shared resource (the constraint check), as the plan stands."""
-    oil = [x for w in at_risk.windows(conn, start, days)["windows"] for x in w["at_risk"] if x["quantity"] == "oil_rate"]
+    risk = at_risk.windows(conn, start, days)
+    oil = [x for w in risk["windows"] for x in w["at_risk"] if x["quantity"] == "oil_rate"]
     return {"finish": max((rows[i]["end_at"] for i in scope if i in rows), default=None),
-            "deferred_oil": round(sum(x["value"] for x in oil), 1), "deferred_unit": oil[0]["unit"] if oil else "bbl",
+            # a plant with no wells (a pipeline) defers no oil: none, not 0 bbl
+            "deferred_oil": round(sum(x["value"] for x in oil), 1) if risk["plant_wells"] else None,
+            "deferred_unit": oil[0]["unit"] if oil else "bbl",
             "overloads": len(schedule.constraints(conn, start, days, moves=False)["overloads"])}
 
 
@@ -375,15 +414,18 @@ def work_out(conn, d: dict, constraints: list[dict], by: str) -> dict:
             "moves": moves, "pull_forward": pull_forward(conn, d), "schedules": done["projects"],
             "kpis": {"before": _kpis(conn, before, scope, start, days), "after": kpi_after, "start": start, "days": days},
             "basis": "Fuzer's levelling and constraint check on the plan as it stands, with the held jobs moved and "
-                     "the typed constraints applied; deferred oil is the wells behind each shutdown at their latest "
-                     "test rate"}
+                     "the typed constraints applied" + ("; deferred oil is the wells behind each shutdown at their "
+                                                         "latest test rate" if kpi_after["deferred_oil"] is not None
+                                                         else "")}
 
 
 def _finding(d: dict, p: dict) -> Finding:
+    """What the plan change's case says was found. Its times are on the plant's clock, as the plan change shows them
+    (`_plant`), so "What was found" and the card under it give one hour for the window (tour G, G8)."""
     b, a = p["kpis"]["before"], p["kpis"]["after"]
     items = [fact("What happened", d["say"]), fact("Constraint", d["constraint"]),
              fact("Jobs to move", len(p["moves"])),
-             at("Finish now", b["finish"]), at("Finish after", a["finish"]),
+             at("Finish now", clock.wall(b["finish"])), at("Finish after", clock.wall(a["finish"])),
              fact("Deferred oil now", b["deferred_oil"], b["deferred_unit"]),
              fact("Deferred oil after", a["deferred_oil"], a["deferred_unit"]),
              fact("Overloads now", b["overloads"]), fact("Overloads after", a["overloads"]),
@@ -391,7 +433,7 @@ def _finding(d: dict, p: dict) -> Finding:
     return Finding("replan.plan_change", DETERMINISTIC,
                    method="the held jobs moved and each schedule they touch levelled again against every shared "
                           "resource (schedule.apply), with the constraint check and production at risk before and after",
-                   start=d["start"], end=d["until"], data={"cause": d["key"], "moves": len(p["moves"])},
+                   start=clock.wall(d["start"]), end=clock.wall(d["until"]), data={"cause": d["key"], "moves": len(p["moves"])},
                    items=tuple(i for i in items if i))
 
 
@@ -486,19 +528,37 @@ def _open(conn, exception_id: int) -> tuple[dict, dict]:
     return pc, d
 
 
+_INSTANT = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})")
+
+
+def _plant(x):
+    """Plan times on the plant's own clock, without a zone (the app shows those as plant time): the window, the moves
+    and what changed then read on the clock the notices and the constraints are written in, whoever's browser shows
+    them (tour G, G8)."""
+    if isinstance(x, dict):
+        return {k: _plant(v) for k, v in x.items()}
+    if isinstance(x, list):
+        return [_plant(v) for v in x]
+    if isinstance(x, datetime) or (isinstance(x, str) and _INSTANT.fullmatch(x)):
+        return clock.wall(x).isoformat()
+    return x
+
+
 def change(conn, exception_id: int) -> dict:
     """A plan change as the planner reads it: what happened and the constraint it puts on the work, the proposal
     (moves, pull-forwards, KPIs before and after), the constraints typed, the forms Fuzer reads and, once approved,
-    who approved it, the SAP changes queued and the notices."""
+    who approved it, the SAP changes queued and the notices. Plan times are on the plant's clock (`_plant`); when a
+    person did something stays the moment it was."""
     pc, d = _open(conn, exception_id)
     wbs = conn.execute("select id, record, state, item_id, approver_role from writeback where id = any(%s) order by id",
                        (list(pc["writebacks"]),)).fetchall()
     return {"exception_id": exception_id, "key": pc["key"], "state": pc["state"], "say": d["say"],
-            "constraint": d["constraint"], "start": d["start"], "until": d["until"], "cause_case": d["case"],
+            "constraint": d["constraint"], "start": _plant(d["start"]), "until": _plant(d["until"]),
+            "cause_case": d["case"],
             "constraints": [{"text": c["text"], "form": c["form"]} for c in pc["constraints"]], "forms": list(FORMS),
-            "proposal": pc["proposal"], "approved_by": pc["approved_by"], "approved_at": pc["approved_at"],
+            "proposal": _plant(pc["proposal"]), "approved_by": pc["approved_by"], "approved_at": pc["approved_at"],
             "writebacks": wbs, "notices": pc["notices"], "case": pc["case_id"], "picks": pc["picks"],
-            "history": pc["history"], "changed": pc["changed"], "reverted_by": pc["reverted_by"],
+            "history": pc["history"], "changed": _plant(pc["changed"]), "reverted_by": pc["reverted_by"],
             "reverted_at": pc["reverted_at"],
             "open": pc["state"] == "open" and pc["exception_state"] == "open"}
 
@@ -587,7 +647,7 @@ def approve(conn, exception_id: int, by: str) -> dict:
 
     pc, d = _editable(conn, exception_id, by)
     if PLANNER not in work.roles_of(conn, by):
-        raise PlanError(f"{by} isn't a maintenance planner: a planner approves a plan change")
+        raise PlanError("Only a maintenance planner approves a plan change")
     if d["type"] == ASSIGN:
         return _approve_assign(conn, pc, d, by)
     cons = _constraints(pc, d)
@@ -596,13 +656,14 @@ def approve(conn, exception_id: int, by: str) -> dict:
         p = {**pc["proposal"], **p}
     was = _state(conn)
     _apply(conn, d, cons, by)
+    why = d.get("why") or d["say"]  # what a field operator reads on the moved job: "Moved because …"
     for m in p["moves"]:
         row = conn.execute("update plan_item set moved_because = %s, released_at = null, released_by = null, "
-                           "release_reason = null where id = %s returning *", (d["say"], m["item_id"])).fetchone()
+                           "release_reason = null where id = %s returning *", (why, m["item_id"])).fetchone()
         if m["case"]:
             _note(conn, row, by, f"Moved from {_say(m['before']['start'])} to {_say(m['after']['start'])} because "
-                                 f"{d['say']}" + (" It was released: release it again for the new dates."
-                                                  if m.get("released") else ""))
+                                 f"{why}" + (" It was released: release it again for the new dates."
+                                             if m.get("released") else ""))
     queued = []
     for m in p["moves"]:
         if not m["order"]:
@@ -630,9 +691,11 @@ def approve(conn, exception_id: int, by: str) -> dict:
     if d["type"] == OUTAGE:
         what = f"Approved window {p['picked'] + 1}" + (" as recommended" if p["picked"] == p["recommended"]
                                                         else f" instead of the recommended window {p['recommended'] + 1}")
-    _did(conn, pc["key"], by, f"{what}: {plural(len(p['moves']), 'job')} moved, {plural(len(queued), 'SAP change')} "
-                              f"queued, {plural(len(notices), 'notice')} drafted")
-    clear_exception(conn, TYPE, pc["key"], by, reason=f"approved by {by}: {plural(len(p['moves']), 'job')} moved")
+    # what it did, and only that: no "0 SAP changes queued" after a confirm that promised none
+    done = [plural(len(p["moves"]), "job") + " moved"] + [plural(n, w) + " " + v for n, w, v in (
+        (len(queued), "SAP change", "queued"), (len(notices), "notice", "drafted")) if n]
+    _did(conn, pc["key"], by, f"{what}: {', '.join(done)}")
+    clear_exception(conn, TYPE, pc["key"], by, reason=f"approved: {plural(len(p['moves']), 'job')} moved", closeout="done")
     events.publish(conn, "plan.changed", f"plan_change:{pc['key']}",
                    {"change": "plan change approved", "by": by, "moved": [m["item_id"] for m in p["moves"]],
                     "because": d["say"]})
@@ -719,7 +782,7 @@ def _breaks(conn, job: dict, crew: dict, seen: set[tuple]) -> list[str]:
     from . import plan_rules
     from .plan import _overloads
 
-    out = [f"{crew['name']} would be {o['peak']:g} of {o['capacity']:g} from {_say(o['from'])}"
+    out = [f"{crew['name']} over capacity from {_say(o['from'])}: {o['peak']:g} booked, room for {o['capacity']:g}"
            for o in _overloads(conn, crew["code"], job)][:1]
     new = _rule_breaks(conn) - seen
     if new:
@@ -783,7 +846,7 @@ def _store_assign(conn, d: dict, picks: dict, said: tuple[str, str] | None = Non
     p = work_assign(conn, d["start"], d["until"], picks)
     n = sum(1 for a in p["assign"] if a["crew"])
     title = f"Crews for {n} of {plural(len(p['assign']), 'field job')}"
-    found = Finding("replan.auto_assign", DETERMINISTIC, method=p["basis"], start=d["start"], end=d["until"],
+    found = Finding("replan.auto_assign", DETERMINISTIC, method=p["basis"], start=clock.wall(d["start"]), end=clock.wall(d["until"]),
                     data={"jobs": len(p["assign"]), "assigned": n},
                     items=(fact("Field jobs with no crew", len(p["assign"])), fact("Crews proposed", n)))
     x = raise_exception(conn, TYPE, d["key"], title, AGENT, source="plan", refs=[], priority=0.5, finding=found)
@@ -802,7 +865,8 @@ def _store_assign(conn, d: dict, picks: dict, said: tuple[str, str] | None = Non
 def auto_assign(conn, by: str, start=None, end=None) -> dict:
     """A planner asks for crews on the field jobs with none between `start` and `end` (from now, ASSIGN_DAYS when not
     told): the proposal is a plan change for the maintenance planner, worked out by Fuzer. One open at a time: asking
-    again works the open one out again for the new dates, keeping the planner's picks."""
+    again works the open one out again for the new dates, keeping the planner's picks. Refused, with no case made, when
+    every field job on those dates has a crew."""
     if gates.machine(by):
         raise PlanError("auto-assign is asked for by a named person")
     start = _when(start) if start else clock.aware(clock.now())
@@ -813,6 +877,9 @@ def auto_assign(conn, by: str, start=None, end=None) -> dict:
                       "where c.key like %s and c.state = 'open' and e.state = 'open' order by c.updated_at desc limit 1",
                       (f"{ASSIGN}:%",)).fetchone()
     key = pc["key"] if pc else f"{ASSIGN}:{clock.now():%Y%m%d%H%M%S}"
+    if not pc and not unassigned(conn, start, until):  # nothing to ask about: no "Crews for 0 of 0" case
+        raise PlanError(f"Nothing to assign: every field job from {_say(start, hour=False)} to "
+                        f"{_say(until, hour=False)} has a crew")
     x = _store_assign(conn, _asked(key, start, until), dict(pc["picks"]) if pc else {},
                       said=(by, f"Asked for crews on field jobs, {_say(start, hour=False)} to {_say(until, hour=False)}"))
     return change(conn, x["id"])
@@ -846,7 +913,7 @@ def _approve_assign(conn, pc: dict, d: dict, by: str) -> dict:
     p = work_assign(conn, d["start"], d["until"], dict(pc["picks"]))
     for a in p["assign"]:
         if a["breaks"]:
-            raise PlanError(f"{a['title']} on {a['name']} breaks {a['breaks'][0]}: pick another crew or none")
+            raise PlanError(f"{a['title']} can't be booked on {a['name']}: {a['breaks'][0]}. Pick another crew or none")
     booked = [a for a in p["assign"] if a["crew"]]
     was = _state(conn)
     for a in booked:
@@ -856,7 +923,7 @@ def _approve_assign(conn, pc: dict, d: dict, by: str) -> dict:
                  "changed = %s, updated_at = now() where key = %s", (by, Jsonb(plain(p)), Jsonb(_changes(conn, was)),
                                                                     pc["key"]))
     _did(conn, pc["key"], by, f"Approved: {plural(len(booked), 'job')} booked")
-    clear_exception(conn, TYPE, pc["key"], by, reason=f"approved by {by}: {plural(len(booked), 'job')} booked")
+    clear_exception(conn, TYPE, pc["key"], by, reason=f"approved: {plural(len(booked), 'job')} booked", closeout="done")
     events.publish(conn, "plan.changed", f"plan_change:{pc['key']}",
                    {"change": "crews booked", "by": by, "booked": [a["item_id"] for a in booked]})
     return change(conn, pc["exception_id"])
@@ -937,7 +1004,7 @@ def revert(conn, exception_id: int, by: str) -> dict:
     if pc["state"] != "approved":
         raise PlanError(f"plan change {exception_id} is {pc['state']}: only an approved one is reverted")
     if PLANNER not in work.roles_of(conn, by):
-        raise PlanError(f"{by} isn't a maintenance planner: a planner reverts a plan change")
+        raise PlanError("Only a maintenance planner reverts a plan change")
     now = _state(conn)
     stale = []
     for x in pc["changed"]:
@@ -985,6 +1052,9 @@ def revert(conn, exception_id: int, by: str) -> dict:
     _did(conn, pc["key"], by, did)
     if pc["case_id"]:
         work.comment(conn, pc["case_id"], by, did)
+        # the case's header says what stands now, not the approval it put back
+        conn.execute("update work_item set outcome = %s where id = %s and closed_at is not null",
+                     (did[:1].lower() + did[1:], pc["case_id"]))
     events.publish(conn, "plan.changed", f"plan_change:{pc['key']}",
                    {"change": "plan change reverted", "by": by, "put_back": len(pc["changed"]), "because": d["say"]})
     return change(conn, exception_id)
@@ -998,6 +1068,7 @@ def _outage(o: dict) -> dict:
     units = [u["id"] if isinstance(u, dict) else u for u in o["units"]]
     return {"key": f"{OUTAGE}:{o['key']}", "type": OUTAGE, "cause_id": None, "case": None, "subjects": units,
             "source": "plan", "order": None, "start": a, "until": b, "say": o["title"],
+            "why": f"the planner picked a new window for {o['title']}",
             "constraint": f"a window to choose, planned {_say(a)} to {_say(b)}",
             "outage": {"key": o["key"], "title": o["title"], "project": o["project"], "item_ids": list(o["item_ids"]),
                        "start": a, "end": b, "units": units}}
@@ -1005,7 +1076,7 @@ def _outage(o: dict) -> dict:
 
 def _window(o: dict, at: datetime, n: int) -> dict:
     """The constraint a window puts on the plan: the schedule starts then (or the job does), levelled from there."""
-    return {"text": f"Window {n + 1}: starts {_say(at)}", "form": "window", "project": o["project"],
+    return {"text": f"window {n + 1}", "form": "window", "project": o["project"],
             "item_ids": list(o["item_ids"]), "at": at}
 
 
@@ -1037,7 +1108,6 @@ def _reasons(w: dict, planned: datetime, over: list[dict]) -> list[str]:
                else "no customer it hits is hit at another time")
     out.append("; ".join(f"{o['name']} over capacity from {_say(_when(o['from']))}" for o in over) if over
                else "crews within capacity, no rule broken")
-    out.append(f"done {_say(w['end'])}")
     return out
 
 
@@ -1093,14 +1163,25 @@ def work_windows(conn, d: dict, typed: list[dict], picks: dict) -> dict:
     found = outages.find(conn, o["key"])
     hist = outages.past(conn, found)
     return {**p, "outage": o, "windows": windows, "recommended": 0, "picked": picked, "reason": picks.get("reason"),
-            "recommend": (f"Costs the customers least ({money(windows[0]['usd'])})"
-                          + (f": it shares its hours with {', '.join(windows[0]['alongside'])}" if windows[0]["alongside"] else "")
-                          if windows else "No window keeps every crew within capacity and every rule: add a constraint"),
+            "recommend": _recommend(windows, money),
             "past": hist, "maintenance": outages.maintenance(conn, found),
             "basis": f"its jobs moved as one to each start from {NOTICE_DAYS} to {SEARCH_DAYS} days ahead, ranked by what "
                      f"the customers it hits lose (each contract's daily volume and rate for the hours it is hit, hours "
                      f"shared with another outage lost once); the {tried} cheapest levelled against every crew and the "
                      f"planner's rules, {held} of them held back"}
+
+
+def _recommend(windows: list[dict], money) -> str:
+    """Why window 1: it costs the customers least, or, when every window costs them the same, it is nearest the plan."""
+    if not windows:
+        return "No window keeps every crew within capacity and every rule: add a constraint"
+    w = windows[0]
+    if len(windows) > 1 and all(x["usd"] == w["usd"] for x in windows):
+        why = f"All {len(windows)} cost the customers the same ({money(w['usd'])}): window 1 is nearest the plan"
+    else:
+        why = f"Costs the customers least ({money(w['usd'])})"
+    return why + (f": it shares its hours with {', '.join(w['alongside'])}" if w["alongside"] and "nearest" not in why
+                  else "")
 
 
 def _store_window(conn, d: dict, said: tuple[str, str] | None = None) -> dict:
@@ -1113,7 +1194,7 @@ def _store_window(conn, d: dict, said: tuple[str, str] | None = None) -> dict:
     picks = dict(pc["picks"]) if live else {}
     p = work_windows(conn, d, typed, picks)
     ws = p["windows"]
-    found = Finding("replan.outage_window", DETERMINISTIC, method=p["basis"], start=d["start"], end=d["until"],
+    found = Finding("replan.outage_window", DETERMINISTIC, method=p["basis"], start=clock.wall(d["start"]), end=clock.wall(d["until"]),
                     data={"outage": d["outage"]["key"], "windows": len(ws)},
                     items=tuple(fact(f"Window {w['n'] + 1}", f"{_say(w['start'])} to {_say(w['end'])}", "")
                                 for w in ws) + tuple(fact(f"Window {w['n'] + 1} cost", w["usd"], "USD") for w in ws))

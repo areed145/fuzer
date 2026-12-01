@@ -3,6 +3,8 @@ calls, Teams posts and field notes) are read against Okan's register and scored:
 the ones naming nothing for certain reach the data steward instead, and that "thanks" opens nothing. A steward's answer
 makes the case; a field operator's note from the phone goes through the same reader and becomes routed work."""
 
+from datetime import UTC, datetime
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -247,7 +249,8 @@ def test_a_field_operators_note_from_the_phone_becomes_routed_work(read):
         assert note["said"] == f"Sent to the IOC as case {note['item_id']} about 20-K-2100C.", note["said"]
         vague = client.post("/messages", json={"by": "femi", "text": "Something rattling near the stairs"}).json()
         assert vague["outcome"] == "steward" and vague["review_item_id"]
-        assert vague["said"].startswith("Sent to the IOC. The data steward says which entity")
+        # the steward has it, not the IOC (tour G15)
+        assert vague["said"].startswith("Sent to the data steward to say which entity it is about: "), vague["said"]
         assert client.post("/messages", json={"by": "femi", "text": "   "}).status_code == 400
     ex = conn.execute("select * from exception_record where id = %s", (note["exception_id"],)).fetchone()
     assert ex["subjects"] == [_id(conn, "tag:20-K-2100C")] and ex["item_id"]
@@ -485,6 +488,24 @@ def test_a_safety_report_with_no_tag_reaches_the_ioc_at_once_and_keeps_its_age(r
     shelve = next(o for o in offered["options"] if o["key"] == "shelve")
     assert shelve["available"] is False and shelve["unavailable"] == "a safety report can't be shelved"
     opened = conn.execute("select created_at from work_item where id = %s", (note["item_id"],)).fetchone()["created_at"]
+    # tour G6: a gas smell is High and due within the hour, not "due in 8 h" with no priority, and sent to the field it
+    # stays due within the hour, so nobody taking it escalates it
+    case = conn.execute("select priority, due from work_item where id = %s", (note["item_id"],)).fetchone()
+    assert case["priority"] == messages.HAZARD_PRIORITY, case
+    assert case["due"] <= datetime.now(UTC) + messages.HAZARD_DUE, case
+    # and it leads the IOC's My work while undispatched, the To dispatch list's row, not only a count behind the chip
+    from fuzer.workflow import engine as flow
+
+    flow.set_person(conn, "ivy", ["ops_lead"])
+    pinned = worklist.figures(conn, "ivy")["waiting_on_you"]["safety"]
+    row = next(r for r in pinned if r["item_id"] == note["item_id"])
+    assert row["title"] == ex["title"] and row["priority"] == messages.HAZARD_PRIORITY
+    assert len(pinned) < worklist.figures(conn, "ivy")["waiting_on_you"]["to_dispatch"]  # only hazards, not every message
+    options.choose(conn, note["exception_id"], "riley", "dispatch")
+    pinned = worklist.figures(conn, "ivy")["waiting_on_you"]["safety"]
+    assert note["item_id"] not in [r["item_id"] for r in pinned]  # sent: off the top, on its way
+    sent = conn.execute("select due, role from work_item where id = %s", (note["item_id"],)).fetchone()
+    assert sent["role"] == "operator" and sent["due"] <= datetime.now(UTC) + messages.HAZARD_DUE, sent
 
     vessel = _id(conn, "tag:10-V-2003")
     review.decide(conn, note["review_item_id"], "choose", vessel, "ana")
@@ -496,4 +517,58 @@ def test_a_safety_report_with_no_tag_reaches_the_ioc_at_once_and_keeps_its_age(r
     assert conn.execute("select count(*) as n from exception_record where type = 'message_report' and key = %s",
                         (note["id"],)).fetchone()["n"] == 1
     assert messages.answer_of(conn, note["review_item_id"])["case"] == note["item_id"]
+    conn.rollback()
+
+
+def test_the_picker_reads_a_name_written_either_way(read):
+    """Tour G (G16): the steward searched "first stage" and "knock out" and found nothing: the register writes
+    "1st Stage" and "Knock-out"."""
+    conn, _ = read
+    from fuzer.graph import queries
+
+    pack = load_pack("okan")
+    said = lambda h: f"{h['label']} {h.get('description') or ''}".lower()
+    first = queries.search(conn, pack, "first stage scrubber", None, 20)
+    assert first and all("1st stage" in said(h) or "first stage" in said(h) for h in first), first
+    assert {h["fuzer_id"] for h in first} == {h["fuzer_id"] for h in queries.search(conn, pack, "1st stage scrubber",
+                                                                                     None, 20)}
+    knock = queries.search(conn, pack, "knock out", None, 20)
+    assert any("knock-out" in said(h) for h in knock), knock
+
+
+def test_a_safety_report_matched_to_nothing_says_nothing_of_how_and_a_leak_inside_a_machine_is_not_one(read):
+    """Tour G (C8, F3): a gas smell naming no tag read "Matched by not yet, names no tag, well or alias in the
+    register" on its case; and machine health on a compressor's leaking cylinder valve read as a safety report, so its
+    Options never offered the brief's Keep on watch."""
+    conn, _ = read
+    pack = load_pack("okan")
+    note = messages.receive(conn, pack, "femi", "Smell of gas by the produced water drain pit on the cellar deck")
+    items = conn.execute("select evidence->'finding'->'items' as i from exception_record where id = %s",
+                         (note["exception_id"],)).fetchone()["i"]
+    assert not any(i["label"] == "Matched by" for i in items), items
+    assert messages.safety("G1-K-7001 to watch: a leaking cylinder valve") is None
+    assert messages.safety("Discharge valve leaking by on the standby pump") is None
+    assert messages.safety("Oil leak at the pump's drain plug") == "leak"
+    conn.rollback()
+
+
+def test_a_message_closed_as_a_duplicate_shows_on_the_case_it_duplicates(read):
+    """Tour G (F9 still there): gas smell 1716, closed as a duplicate of gas smell 1681 once 1681 was sent to a person,
+    left nothing on 1681. The original's history carries the duplicate's words and its number."""
+    conn, _ = read
+    from fuzer.ops import disposition, options
+    from fuzer.workflow import engine as flow
+
+    pack = load_pack("okan")
+    flow.set_person(conn, "riley", ["ops_lead"])
+    flow.set_person(conn, "sam", ["operator"])
+    first = messages.receive(conn, pack, "femi", "Strong gas smell by the 10-V-2003 drain")
+    options.choose(conn, first["exception_id"], "riley", "dispatch", to="sam")
+    again = messages.receive(conn, pack, "kai", "Smells of gas down by the test separator")
+    assert disposition.form(conn, pack, again["item_id"])["message"]
+    disposition.record(conn, pack, again["item_id"], "riley", "duplicate", duplicate_of=first["item_id"])
+    said = [e["data"]["text"] for e in conn.execute(
+        "select data from work_event where item_id = %s and kind = 'commented'", (first["item_id"],))]
+    assert f"Also reported in case {again['item_id']}, closed as a duplicate of this one: Smells of gas down by the " \
+           "test separator" in said, said
     conn.rollback()

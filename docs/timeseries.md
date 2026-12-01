@@ -168,7 +168,8 @@ The chart itself is `ui/src/trends/TrendChart.tsx`, drawing the spec through `tr
 readability rules live. A series' colour runs on across panels, so the first line of every panel is not the same
 colour. A series' limits draw when it is the one the chart is about, alone in its panel, or on a scale of its own; a
 limit near the line is a dashed line named at the right edge (HiHi and LoLo in the danger colour, learned ranges
-dotted), and one far from it is named at the panel's edge with an arrow instead of stretching the scale. Only events in
+dotted; limits that sit close are named together on one line, and one out of order says so, "Hi 137 (above HiHi)"),
+and one far from it is named at the panel's edge with an arrow instead of stretching the scale. Only events in
 the window are drawn; those before or after are counted on their lane's name ("Suction flow alarm · 2 earlier"). Hover,
 pins and the event card read times as the rest of Fuzer does. On a phone the chart opens on its first three panels,
 with the rest one tap away, and the controls are one row: the window, earlier and later.

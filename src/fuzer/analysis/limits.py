@@ -136,11 +136,24 @@ def effective(rows: list[dict], normals: dict | None, priority: list[str], at: d
     return out
 
 
+ORDER = (("hi", "above", "HiHi"), ("lo", "below", "LoLo"), ("lo", "above", "Hi"))  # a limit past the one it guards
+
+
+def _past(side: str, value: float, other: float) -> bool:
+    return value > other if side == "above" else value < other
+
+
 def lines(e: dict) -> list[dict]:
     """One point's effective limits as flat lines to draw on a trend or quote: {type, value, basis, and
     source / level / iow}."""
     out = [{"type": t, "value": x["value"], "basis": "alarm", "source": x["source"]}
            for t, x in sorted(e["alarm"].items(), key=lambda kv: TYPES.index(kv[0]))]
+    # a limit out of order with another says so where it is drawn (tour G, G19): "HiHi 119, Hi 137" read as two limits
+    v = {x["type"]: x["value"] for x in out}
+    for x in out:
+        if wrong := next((f"{side} {other}" for t, side, other in ORDER
+                          if x["type"] == t and other.lower() in v and _past(side, x["value"], v[other.lower()])), None):
+            x["order"] = wrong
     for w in e["iow"]:
         out += [{"type": side, "value": w[side], "basis": "iow", "level": w["level"], "iow": w["iow"],
                  "allowed_minutes": w["allowed_minutes"]} for side in ("lo", "hi") if w[side] is not None]

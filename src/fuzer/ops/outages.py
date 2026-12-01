@@ -140,17 +140,21 @@ def _union(spans: list[tuple[datetime, datetime]]) -> list[tuple[datetime, datet
 
 def by_customer(outs: list[dict], book: list[dict]) -> list[dict]:
     """Each customer an outage hits: the outages, how many separate times it is hit, and what it loses over the
-    horizon, each contract's hours counted once however many outages hit it at once."""
+    horizon, each contract's hours counted once however many outages hit it at once; `lost`, what each outage alone
+    takes from it (the volume and dollars its notice for that outage says)."""
     terms = {c["key"]: c for c in book}
     spans: dict[str, list] = defaultdict(list)
     who: dict[str, dict] = {}
     for o in outs:
         for h in o["hits"]:
             spans[h["contract"]].append((h["start"], h["end"]))
-            w = who.setdefault(h["customer"] or h["contract"], {"outages": [], "contracts": set()})
+            w = who.setdefault(h["customer"] or h["contract"], {"outages": [], "contracts": set(), "lost": {}})
             if o["key"] not in w["outages"]:
                 w["outages"].append(o["key"])
             w["contracts"].add(h["contract"])
+            lost = w["lost"].setdefault(o["key"], {"volume_bbl": [], "usd": []})
+            lost["volume_bbl"].append(h["volume_bbl"])
+            lost["usd"].append(h["usd"])
     out = []
     for name, w in who.items():
         cs = sorted(w["contracts"])
@@ -158,6 +162,7 @@ def by_customer(outs: list[dict], book: list[dict]) -> list[dict]:
         times = len(_union([x for k in cs for x in spans[k]]))
         out.append({"customer": name, "customer_type": terms[cs[0]]["customer_type"], "contracts": cs,
                     "outages": w["outages"], "times": times, "flagged": times > 1,
+                    "lost": {k: {f: _sum(v) for f, v in x.items()} for k, x in w["lost"].items()},
                     "volume_bbl": _sum(v for v, _ in losses), "usd": _sum(u for _, u in losses)})
     return sorted(out, key=lambda x: (not x["flagged"], -(x["usd"] or 0), x["customer"]))
 
@@ -233,8 +238,8 @@ def find(conn, key: str, start=None, days: int = HORIZON_DAYS) -> dict:
 def impact(conn, key: str, spans: list[tuple[datetime, datetime]], start=None, days: int = HORIZON_DAYS) -> list[dict]:
     """What moving outage `key` to each of `spans` costs the customers over the horizon: the contracts it hits there,
     and against the plan without it, the dollars and barrels it adds (hours it shares with another outage hitting the
-    same contract are lost once), each customer it hits and how many separate times, and the other outages it shares
-    hours with."""
+    same contract are lost once), each customer it hits, how many separate times and what this window alone takes from
+    it (the volume its notice says), and the other outages it shares hours with."""
     t0 = _when(start) if start else datetime.now(UTC)
     t1 = t0 + timedelta(days=days)
     book = contracts(conn)
@@ -255,7 +260,8 @@ def impact(conn, key: str, spans: list[tuple[datetime, datetime]], start=None, d
         out.append({"start": a, "end": b, "hours": round(_hours(a, b), 1), "hits": hits,
                     "usd": round(total(rows, "usd") - total(base, "usd")),
                     "volume_bbl": round(total(rows, "volume_bbl") - total(base, "volume_bbl")),
-                    "customers": [{k: r[k] for k in ("customer", "times", "flagged")} for r in rows if key in r["outages"]],
+                    "customers": [{**{k: r[k] for k in ("customer", "times", "flagged")}, **r["lost"][key]}
+                                  for r in rows if key in r["outages"]],
                     "alongside": shared,
                     "not_running": sorted(c["key"] for c in book if c["point"] in g["reach"] and c["key"] not in hit)})
     return out

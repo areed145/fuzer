@@ -150,13 +150,20 @@ def _who(crew: str) -> str:
     return said[:1].upper() + said[1:]
 
 
+def _together(a: dict, b: dict) -> bool:
+    """Two bars done on one trip: one rides along with the other, or both ride along with the same visit (tour G,
+    G14: three ride-alongs on one PM are one visit, not three clashes)."""
+    return (a.get("rides_with") == b["id"] or b.get("rides_with") == a["id"]
+            or (a.get("rides_with") is not None and a.get("rides_with") == b.get("rides_with")))
+
+
 def _clashes(rows: list[dict]) -> dict[int, list[dict]]:
     """Clashes and bundling chances between the active items given, by item id."""
     out: dict[int, list[dict]] = {r["id"]: [] for r in rows}
     active = [r for r in rows if r["status"] in ACTIVE]
     for i, a in enumerate(active):
         for b in active[i + 1:]:
-            if a.get("rides_with") == b["id"] or b.get("rides_with") == a["id"]:
+            if _together(a, b):
                 continue  # a job riding along with a visit is done on that trip: no clash with it (tour E, D16)
             if (a["exception_id"] and a["exception_id"] == b["exception_id"]) or (
                     a["item_id"] and a["item_id"] == b["item_id"]):

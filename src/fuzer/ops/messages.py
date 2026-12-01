@@ -31,11 +31,11 @@ deterministic and calls no model. A match below `messages.min_confidence` goes t
 import re
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from psycopg.types.json import Jsonb
 
-from ..core import nel, settings, wording
+from ..core import nel, settings, wording, work
 from ..core.exceptions import exception_type, match, raise_exception
 from ..core.findings import EXTERNAL, Finding, at, fact
 from ..graph.data_work import MESSAGES as SOURCE
@@ -83,8 +83,11 @@ HAZARD = re.compile(r"(?i)\b(h2s|hydrogen sul[pf]hide|smoke|flames?|explosion|le
                     r"|\bfire\b(?!\s*(water|pump|main|hydrant))|gas (smell|leak|release|escap\w*|detector|alarm)"
                     r"|smell(s|ing|ed)? (of )?gas|(leaking|escaping) gas")
 # A safety report: a hazard to people, a smell, a leak or someone hurt. It reaches the IOC at once, whether or not it
-# names an entity, and is never shelved (#1408).
-SAFETY = re.compile(HAZARD.pattern + r"|(?i:\b(smell\w*|odou?r\w*|leak\w*|injur\w*|hurt|casualt\w*)\b)")
+# names an entity, and is never shelved (#1408). A leak inside a machine is not one: a compressor's leaking cylinder
+# valve, or a valve leaking by, lets nothing out (tour G, F3: machine health on G1-K-7001 read as a safety report).
+INSIDE = r"(?![\s-]+(by|past|through)\b)(?!\s+(cylinder|suction|discharge|compressor|check|internal)\s+valves?\b)"
+SAFETY = re.compile(HAZARD.pattern + r"|(?i:\b(smell\w*|odou?r\w*|leak\w*" + INSIDE
+                    + r"|injur\w*|hurt|casualt\w*)\b)")
 GREETING = re.compile(r"^((good )?(morning|afternoon|evening)|hi|hello|hey|dear)\b[^,.:;!]{0,30}[,.:;!]\s*",
                       re.IGNORECASE)
 
@@ -235,13 +238,34 @@ def _finding(m: dict, reading: Reading) -> Finding:
                        fact("Channel", CHANNELS[m["channel"]]), fact("From", m["sender"]),
                        fact("Subject", m.get("subject")), fact("Message", m["text"]),
                        at("Received", m["received_at"]),
-                       # who chose it is an actor, which a page names (#1383): never "Matched by chosen by user:demo"
-                       fact("Chosen by", reading.chosen_by) if reading.chosen_by else fact("Matched by", reading.why)))
+                       # who chose it is an actor, which a page names (#1383): never "Matched by chosen by user:demo";
+                       # a message matched to nothing yet says nothing of how ("Matched by not yet, names no tag ...",
+                       # tour G, C8): the data steward is matching it
+                       fact("Chosen by", reading.chosen_by) if reading.chosen_by
+                       else fact("Matched by", reading.why) if reading.refs else None))
+
+
+# A hazard to people is taken within the hour: past it, its step is overdue and escalates (tour G6).
+HAZARD_DUE = timedelta(hours=1)
+HAZARD_PRIORITY = 0.9  # High
+
+
+def hazard(conn, exception_id: int) -> bool:
+    """Whether the message an exception came from reports a hazard to people (gas, H2S, fire, smoke)."""
+    return bool(HAZARD.search(text_of(conn, exception_id) or ""))
 
 
 def _raise_case(conn, m: dict, reading: Reading, by: str) -> dict:
-    return raise_exception(conn, MESSAGE_REPORT, m["id"], title(m["text"]), by, refs=reading.refs, source=SOURCE,
-                           finding=_finding(m, reading))
+    """The case a message opens. A hazard to people is High priority and due within the hour from the start, not
+    "due in 8 h" with no priority (tour G6); a dispatch keeps it due within the hour (exceptions.dispatch)."""
+    danger = bool(HAZARD.search(m["text"]))
+    ex = raise_exception(conn, MESSAGE_REPORT, m["id"], title(m["text"]), by, refs=reading.refs, source=SOURCE,
+                         finding=_finding(m, reading), priority=HAZARD_PRIORITY if danger else None)
+    if danger and ex.get("item_id"):
+        from ..core import clock
+
+        work.set_due(conn, ex["item_id"], by, clock.now() + HAZARD_DUE, "a hazard to people: taken within the hour")
+    return ex
 
 
 def _ask_steward(conn, m: dict, reading: Reading) -> int:
@@ -341,7 +365,8 @@ def _said(conn, m: dict) -> str:
     if m["outcome"] == "steward" and m.get("item_id"):
         return f"Sent to the IOC as case {m['item_id']}. The data steward says which entity it is about: {m['why']}."
     if m["outcome"] == "steward":
-        return f"Sent to the IOC. The data steward says which entity it is about: {m['why']}."
+        # the steward has it, not the IOC (tour G15)
+        return f"Sent to the data steward to say which entity it is about: {m['why']}."
     if m["why"] == LOG_ONLY:
         return "Kept in the log. It says what was done and asks for nothing, so no case was opened."
     return "Kept. It asks for no work, so no case was opened."

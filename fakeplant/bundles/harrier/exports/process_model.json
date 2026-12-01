@@ -20,7 +20,7 @@
   ],
   "HRPT:A1.PT1005.PV": [
    "A1-P-1003A",
-   "discharge_pressure"
+   "station_discharge_pressure"
   ],
   "HRPT:A1.VT1013A.PV": [
    "A1-P-1003A",
@@ -72,7 +72,7 @@
   ],
   "HRPT:B1.PT2004.PV": [
    "B1-P-2001A",
-   "discharge_pressure"
+   "station_discharge_pressure"
   ],
   "HRPT:B1.VT2013A.PV": [
    "B1-P-2001A",

@@ -59,13 +59,23 @@ def _ref(conn, fid: str) -> dict | None:
     return dict(row) if row else None
 
 
+PLACES = ("facility", "area")  # kinds that are a scope only with something in them
+
+
 def scopes(conn, kinds: list[str]) -> list[dict]:
-    """The entities a report can be scoped to, by kind in the definition's order, then by name."""
+    """The entities a report can be scoped to, by kind in the definition's order, then by name. A facility or area
+    with nothing in it is left out: the sales points the allocation network names (a terminal, another company's gas
+    plant) are facilities of no report's (tour G, G18)."""
+    from ..graph.hierarchy import CONTAINMENT
+
     rows = conn.execute(
         "select n.fuzer_id as id, n.kind, coalesce(l.label, n.fuzer_id) as label from entity n "
         "left join entity_label l on l.fuzer_id = n.fuzer_id "
         "where n.kind = any(%s) and n.merged_into is null and n.retired_at is null "
-        "order by array_position(%s::text[], n.kind::text), 3 limit %s", (kinds, kinds, SCOPES)).fetchall()
+        "  and (n.kind <> all(%s) or exists (select 1 from edge x where x.dst = n.fuzer_id and x.rel = any(%s) "
+        "                                    and x.valid_to is null)) "
+        "order by array_position(%s::text[], n.kind::text), 3 limit %s",
+        (kinds, list(PLACES), list(CONTAINMENT), kinds, SCOPES)).fetchall()
     return [dict(r) for r in rows]
 
 
@@ -369,7 +379,7 @@ def narrative(conn, pack, d, panel, scope, w) -> dict:
     if listed is None:
         return {"title": "Daily report", "day": day, "status": None, "scoped": True,
                 # what a reader can act on, not the developer command that closes a day (tour D6)
-                "note": f"Not closed yet: the daily close drafts {day}'s report for the ops lead to review.",
+                "note": "Not closed yet: the daily close drafts this day's report for the ops lead to review.",
                 "as_of": day}
     return {"title": "Daily report", "day": day, "status": listed["status"], "version": listed["version"],
             "ok": listed["ok"], "as_of": day, "scoped": True,

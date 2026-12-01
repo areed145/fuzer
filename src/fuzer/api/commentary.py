@@ -45,7 +45,7 @@ def report_summary_generate(key: str, window: str, scope: str | None = None, at:
         with usage.person():
             out = rs.write(conn, deps.pack(), key, scope, w, a, by, asked=at is not None)
     except (RuntimeError, *llm.provider_errors("agents")) as e:
-        raise HTTPException(502, f"The note could not be written: {e}") from None
+        raise HTTPException(502, llm.failed("The note can't be written", e)) from None
     if out is None:
         raise HTTPException(404, f"no report {key}")
     return {"summary": out, "written": True}

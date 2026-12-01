@@ -171,7 +171,8 @@ def at_dispatch(conn, subjects: list[str], exception_id: int | None = None, now:
           and exception_id is distinct from %(e)s and (exception_id is null or exception_id <> all(%(sent)s))
           and (%(case)s::bigint is null or item_id is distinct from %(case)s)
           and id not in (select id from mine) and id not in (select rides_with from mine where rides_with is not null)
-          and (rides_with is null or rides_with not in (select id from mine))
+          and (rides_with is null or (rides_with not in (select id from mine)
+               and rides_with not in (select rides_with from mine where rides_with is not null)))
         order by start_at, id
         """, {"now": now, "soon": now + SOON, "e": exception_id, "sent": sent, "item": plan_item,
               "case": case}).fetchall()]
@@ -189,15 +190,16 @@ def at_dispatch(conn, subjects: list[str], exception_id: int | None = None, now:
 
 def on_plan(conn, rows: list[dict]) -> dict[int, list[dict]]:
     """Hazard clashes between plan items at the same time in the same area, by item id (the same asset is already a
-    clash on Plan)."""
-    from .plan import ACTIVE
+    clash on Plan), less what rides along with a visit and that visit: one trip."""
+    from .plan import ACTIVE, _together
 
     active = [r for r in rows if r["status"] in ACTIVE and r["area_id"]]
     out: dict[int, list[dict]] = {}
     if len(active) < 2:
         return out
     pairs = [(a, b) for i, a in enumerate(active) for b in active[i + 1:]
-             if a["start_at"] < b["end_at"] and b["start_at"] < a["end_at"] and a["area_id"] == b["area_id"]]
+             if a["start_at"] < b["end_at"] and b["start_at"] < a["end_at"] and a["area_id"] == b["area_id"]
+             and not _together(a, b)]
     if not pairs:  # nothing side by side: no need to read the plant or any item's permits
         return out
     paired = {r["id"]: r for pair in pairs for r in pair}

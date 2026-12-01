@@ -7,7 +7,7 @@ import { useState } from "react";
 import { when } from "../format";
 import { api, type Handover } from "../api";
 import { Badge, Button, Card, PageHeader, Table, Empty, Textarea, ErrorText, Line, Text, List, Heading } from "../ui";
-import { Status, entityHref, href, useAsync, useAction } from "../lib";
+import { Status, entityHref, href, useAsync, useAction, usePhoneFirst } from "../lib";
 import { usePerson } from "../work";
 import { caseHref } from "./workflows/shared";
 import { workHref } from "../pageTabs";
@@ -43,6 +43,8 @@ export function HandoverPage({ query }: { query: URLSearchParams }) {
   const id = picked ? Number(picked) : list.data?.[0]?.id;
   const h = useAsync(() => (id ? api.handover(id) : Promise.resolve(null)), [id]);
   const reload = () => { list.reload(); h.reload(); };
+  // the last few shifts on a phone, the rest a tap away (tour G, G21): sixty past shifts made it 8 screens long
+  const past = usePhoneFirst(list.data ?? [], 3, "shifts");
   return (
     <section>
       <PageHeader>
@@ -61,12 +63,13 @@ export function HandoverPage({ query }: { query: URLSearchParams }) {
         <Card title="Past handovers">
           <Table density="compact">
             <thead><tr><th>Shift</th><th>Lines</th><th>Acknowledged</th></tr></thead>
-            <tbody>{list.data!.map((r) => (
+            <tbody>{past.shown.map((r) => (
               <tr key={r.id}><td><a href={href("/handover", { id: String(r.id) })}>{when(r.shift_start)} to {when(r.shift_end)}</a></td>
                 <td>{r.lines ?? 0}</td>
                 <td>{r.acknowledged_by ? `${personName(r.acknowledged_by)}, ${when(r.acknowledged_at!)}` : <Text muted>{r.status}</Text>}</td></tr>
             ))}</tbody>
           </Table>
+          {past.more}
         </Card>
       )}
     </section>

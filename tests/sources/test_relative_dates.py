@@ -195,3 +195,20 @@ def test_between_midnight_utc_and_the_plants_midnight_today_is_the_plants_date(m
     assert clock.now() == datetime(2026, 11, 12, 17, 10)
     assert clock.aware(datetime(2026, 11, 12, 7)).astimezone(UTC) == datetime(2026, 11, 12, 14, tzinfo=UTC)
     assert relative_dates.resolve("today 07:00", DAY) == "2026-11-09 07:00"  # a day given is used as it is
+
+
+def test_harriers_station_discharge_holds_while_the_standby_pump_covers():
+    """Tour G (G13): HRPT-A1's Station Discharge Pressure fell from about 1,170 psig to 50, under its Lo of 870, while
+    the line's flow held at 113k bbl/d, and stayed there: the point was pump A's own discharge, so it fell when pump A
+    stopped and pump C took over. The station header holds while a pump runs; it dips only in the changeover."""
+    m = process_model.load(KESTREL.parents[1] / "harrier" / "exports")
+    y = datetime.combine(plant_today() - timedelta(days=1), datetime.min.time())
+
+    def at(point, hh, mm=0):
+        t = y + timedelta(hours=hh, minutes=mm)
+        return m.values(point, t, t, 5)[0][1]
+
+    lo = 870 / 14.5038  # the model reads bar; the point's Lo is 870 psig
+    assert at("HRPT:A1.PT1005.PV", 5) > lo and at("HRPT:A1.PT1005.PV", 12) > lo  # before, and with C covering
+    assert at("HRPT:A1.PT1005.PV", 6, 50) < lo  # the changeover, which the alarm journal records
+    assert at("HRPT:A1.FT1010.PV", 12) > 15_000  # m3/d: the line still moves 113k bbl/d

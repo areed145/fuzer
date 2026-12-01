@@ -213,7 +213,8 @@ The instruction travels with the job, with when it is wanted back. Done or Could
 sent it, so it reappears under **Back from the field** with the field's note. A job sent to a queue waits there until
 someone chooses **Take it**. The IOC closes it out, saying what it was (a real problem with its failure mode, cause
 and action, a false alarm, a duplicate or a data problem), which closes the case and every exception on it. A real
-problem gets a *did the fix hold?* check 30 days later.
+problem closed as fixed gets a *did the fix hold?* check 30 days later; one contained or not fixed has no fix yet,
+so its follow-up carries what is left instead.
 Where the work came from another system, the update for that system is drafted for the planner to approve, so the
 SAP notification is completed in SAP and is not raised again.
 

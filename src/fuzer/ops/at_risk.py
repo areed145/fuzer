@@ -5,6 +5,8 @@ schedule or a commitment.
     windows(conn, start, days)   the windows in [start, start + days): items that need a unit down, grouped where they
                                  overlap in time, each with its wells (counted once however many of its items take
                                  them down) and the production at risk per quantity, with the durations used
+                                 and `plant_wells`, how many wells the plant has (none on a pipeline: no
+                                 production is at risk, so Plan leaves the card out)
 
 Read from the records, never from equipment type:
     a unit going down        a plan item that needs a shutdown (or is a shutdown or turnaround), on its subjects
@@ -160,7 +162,9 @@ def windows(conn, start=None, days: int = HORIZON_DAYS) -> dict:
             "at_risk": [{"quantity": q, "value": round(v["value"], 1), "unit": v["unit"]} for q, v in sorted(totals.items())],
             "assumptions": sorted({it["assumed"] for it in g if it["assumed"]}),
         })
-    return {"start": t0.isoformat(), "end": t1.isoformat(), "days": days, "windows": out,
+    wells_here = conn.execute("select count(*) as n from entity where kind = 'well' and retired_at is null "
+                              "and merged_into is null").fetchone()["n"]
+    return {"start": t0.isoformat(), "end": t1.isoformat(), "days": days, "windows": out, "plant_wells": wells_here,
             "basis": "Wells behind each unit on the flow network, at their latest test rate, for the time the unit is "
                      "down; a well is counted once however many overlapping jobs take it down."}
 

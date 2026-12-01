@@ -5250,7 +5250,8 @@ for (const [size, viewport, ios] of [["phone", { width: 390, height: 844 }, "?io
     // P5.30d (tour F, F17): roles in short form, never all seven in one option; the readiness lines carry only their
     // tick or cross, no list bullet before it ("○ ✓")
     const options = await who.locator("option").allInnerTexts();
-    assert.ok(options.some((o) => /^Adam Owner \(every role\)/.test(o)), options.join(" | "));
+    // an owner given no roles here is not someone to send work to (tour G, F17)
+    assert.ok(!options.some((o) => /^Adam Owner/.test(o)), options.join(" | "));
     assert.ok(options.some((o) => /^kai \(operator \+2\)/.test(o)), options.join(" | "));
     assert.ok(options.some((o) => /^Sam Okafor-Lindqvist \(operator, maintenance planner\)/.test(o)), options.join(" | "));
     const ticks = page.locator(".plan-detail li", { hasText: "Scheduled" });
@@ -11964,7 +11965,9 @@ for (const [size, viewport] of [["phone", { width: 390, height: 844 }], ["deskto
     await page.goto(`${url}/#/cases/41`);
     const card = page.locator(".case-message");
     await card.getByRole("heading", { name: /^Field note · Demo account · / }).waitFor();
-    await card.getByText("Entity chosen by Demo account", { exact: true }).waitFor();
+    // names what was chosen (tour F, F17; tour G)
+    await card.getByText(/^Equipment with no name chosen by Demo account$/).waitFor();
+    assert.equal(await card.getByText("Entity chosen by").count(), 0);
     await page.locator(".case-head").getByText("Equipment with no name").waitFor();
     await page.getByText("Demo account is also on", { exact: false }).first().waitFor();
     await page.locator(".timeline").getByText(/sent Field check to the operator queue/).waitFor();
@@ -12374,7 +12377,7 @@ const planMove = (start, end, because) => ({ item_id: 301, title: "Compressor va
 const planChangeOf = (constraints, move) => ({ exception_id: 12, key: "plan_change:machine_trip:7", say: "20-K-2200B tripped",
   constraint: "no work that needs it running until 21 Nov 08:00", start: "2026-11-20T08:00:00Z", until: "2026-11-21T08:00:00Z",
   cause_case: 7, case: 40, picks: {}, history: [], changed: [], reverted_by: null, reverted_at: null, open: true,
-  forms: ["keep A0200 on 12 Apr", "no crane work before 10 Apr", "crew MECH max 4"], constraints,
+  forms: ["keep <job> on 12 Apr", "no <crew or resource> work before 10 Apr", "crew <crew> max 4"], constraints,
   proposal: { moves: [move], schedules: [], basis: "Fuzer's levelling and constraint check on the plan as it stands",
     pull_forward: [{ item_id: 302, title: "Seal oil filter change", start: "2026-11-24T08:00:00Z", end: "2026-11-24T12:00:00Z",
       order: "50000310", because: "needs 20-K-2200B stopped, and it is stopped until 21 Nov 08:00" }],
@@ -12396,7 +12399,7 @@ for (const [size, viewport] of PHONE_DESK) {
       const body = route.request().postDataJSON();
       typed.push(body);
       if (body.text === "move it somewhere") return route.fulfill({ status: 400,
-        json: { detail: "Fuzer reads three forms: keep A0200 on 12 Apr; no crane work before 10 Apr; crew MECH max 4" } });
+        json: { detail: "Write a constraint as one of: keep <job> on 12 Apr; no <crew or resource> work before 10 Apr; crew <crew> max 4" } });
       current = planChangeOf([{ text: body.text, form: "max" }],
         planMove("2026-11-22T08:00:00Z", "2026-11-22T16:00:00Z", "crew MECH max 1"));
       return route.fulfill({ json: current });
@@ -12415,7 +12418,7 @@ for (const [size, viewport] of PHONE_DESK) {
     // a phrase Fuzer does not read says which forms it does
     await card.getByLabel("Constraint").fill("move it somewhere");
     await card.getByRole("button", { name: "Work it out again" }).click();
-    await card.getByText("Fuzer reads three forms", { exact: false }).first().waitFor();
+    await card.getByText("Write a constraint as one of", { exact: false }).first().waitFor();
     await card.getByLabel("Constraint").fill("crew MECH max 1");
     await card.getByRole("button", { name: "Work it out again" }).click();
     await card.getByRole("list", { name: "Constraints typed" }).getByText("crew MECH max 1").waitFor();
@@ -12532,7 +12535,7 @@ for (const [size, viewport] of PHONE_DESK) {
       const body = route.request().postDataJSON();
       sent.push(body);
       if (body.text === "keep the fitters happy") return route.fulfill({ status: 400,
-        json: { detail: "Fuzer reads five forms: A0130 done by 15 Apr; no job longer than 36 h; at least 12 h between jobs on MECH; no overlap on crane; A0220 before A0130" } });
+        json: { detail: "Write a rule as one of: <job> done by 15 Apr; no job longer than 36 h; at least 12 h between jobs on <crew>; no overlap on <resource>; <job> before <job>" } });
       on = true; rules = [rule];
       return route.fulfill({ json: rules });
     });
@@ -12548,7 +12551,7 @@ for (const [size, viewport] of PHONE_DESK) {
     const card = page.locator(".plan-rules");
     await card.getByLabel("Rule").fill("keep the fitters happy");
     await card.getByRole("button", { name: "Add rule" }).click();
-    await card.getByText("Fuzer reads five forms", { exact: false }).waitFor();
+    await card.getByText("Write a rule as one of", { exact: false }).waitFor();
     await card.getByLabel("Rule").fill("A0130 done by 14 Apr");
     await card.getByRole("button", { name: "Add rule" }).click();
     // said back as read, with the job breaking it, and the job's tile marked on the plan
@@ -12624,7 +12627,8 @@ for (const [size, viewport] of PHONE_DESK) {
     await page.waitForURL(/#\/cases\/42$/);
     assert.equal(calls[0][0], "ask");
     assert.equal(calls[0][1].by, "pat");
-    assert.ok(calls[0][1].start && calls[0][1].end, "for the dates Plan shows");
+    assert.ok(calls[0][1].start, "from the day Plan shows");
+    assert.equal(calls[0][1].end, undefined, "a day shown: Fuzer looks twelve weeks ahead (tour G, G10)");
     const card = page.locator(".replan");
     const table = card.getByRole("table", { name: "Crews proposed" });
     await table.getByText("does SAP work center MECH's orders").waitFor();
@@ -12816,7 +12820,7 @@ for (const [size, viewport] of PHONE_DESK) {
     await list.locator("li.replan-window").nth(2).waitFor();
     assert.equal(await list.locator("li.replan-window").count(), 3);
     const first = list.locator("li.replan-window").first();
-    await first.getByText("$512,850 · 255,000 bbl").waitFor();
+    await first.getByText("$512,850", { exact: true }).waitFor();
     await first.locator(".ui-badge", { hasText: "recommended" }).waitFor();
     await first.getByText("shares its hours with Relief valve bench test", { exact: false }).waitFor();
     await card.getByText("Similar past work: HRDT-0001, 36 h", { exact: false }).waitFor();
@@ -12839,6 +12843,129 @@ for (const [size, viewport] of PHONE_DESK) {
     assert.equal(await list.getByRole("button", { name: "Pick" }).count(), 0, "once approved no window is picked");
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     assert.deepEqual(errors, []);
+  });
+}
+
+// ---- P5.31c (#1441): a Harrier outage window, its moves and its notices read one clock and one volume ---------------
+for (const [size, viewport] of PHONE_DESK) {
+  test(`P5.31c an outage window, its moves and its customer notices read one clock and one volume (${size})`, async () => {
+    await page.setViewportSize(viewport);
+    await page.addInitScript(() => localStorage.setItem("fuzer.reviewer", "pat"));
+    // plan times as the API now sends them: on the plant's clock, no offset (the clock the notices are written in)
+    const wall = (d, h = 0) => `2026-12-${String(d).padStart(2, "0")}T${String(h).padStart(2, "0")}:00:00`;
+    const customers = [
+      { customer: "Northgate Crude Marketing", times: 2, flagged: true, volume_bbl: 38000, usd: 87400 },
+      { customer: "Prairie Basin Producers", times: 1, flagged: false, volume_bbl: 22000, usd: 50600 }];
+    const win = (n, d) => ({ n, start: wall(d), end: wall(d + 1), hours: 24, usd: 132300, volume_bbl: 60000, alongside: [], hits: [],
+      customers, reasons: [`${30 - d} days earlier than planned`, "Northgate Crude Marketing still hit 2 times",
+        "crews within capacity, no rule broken"] });
+    const windows = [win(0, 19), win(1, 18), win(2, 17)];
+    const move = { item_id: 12, title: "Relief valve bench test", code: null, project: null, kind: "inspection", crew: null, case: null,
+      released: false, order: null, before: { start: wall(30), end: wall(31) }, after: { start: wall(19), end: wall(20) }, hours: -264,
+      because: "window 1" };
+    const kpi = { finish: wall(20), deferred_oil: null, deferred_unit: "bbl", overloads: 0 };
+    const proposal = { moves: [move], schedules: [], pull_forward: [], basis: "its jobs moved as one to each start from 7 to 56 days ahead",
+      kpis: { before: { ...kpi, finish: wall(31) }, after: kpi, start: wall(18), days: 14 }, windows, recommended: 0, picked: 0,
+      recommend: "All 3 cost the customers the same ($132,300): window 1 is nearest the plan", past: [] };
+    const change = (extra = {}) => ({ exception_id: 33, key: "outage_window:item:12", say: "Relief valve bench test",
+      constraint: "a window to choose, planned Wed 30 Dec 00:00 to Thu 31 Dec 00:00", start: wall(30), until: wall(31),
+      cause_case: null, case: 61, picks: {}, history: [], changed: [], reverted_by: null, reverted_at: null, open: true,
+      forms: ["keep <job> on 12 Apr", "no <crew or resource> work before 10 Apr", "crew <crew> max 4"], constraints: [], state: "open",
+      approved_by: null, approved_at: null, writebacks: [], notices: [], proposal, ...extra });
+    const notice = (n, name, vol) => ({ n, audience: "customer", to: name, name, jobs: [12], sent_by: null, sent_at: null,
+      text: `Relief valve bench test: planned from Sat 19 Dec 00:00 to Sun 20 Dec 00:00. Your contracts it affects: HR-TSA-10${n + 1} (transportation) at A1-FT-1010, about ${vol} bbl over 24 h.` });
+    let current = change();
+    const said = [];
+    await page.route("**/plan/changes/33", (route) => route.fulfill({ json: current }));
+    await page.route("**/plan/changes/33/approve", (route) => {
+      current = change({ open: false, state: "approved", approved_by: "pat", approved_at: "2026-12-01T05:22:00Z",
+        notices: [notice(0, "Northgate Crude Marketing", "38,000"), notice(1, "Prairie Basin Producers", "22,000")],
+        changed: [{ what: "job", id: 12, title: "Relief valve bench test", code: null, case: null, fields: {
+          start_at: [wall(30), wall(19)], end_at: [wall(31), wall(20)], moved_by: [null, "user:demo"],
+          moved_because: [null, "the planner picked a new window for Relief valve bench test"] } }],
+        history: [{ at: "2026-12-01T05:22:00Z", by: "pat", did: "Approved window 1 as recommended: 1 job moved, 2 notices drafted" }] });
+      return route.fulfill({ json: current });
+    });
+    page.on("dialog", (d) => said.push(d.message()));
+    const item = { ...demoTask.item, id: 61, title: "Relief valve bench test: 3 windows to choose", type: "plan_change", state: "open",
+      closed_at: null, processes: [], events: [], sources: [{ ...planSource(33), key: "plan_change:outage_window:item:12",
+        finding: { ...planSource(33).finding, detector: "replan.outage_window", start: wall(30).slice(0, 16), end: wall(31).slice(0, 16) } }] };
+    await page.route("**/work/items/61", (route) => route.fulfill({ json: item }));
+    await page.goto(`${url}/#/cases/61`);
+    const card = page.locator(".replan");
+    const list = card.getByRole("list", { name: "Windows" });
+    const first = list.locator("li.replan-window").first();
+    // "What was found" gives the outage's planned window in the same plant time as the card (one hour on the page)
+    await page.getByText(/found this on Dec 30, 12:00 AM plant time to Dec 31, 12:00 AM plant time/).waitFor();
+    assert.equal(await page.getByText(/Dec 30, 6:00 AM/).count(), 0);
+    // the window on the plant's clock, the same midnight its notice says
+    await first.getByText("Window 1: Dec 19, 12:00 AM plant time to Dec 20, 12:00 AM plant time").waitFor();
+    // each customer with what its notice will say it loses there, not a total that matches no notice
+    const hit = first.getByRole("list", { name: "Customers window 1 hits" });
+    await hit.getByText("Northgate Crude Marketing: about 38,000 bbl", { exact: true }).waitFor();
+    await hit.getByText("Prairie Basin Producers: about 22,000 bbl", { exact: true }).waitFor();
+    assert.equal(await first.getByText("60,000 bbl", { exact: false }).count(), 0);
+    await card.getByText("All 3 cost the customers the same ($132,300): window 1 is nearest the plan.").waitFor();
+    // the move reads as a move, forward in its words, on one clock
+    const moves = card.getByRole("list", { name: "Moves" });
+    await moves.getByText("Moves from Dec 30, 12:00 AM plant time to Dec 19, 12:00 AM plant time: window 1", { exact: true }).waitFor();
+    // a pipeline defers no oil: no row for it; and no placeholder "Fuzer reads" line under the constraint box
+    const kpis = card.getByRole("table", { name: "Before and after" });
+    await kpis.getByText("Finish").waitFor();
+    assert.equal(await kpis.getByText("Deferred oil").count(), 0);
+    assert.equal(await card.getByText("Fuzer reads", { exact: false }).count(), 0);
+    assert.equal(await card.getByLabel("Constraint").getAttribute("placeholder"), "keep <job> on 12 Apr");
+    // the question promises only the move
+    await card.getByRole("button", { name: "Approve" }).click();
+    await page.getByRole("dialog").getByText("Move the outage to window 1?", { exact: true }).waitFor();
+    await page.getByRole("dialog").getByRole("button", { name: "Approve", exact: true }).click();
+    await card.getByText("Approved by", { exact: false }).waitFor();
+    for (const [name, vol] of [["Northgate Crude Marketing", "38,000"], ["Prairie Basin Producers", "22,000"]]) {
+      const text = await card.getByLabel(`Notice to ${name}`).inputValue();
+      assert.match(text, /planned from Sat 19 Dec 00:00 to Sun 20 Dec 00:00\./);
+      assert.match(text, new RegExp(`about ${vol} bbl`));
+    }
+    // what it changed names the person, never the account id, and why it moved
+    const table = card.getByRole("table", { name: "What it changed" });
+    await table.getByText("the planner picked a new window for Relief valve bench test").waitFor();
+    assert.equal(await table.getByText("user:demo", { exact: false }).count(), 0);
+    await card.getByRole("list", { name: "History" }).getByText(/1 job moved, 2 notices drafted$/).waitFor();
+    assert.equal(await card.getByText("0 SAP changes", { exact: false }).count(), 0);
+    assert.deepEqual(said, []);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    assert.deepEqual(errors, []);
+  });
+
+  test(`P5.31c Plan on a pipeline: no production at risk card, each outage's volume per customer, rules in words, Auto-assign with nothing to assign (${size})`, async () => {
+    await page.setViewportSize(viewport);
+    await page.addInitScript(() => localStorage.setItem("fuzer.reviewer", "pat"));
+    const out = outagesFixture();
+    out.by_customer[0].lost = { [out.outages[0].key]: { volume_bbl: 93500, usd: 215050 }, [out.outages[1].key]: { volume_bbl: 22000, usd: 50600 } };
+    const asked = [];
+    await page.route("**/plan?*", (route) => route.fulfill({ json: [] }));
+    await page.route("**/plan/outages?*", (route) => route.fulfill({ json: out }));
+    await page.route("**/plan/at-risk?*", (route) => route.fulfill({ json: { start: "2026-12-01T00:00:00Z", end: "2027-03-01T00:00:00Z",
+      days: 90, plant_wells: 0, basis: "", windows: [{ start: "2026-12-30T06:00:00Z", end: "2026-12-31T06:00:00Z", items: [], wells: [],
+        untested: [], at_risk: [], assumptions: [] }] } }));
+    await page.route("**/plan/auto-assign", (route) => { asked.push(route.request().postDataJSON()); return route.fulfill({ status: 400,
+      json: { detail: "Nothing to assign: every field job from Tue 01 Dec to Tue 23 Feb has a crew" } }); });
+    await page.goto(`${url}/#/plan`);
+    const outages = page.locator(".plan-outages");
+    const customers = outages.getByRole("list", { name: "By customer" });
+    // the customer's total, and under it what each outage alone takes: 93,500 + 22,000 = 115,500
+    await customers.getByText("$265,650 · 115,500 bbl").waitFor();
+    await customers.getByText(/24 h down · \$50,600 · 22,000 bbl$/).waitFor();
+    await customers.getByText(/102 h down · \$215,050 · 93,500 bbl$/).waitFor();
+    // a pipeline has no wells: no "no tested wells behind it" card
+    assert.equal(await page.getByRole("heading", { name: "Production at risk from planned shutdowns" }).count(), 0);
+    assert.equal(await page.locator(".plan-rules").getByLabel("Rule").getAttribute("placeholder"), "<job> done by 15 Apr");
+    // nothing to assign: said where the planner pressed it, and no case opens
+    await page.getByRole("button", { name: "Auto-assign" }).click();
+    await page.getByText("Nothing to assign: every field job from Tue 01 Dec to Tue 23 Feb has a crew", { exact: false }).waitFor();
+    assert.equal(asked.length, 1);
+    assert.equal(asked[0].end, undefined);
+    assert.match(page.url(), /#\/plan$/);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   });
 }
 
@@ -12906,6 +13033,274 @@ for (const [size, viewport] of PHONE_DESK) {
     const box = await history.boundingBox();
     if (size === "desktop") assert.ok(box.x > windows.x + windows.width - 1 && box.y < windows.y + windows.height, "beside the windows");
     else assert.ok(box.y >= windows.y + windows.height - 1, "under the windows on a phone");
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    assert.deepEqual(errors, []);
+  });
+}
+
+// P5.31d (#1442, tour G): a long list on a phone shows its first rows and Show all (G21); a steward's question shows
+// its message once, with no Change the entity that could only fail (G16); limits that sit close are named on one line,
+// and one out of order says so (G13, G19).
+for (const [size, viewport] of [["phone", { width: 390, height: 844 }], ["desktop", { width: 1440, height: 900 }]]) {
+  const phone = size === "phone";
+  test(`P5.31d My work on a phone lists ten cases and Show all, every case on a desk (${size})`, async () => {
+    await page.setViewportSize(viewport);
+    await page.addInitScript(() => localStorage.setItem("fuzer.reviewer", "ann"));
+    const mine = Array.from({ length: 14 }, (_, i) => ({ ...homeRow(i + 1), bulk: [] }));
+    await page.route("**/work/inbox?*", (route) => route.fulfill({ json: { person: "ann", roles: ["ops_lead"], mine, queue: [],
+      counts: { mine: { total: 14 }, queue: { total: 0 } } } }));
+    await page.goto(`${url}/#/inbox?steps=1`);
+    await page.locator("main .work-title").first().waitFor();
+    assert.equal(await page.locator("main .work-title").count(), phone ? 10 : 14);
+    const more = page.getByRole("button", { name: "Show all 14 cases" });
+    assert.equal(await more.count(), phone ? 1 : 0);
+    if (phone) {
+      await more.click();
+      await page.waitForFunction(() => document.querySelectorAll("main .work-title").length === 14);
+      assert.equal(await more.count(), 0);
+    }
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  });
+
+  test(`P5.31d Against the accounts on a phone shows the latest months and Show all (${size})`, async () => {
+    await page.setViewportSize(viewport);
+    const op = (since, through, days, value) => ({ value, since, through, days, days_expected: days, refs: [], source: "" });
+    const months = Array.from({ length: 10 }, (_, i) => {
+      const period = `2025-${String(12 - i).padStart(2, "0")}`;
+      return ["oil", "gas"].map((product) => ({ period, product, unit: product === "oil" ? "bbl" : "ksm3", difference: 0,
+        difference_pct: 0, verdict: "agrees", why: "within 1 % of the accounted volume",
+        operational: op(`${period}-01`, `${period}-28`, 28, 1000), accounting: { value: 1000, status: "final",
+          since: `${period}-01`, through: `${period}-28`, comment: null, record: `fz-accounting_volume-${period}-${product}`, source: "" } }));
+    }).flat();
+    await routePlan([]);
+    await page.route("**/plant/accounting", (route) => route.fulfill({ json: { ...ACCOUNTS_NONE, reconciliation: {
+      ...ACCOUNTS_NONE.reconciliation, since: "2025-03-01", until: "2025-12-31", months,
+      summary: { ...ACCOUNTS_NONE.reconciliation.summary, agrees: 20 } } } }));
+    await page.goto(`${url}/#/reports/plan`);
+    await page.getByText("458.5 h").first().waitFor();
+    await scrollToFoot();
+    const card = page.locator(".against-accounts");
+    await card.locator('tr[data-month="2025-12 oil"]').waitFor();
+    assert.equal(await card.locator("tr[data-month]").count(), phone ? 6 : 20);
+    if (phone) {
+      assert.equal(await card.locator('tr[data-month="2025-09 oil"]').count(), 0, "the latest three months first");
+      await card.getByRole("button", { name: "Show all 20 rows" }).click();
+      await card.locator('tr[data-month="2025-03 gas"]').waitFor();
+    } else assert.equal(await card.getByRole("button", { name: /^Show all/ }).count(), 0);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  });
+
+  test(`P5.31d a steward's question shows its message once, answered on its own picker (${size})`, async () => {
+    await page.setViewportSize(viewport);
+    await page.addInitScript(() => localStorage.setItem("fuzer.reviewer", "ana"));
+    await page.route("**/work/people", (route) => route.fulfill({ json: [{ name: "ana", roles: ["data_steward"] }] }));
+    const message = { id: "MSG-0021", channel: "mailbox", channel_label: "IOC mailbox", sender: "Field Service", subject: null,
+      text: "The first stage scrubber level glass is fogged, cannot read it.", received_at: "2026-11-24T12:15" };
+    const item = { id: 29802, kind: "message", subject: "MSG-0021", status: "open", label: null, payload: { message,
+      why: "names no tag, well or alias in the register", question: "Which entity is this about?", candidates: [],
+      kinds: ["well", "pipeline", "pipeline_segment", "tag", "equipment"] } };
+    await page.route("**/review?*", (route) => route.fulfill({ json: [item] }));
+    await page.route("**/work/items/1150", (route) => route.fulfill({ json: { id: 1150, type: "message_to_match", state: "open",
+      title: "Which entity is this about? IOC mailbox from Field Service", closed_at: null, subjects: [], created_by: "stewardship",
+      created_at: "2026-11-25T16:30:00Z", events: [], processes: [], payload: { exception_id: 9, message },
+      sources: [{ id: 9, type: "message_to_match", key: "message:MSG-0021", title: "Which entity is this about?",
+        source: "stewardship", state: "open", first_seen: "2026-11-25T16:30:00Z", last_seen: "2026-11-25T16:30:00Z",
+        joined_to: null, subjects: [], label: "Message to match", finding: finding("external", "Which entity is this about?",
+          [{ label: "Answer", kind: "page", value: "#/masterdata?tab=questions&kind=message&item=29802", text: "Answer it on Master data" }]) }] } }));
+    await page.goto(`${url}/#/cases/1150`);
+    await page.getByRole("button", { name: "Another entity…" }).waitFor();
+    assert.equal(await page.locator(".case-message").count(), 0, "no second message card");
+    assert.equal(await page.getByRole("button", { name: "Change the entity…" }).count(), 0);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  });
+
+  test(`P5.31d limits that sit close are named on one line, and one out of order says so (${size})`, async () => {
+    await page.setViewportSize(viewport);
+    const limits = [{ type: "hihi", value: 1392, basis: "alarm" }, { type: "hi", value: 1334, basis: "alarm" },
+      { type: "hi", value: 1334, basis: "iow", iow: "IOW-HR-002" }, { type: "lo", value: 870, basis: "alarm" },
+      { type: "lolo", value: 1000, basis: "alarm", order: "above Lo" }];
+    const view = { provider: "synthetic", centre: "2026-11-26T08:00", start: "2026-11-25T08:00", end: "2026-11-26T08:00",
+      step_minutes: 30, upsets: [], unit: "k1", unit_label: "HRPT-A1", classes: [], template: { key: "generic", title: "Process values" },
+      missing: [], other: [], groups: [{ key: "pressure", label: "Pressure", show: true, traces: [{ id: "pt1005",
+        point: "HRPT:A1.PT1005.PV", description: "Station discharge pressure", role_label: "Discharge pressure", uom: "psig",
+        axis: "psig", show: true, values: [["2026-11-25T08:00", 900], ["2026-11-26T08:00", 1300]], min: 900, max: 1300,
+        mean: 1100, last: 1300, on: { id: "k1", label: "HRPT-A1", relation: "self" }, limits }] }] };
+    await page.route("**/entities/k1", (route) => route.fulfill({ json: { fuzer_id: "k1", kind: "area", label: "HRPT-A1",
+      golden: {}, values: {}, records: [], keys: [], edges: [], edge_counts: {} } }));
+    await page.route("**/entities/k1/trend-spec*", (route) => route.fulfill({ json: specOf(view) }));
+    await page.route("**/entities/k1/timeline*", (route) => route.fulfill({ json: { unit: "k1", start: view.start, end: view.end, lanes: [] } }));
+    await page.route("**/entities/k1/measurements*", (route) => route.fulfill({ json: { id: "k1", series: [], truncated: false } }));
+    await page.goto(`${url}/#/e/k1?tab=trends`);
+    const card = page.locator(".trend-view");
+    await card.locator(".main-svg").first().waitFor();
+    const names = await card.locator(".js-plotly-plot").evaluate((node) => node.layout.annotations.map((a) => a.text));
+    const named = names.filter((t) => /HiHi|Hi |IOW|Lo/.test(t));
+    // a Hi and an IOW high on one value no longer print over each other; lines further apart keep their own names
+    assert.deepEqual(named, ["HiHi 1,392", "Hi 1,334, IOW-HR-002 high 1,334", "LoLo 1,000 (above Lo)", "Lo 870"]);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  });
+}
+
+for (const [size, viewport] of PHONE_DESK) {
+  test(`P5.31a a close shows the saved close-out, never "Close-out missing" (${size})`, async () => {
+    await page.setViewportSize(viewport);
+    await page.addInitScript(() => localStorage.setItem("fuzer.reviewer", "riley"));
+    await page.route("**/work/people", (route) => route.fulfill({ json: [{ name: "riley", roles: ["ops_lead"] }] }));
+    const open = { id: 21, title: "Small drip from the drain valve", type: "message_report", state: "open", closed_at: null,
+      subjects: [], created_by: "messages", created_at: "2026-11-30T10:24:00Z", events: [], processes: [], payload: { exception_id: 7 } };
+    let item = open;
+    await page.route("**/work/items/21", (route) => route.fulfill({ json: item }));
+    await page.route("**/work/items/21/options", (route) => route.fulfill({ json: caseOptions() }));
+    const vocabulary = { dispositions: { real: "A real problem", false_alarm: "False alarm" }, outcomes: {}, failure_modes: {},
+      mechanisms: {}, causes: {}, activities: {} };
+    let record = null;
+    await page.route("**/work/items/21/closeout", async (route) => {
+      if (route.request().method() === "POST") {
+        record = { item_id: 21, disposition: "false_alarm", by: "riley", at: "2026-11-30T10:47:00Z" };
+        item = { ...open, state: "done", closed_at: "2026-11-30T10:47:00Z" };
+        return route.fulfill({ json: { ...record, item } });
+      }
+      // a busy server: the read after the close takes a moment
+      if (record) await new Promise((r) => setTimeout(r, 1500));
+      return route.fulfill({ json: { item_id: 21, record, vocabulary, repeats: [], equipment: false, suggestion: { from: "words" } } }).catch(() => {});
+    });
+    await page.goto(`${url}/#/cases/21`);
+    await page.getByRole("button", { name: "Close out", exact: true }).click();
+    await page.evaluate(() => {
+      window.__missing = false;
+      new MutationObserver(() => { if (document.body.innerText.includes("Close-out missing")) window.__missing = true; })
+        .observe(document.body, { childList: true, subtree: true, characterData: true });
+    });
+    await page.locator(".closeout-form").getByLabel("What it was").selectOption("false_alarm");
+    await page.locator(".closeout-form").getByRole("button", { name: "Close the case" }).click();
+    await page.locator(".closeout-done").getByText("False alarm").waitFor();
+    assert.equal(await page.evaluate(() => window.__missing), false, "the close-out read before the close is not shown after it");
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    assert.deepEqual(errors, []);
+  });
+}
+
+for (const [size, viewport] of PHONE_DESK) {
+  test(`P5.31a a brief that couldn't be written says so once, with no error text or raw times (${size})`, async () => {
+    await page.setViewportSize(viewport);
+    const entry = { missing: "the specialist could not be reached", due: "2026-12-01T05:00:00+00:00", at: "2026-12-01T04:40:12.5+00:00" };
+    await page.route("**/work/items/544", (route) => route.fulfill({ json: { id: 544, title: "HR-PL-001 pig run anomaly",
+      type: "pig_run_anomaly", state: "open", closed_at: null, subjects: [], created_by: "rules", created_at: "2026-10-20T00:00:00Z",
+      processes: [], payload: {}, brief: { expected: true, due: entry.due, verdict: null, entry },
+      events: [{ id: 1, kind: "agent_result", actor: "agent:pipelines-commercial", element: "brief", at: "2026-12-01T04:40:12Z",
+        data: { step: "brief", data: { brief: entry } } }] } }));
+    await page.goto(`${url}/#/cases/544`);
+    const card = page.locator(".case-brief");
+    await card.getByText("No brief: the specialist could not be reached.").waitFor();
+    const history = page.locator(".timeline");
+    await history.getByText("has no specialist brief").waitFor();
+    const text = await page.locator("main").innerText();
+    assert.doesNotMatch(text, /\d{4}-\d{2}-\d{2}T|Error code|x-api-key/);
+    assert.equal(await page.getByText("could not be reached").count(), 1, "said once, on its card");
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    assert.deepEqual(errors, []);
+  });
+}
+
+
+for (const [size, viewport] of PHONE_DESK) {
+  test(`P5.31b Choose who sends only to the person picked, and says so without "as recommended" (${size})`, async () => {
+    await page.setViewportSize(viewport);
+    await page.addInitScript(() => localStorage.setItem("fuzer.reviewer", "riley"));
+    const sent = [];
+    await page.route("**/work/items/21", (route) => route.fulfill({ json: queueCase("ops_lead") }));
+    await page.route("**/work/items/21/options", (route) => route.fulfill({ json: caseOptions() }));
+    await page.route("**/work/people", (route) => route.fulfill({ json: [{ name: "riley", roles: ["ops_lead"] },
+      { name: "kai", roles: ["operator"], holding: 1 },
+      { name: "user:adam", display_name: "Adam Owner", owner: true, assigned_roles: [], roles: ["ops_lead", "operator"] }] }));
+    await page.route("**/exceptions/7/options/choose", (route) => { sent.push(route.request().postDataJSON());
+      return route.fulfill({ json: { choice: { id: 1, chosen: "dispatch", recommended: "dispatch", accepted: true },
+        event: { id: 7, item_id: 21, stage: "field", state: "open" }, item: null } }); });
+    await page.goto(`${url}/#/cases/21`);
+    const opts = page.getByLabel("Options");
+    const dispatch = opts.getByRole("button", { name: "Dispatch now", exact: true });
+    await dispatch.waitFor();
+    assert.equal(await dispatch.count(), 1);
+    await opts.getByRole("button", { name: "Choose who…" }).click();
+    // while the form is open, its own button is the only Dispatch now (tour G5): the top one sent past the pick
+    assert.equal(await dispatch.count(), 1);
+    assert.ok(await opts.locator(".case-option-form").getByRole("button", { name: "Dispatch now" }).isVisible());
+    const picks = await opts.getByLabel("Send to").locator("option").allInnerTexts();
+    assert.ok(!picks.some((o) => o.startsWith("Adam Owner")), picks.join(" | "));  // an owner with no roles here (F17)
+    await opts.getByLabel("Send to").selectOption("kai");
+    await dispatch.click();
+    await page.getByRole("status").filter({ hasText: "Dispatched to kai." }).waitFor();
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].to, "kai");
+    assert.equal(await page.getByText("as recommended").count(), 0, "kai was picked, not the operator queue recommended (G17)");
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    assert.deepEqual(errors, []);
+  });
+
+  test(`P5.31b a case another person holds says so up front and offers Take it over, not a Close out it refuses (${size})`, async () => {
+    await page.setViewportSize(viewport);
+    await page.addInitScript(() => localStorage.setItem("fuzer.reviewer", "kai"));
+    let holder = "riley";
+    const item = () => queueCase("ops_lead", { type: "machine_health", title: "G1-K-7001 to watch: a leaking cylinder valve",
+      processes: [{ ...queueCase("ops_lead").processes[0], open: [{ ...queueCase("ops_lead").processes[0].open[0], assignee: holder }] }] });
+    await page.route("**/work/items/21", (route) => route.fulfill({ json: item() }));
+    await page.route("**/work/items/21/options", (route) => route.fulfill({ json: caseOptions({ applies: false, why_not: "x", options: [] }) }));
+    await page.route("**/work/items/21/closeout", (route) => route.fulfill({ json: { item_id: 21, record: null, repeats: [],
+      vocabulary: { dispositions: { real: "A real problem" }, outcomes: {}, failure_modes: {}, mechanisms: {}, causes: {}, activities: {} },
+      equipment: false, suggestion: { from: "words" } } }));
+    await page.route("**/work/tasks/50", (route) => route.fulfill({ json: { ...demoTask,
+      task: { ...demoTask.task, task_id: 50, element: "work", name: "Work the case", role: "ops_lead", assignee: holder, requires_human: false,
+        item_id: 21, process_key: "queue_item" }, item: { ...demoTask.item, id: 21 } } }));
+    await page.route("**/work/people", (route) => route.fulfill({ json: [{ name: "kai", roles: ["ops_lead"] }, { name: "riley", roles: ["ops_lead"] }] }));
+    await page.route("**/work/roles/catalog", (route) => route.fulfill({ json: [{ name: "ops_lead", kind: "person" }] }));
+    const handed = [];
+    await page.route("**/work/tasks/50/hand-off*", (route) => { handed.push(new URL(route.request().url()).searchParams.get("to")
+      ?? route.request().postDataJSON()?.to); holder = "kai"; return route.fulfill({ json: { task_id: 50, to: "kai" } }); });
+    await page.route("**/work/items/21/reassign*", (route) => route.fulfill({ status: 403,
+      json: { detail: "This case is assigned to another person" } }));
+    await page.goto(`${url}/#/cases/21`);
+    const waiting = page.getByLabel("Next step");
+    await waiting.getByText("riley has it.").waitFor();
+    assert.equal(await waiting.getByRole("button", { name: "Close out", exact: true }).count(), 0, "not offered, then refused (G7)");
+    // Send to someone else says why it can't, right under its Send
+    await waiting.getByText("Send to someone else").click();
+    await waiting.getByLabel("Send to").selectOption("role:ops_lead");
+    await waiting.getByRole("button", { name: "Send", exact: true }).click();
+    const refused = waiting.getByText("This case is assigned to another person");
+    await refused.waitFor();
+    const send = await waiting.getByRole("button", { name: "Send", exact: true }).boundingBox();
+    const said = await refused.boundingBox();
+    assert.ok(said.y > send.y && said.y - (send.y + send.height) < 120, "said under Send");
+    await waiting.getByRole("button", { name: "Take it over" }).click();
+    await waiting.getByRole("button", { name: "Close out", exact: true }).waitFor();
+    assert.deepEqual(handed, ["kai"]);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    assert.deepEqual(errors, []);
+  });
+
+  test(`P5.31b an undispatched gas smell leads My work, not only a count behind To dispatch (${size})`, async () => {
+    await page.setViewportSize(viewport);
+    await page.addInitScript(() => localStorage.setItem("fuzer.reviewer", "ann"));
+    const inbox = { person: "ann", roles: ["ops_lead"], mine: [{ ...homeRow(1), bulk: [] }],
+      queue: [{ ...homeRow(2), bulk: [], escalated_at: "2026-11-12T06:00:00Z" }], counts: { mine: { total: 1 }, queue: { total: 1 } } };
+    const smell = { ...homeRow(9), task_id: null, kind: "item", name: "To dispatch", requires_human: false, role: null,
+      item_id: 1681, type: "message_report", title: "Gas smell by the 10-V-2003 drain", priority: 0.9, subjects: [], bulk: [] };
+    await page.route("**/work/inbox?*", (route) => route.fulfill({ json: inbox }));
+    await page.route("**/work/counts?*", (route) => route.fulfill({ json: { open: 3, overdue: 0,
+      stages: { dispatch: 2, planned: 0, field: 0, back: 0, desk: 2 },
+      waiting_on_you: { total: 4, overdue: 0, to_dispatch: 2, my_work: 2, assigned: 1, unclaimed: 1, safety: [smell] } } }));
+    await page.goto(`${url}/#/inbox?steps=1`);
+    const chips = page.getByRole("navigation", { name: "Show in my work" });
+    await chips.getByRole("button", { name: "All 3" }).waitFor();  // the count is the list it opens
+    await chips.getByRole("link", { name: "To dispatch 2" }).waitFor();
+    await page.locator("main .work-title").first().waitFor();
+    const titles = await page.locator("main .work-title").allInnerTexts();
+    assert.deepEqual(titles, ["Gas smell by the 10-V-2003 drain", "Check separator level 2", "Check separator level 1"],
+      "the gas smell leads, ahead of even an escalated row (G6)");
+    assert.match(await page.locator("main a.work-title").first().getAttribute("href"), /cases\/1681$/);
+    // a chip that picks part of the list leaves it out: it is no one's yet, it waits to be sent
+    await chips.getByRole("button", { name: /^Assigned to you/ }).click();
+    assert.deepEqual(await page.locator("main .work-title").allInnerTexts(), ["Check separator level 1"]);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     assert.deepEqual(errors, []);
   });

@@ -25,6 +25,7 @@ The crew acts only on work nobody else holds, never on a real account's work or 
 
 import hashlib
 import logging
+import re
 from datetime import datetime, timedelta
 
 from ..core import projects, roles
@@ -119,6 +120,8 @@ DONE_NOTES = {
               "calibrate it."),
     "position": ("Stroked the valve with the panel operator: the indicator arm was loose; reset and tightened, it "
                  "matches the DCS now.",),
+    "drain": ("The drain valve was cracked open; closed it, fitted the blind cap and it is dry.",
+              "Drain valve was passing; flushed it through and reseated it, no more drip."),
     "corrosion": ("Stripped a section of cladding: surface rust only, photos on the case. Recommend an inspection on "
                   "the next campaign.",
                   "Wire brushed and coated the bolting; photos on the case."),
@@ -135,27 +138,32 @@ COULD_NOT_NOTES = {
     "gauge": ("Needs the instrument tech to calibrate; none on board this hitch.",),
     "level": ("Needs the instrument tech to calibrate; none on board this hitch.",),
     "position": ("Needs the instrument tech to calibrate; none on board this hitch.",),
+    "drain": ("The drain valve won't seat and its upstream isolation is passing; asked the planner for a window to "
+              "change it.",),
     "glass": ("The gauge glass cocks are passing, so it can't be isolated to clean; asked the planner for a window.",),
     "corrosion": ("Needs a scaffold to reach the insulated section. Asked the planner for a slot.",),
     None: ("No access: the area is barricaded for a crane lift until tomorrow's day shift.",
            "Weather: wind over the limit for working at height on the cellar deck."),
 }
-TOPICS = (  # words in a job's title, and what the job is about, the first that fits
+TOPICS = (  # words in a job's title, and what the job is about, the first that fits: the thing asked about before the
+    # words its tag's name adds, so a cable gland on a vibration transmitter is a cable gland (tour G, F4)
     (("permit",), "permit"), (("fogged", "cannot read", "can't read", "unreadable", "stained"), "glass"),
-    (("seal",), "seal"), (("oil level", "oil low"), "oil"),
-    (("noise", "vibration", "rattl"), "noise"), (("corrosion", "corroded", "cui"), "corrosion"),
-    (("cable gland", "cover bolt", "earth"), "electrical"),
-    (("leak", "weep", "drip", "flange", "packing"), "leak"),
-    (("position",), "position"), (("level",), "level"), (("temperature",), "temperature"),
+    (("cable gland", "cover bolt", "earth"), "electrical"), (("position",), "position"),
+    (("drain",), "drain"), (("seal",), "seal"), (("oil level", "oil low"), "oil"),
+    (("noise", "rattl", "sounds rough"), "noise"), (("corrosion", "corroded", "cui"), "corrosion"),
+    (("leak", "weep", "drip", "flange", "packing"), "leak"), (("vibration",), "noise"),
+    (("level",), "level"), (("temperature",), "temperature"),
     (("gauge", "reads", "dcs", "display", "pressure", "transmitter", "alarm"), "gauge"),
 )
+NONE_FOUND = re.compile(r"\bno \w+( at the [\w ]+?| or \w+)?(?=[;,.]|$)")  # "no leaks at the bonnet or flanges"
 
 
 def _topic(r: dict) -> str | None:
-    """What a job is about, from its kind and its title: the notes the field reports back with fit it."""
+    """What a job is about, from its kind and its title: the notes the field reports back with fit it. What the title
+    says was not found ("No leaks at the bonnet or flanges; position indicator ...") is not what it asks about."""
     if r.get("type") == "permit_lapsed":
         return "permit"
-    title = (r.get("title") or "").lower()
+    title = NONE_FOUND.sub("", (r.get("title") or "").lower())
     return next((topic for words, topic in TOPICS if any(w in title for w in words)), None)
 
 

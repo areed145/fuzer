@@ -5,7 +5,7 @@
 import { api, type AccountingMonth } from "../api";
 import { quantity, count } from "../format";
 import { Badge, Disclosure, Empty, Table, Text, List, Heading } from "../ui";
-import { entityHref, ReadCard, useAsync } from "../lib";
+import { entityHref, ReadCard, useAsync, usePhoneFirst } from "../lib";
 
 const TONE: Record<AccountingMonth["verdict"], "ok" | "danger" | "warn" | "muted"> = {
   agrees: "ok", differs: "danger", preliminary: "warn", incomplete: "muted", no_accounting: "muted", no_operational: "muted",
@@ -15,6 +15,8 @@ const SAY: Record<AccountingMonth["verdict"], string> = {
   no_accounting: "no accounted volume", no_operational: "no daily reports",
 };
 
+const PHONE_MONTHS = 3;  // months a phone shows of each table before Show all
+
 const n = (v: number | null | undefined, unit: string) => (v == null ? "unknown" : quantity(v, unit));
 
 export function AgainstTheAccounts() {
@@ -22,6 +24,9 @@ export function AgainstTheAccounts() {
   const d = data.data;
   const r = d?.reconciliation;
   const u = d?.unit_cost;
+  // the latest months on a phone, the rest a tap away (tour G, G21): every month made the report 19.7 screens long
+  const months = usePhoneFirst(r?.months ?? [], PHONE_MONTHS * 2, "rows");
+  const costs = usePhoneFirst(u?.months ?? [], PHONE_MONTHS * 2, "rows");
   if (d && !r?.months.length && !u?.months.length) return null;
   return (
     <ReadCard of={data} className="against-accounts" title="Against the accounts" note={u && u.months.length > 0 && <>{u.sources.cost} over {u.sources.volume}. {u.note}</>}>
@@ -33,7 +38,7 @@ export function AgainstTheAccounts() {
         {r.months.length ? (
           <Table density="compact">
             <thead><tr><th>Month</th><th>Daily reports</th><th>Accounting</th><th>Difference</th></tr></thead>
-            <tbody>{r.months.map((m) => (
+            <tbody>{months.shown.map((m) => (
               <tr key={`${m.period}-${m.product}`} data-month={`${m.period} ${m.product}`}>
                 <td><strong>{m.period}</strong> {m.product}</td>
                 <td>{n(m.operational.value, m.unit)}
@@ -59,6 +64,7 @@ export function AgainstTheAccounts() {
             ))}</tbody>
           </Table>
         ) : <Empty>No accounted volumes in the window.</Empty>}
+        {months.more}
         <Text as="div" small muted>{r.sources.operational} against {r.sources.accounting}. {r.note}</Text>
       </>}
       {u && u.months.length > 0 && <>
@@ -71,7 +77,7 @@ export function AgainstTheAccounts() {
         </Text>
         <Table density="compact">
           <thead><tr><th>Month</th><th>Booked cost</th><th>Accounted oil</th><th>Per bbl</th></tr></thead>
-          <tbody>{u.months.map((m) => (
+          <tbody>{costs.shown.map((m) => (
             <tr key={`${m.period}-${m.currency}`}>
               <td>{m.period}</td>
               <td>{count(m.cost)} {m.currency}
@@ -82,6 +88,7 @@ export function AgainstTheAccounts() {
             </tr>
           ))}</tbody>
         </Table>
+        {costs.more}
       </>}
     </ReadCard>
   );

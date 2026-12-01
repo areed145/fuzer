@@ -26,7 +26,8 @@ leaves it, and a field job leaves it when the field says **Done**. Each area has
 bar is an activity with its kind, dates and flags such as **parts short** or **shutdown**. Exceptions the field raised about one piece of equipment are
 one row, named for it with how many there are; it opens to each of them. Above the
 timeline, **Production at risk from planned shutdowns** estimates the oil and gas behind each unit for the time it is
-down over the next 90 days, counting each well once however many overlapping jobs take it down.
+down over the next 90 days, counting each well once however many overlapping jobs take it down. A plant with no
+wells (a pipeline) has no production at risk, so the card is not shown there.
 
 === "Desktop"
 
@@ -143,26 +144,30 @@ and the moves that clear it.
 ### Rules typed in words
 
 **Rules** on Plan holds the planner's own rules. Type one and choose **Add rule**; Fuzer reads it without a model,
-says it back as it read it (**A0130 done by Wed 15 Apr 00:00**) with its form, and lists each job breaking it. Each of
+says it back as it read it (**Preventive maintenance crude cooler done by Tue 15 Dec 00:00**) with its form, and lists
+each job breaking it. Each of
 those jobs carries **breaks a rule** on the timeline and a red mark around its bar; open it to read the rule and how it
 breaks it. Untick a rule to switch it off (it stays, and marks nothing); **Remove** takes it out.
 
 | Form | You type | A job breaks it when |
 |---|---|---|
-| deadline | A0130 done by 15 Apr | it finishes after that day (an activity, an SAP order with its operations, or a whole schedule) |
+| deadline | Preventive maintenance crude cooler done by 15 Dec, A0130 done by 15 Apr | it finishes after that day (a job by its title, an activity, an SAP order with its operations, or a whole schedule) |
 | duration | no job longer than 36 h, no MECH job longer than 36 h | it runs longer, on that resource when one is named |
 | gap | at least 12 h between jobs on MECH | it starts sooner than that after the job before it on the resource ends |
 | overlap | no overlap on crane | another job on the resource runs at the same time |
 | sequence | A0220 before A0130 | it is a job of the second and starts before the last job of the first is done |
 
-A resource is named by its code, its kind (crane) or a word of its name (fitters). Anything else is not guessed at:
-Fuzer says which forms it reads.
+A job is named as Plan shows it: its title in words (each word of what you type in the title, in any case), an
+activity, an SAP order or a schedule. Words that match more than one job are refused, naming each with its SAP order
+to type instead. A resource is named by its code, its kind (crane) or a word of its name (fitters). Anything else is
+not guessed at: Fuzer says which forms it reads.
 
 ### Auto-assign
 
-**Auto-assign** on Plan asks Fuzer for a crew for each field job on the dates shown that has no person or crew booked
-on it (a schedule's activities are booked by their schedule). It arrives as a **Plan change to review** on your work,
-and Plan opens it. Each job gets the first crew that does its work and can take it, one person for the job's dates:
+**Auto-assign** on Plan asks Fuzer for a crew for each field job with no person or crew booked on it (a schedule's
+activities are booked by their schedule) over the next twelve weeks from the day shown, or over the dates shown when
+they reach further. It arrives as a **Plan change to review** on your work, and Plan opens it. When every field job on
+those dates has a crew, Plan says **Nothing to assign** and no case is made. Each job gets the first crew that does its work and can take it, one person for the job's dates:
 
 1. the crew of its SAP order's work center (**does SAP work center MECH's orders**)
 2. a crew named for its kind of work (**does inspection work**)
@@ -171,7 +176,8 @@ and Plan opens it. Each job gets the first crew that does its work and can take 
 A crew is skipped when booking it would take it over capacity or break one of your rules; a job no crew can take
 says why and is left with none. Pick another crew (or **No crew**) on any line and the rest is worked out again
 around it; a pick that breaks a rule or a crew's capacity says so, and the plan change can't be approved until it is
-changed. **Approve** books each job on its crew; nothing is booked before.
+changed; the message names the job, the crew and why (**over capacity from Sat 16 Jan 00:00: 3 booked, room for 2**).
+**Approve** books each job on its crew; nothing is booked before.
 
 ## Outages and the customers they hit
 
@@ -183,7 +189,8 @@ with no feed on the flow network, while the contract runs: its daily volume for 
 The card reads one set of outages three ways:
 
 - **By customer**: each customer an outage hits, what it loses over the 90 days in dollars and barrels (a contract's
-  hours counted once where two outages overlap), and the outages. A customer hit at two or more separate times is
+  hours counted once where two outages overlap), and the outages, each with what it alone takes from that customer
+  (the volume its customer notice says). A customer hit at two or more separate times is
   flagged "hit 2 times": the shipper who would otherwise find out by complaining.
 - **By asset**: the areas the outages' jobs are in (a station, the mainline) and the units they take down (a meter, a
   tank).
@@ -196,16 +203,20 @@ The card reads one set of outages three ways:
 jobs as one, a day at a time, to every start from a week to eight weeks ahead, and ranks them by what the customers it
 hits lose (an hour it shares with another outage on the same contract is lost once). The cheapest are levelled for
 real against every crew and your rules; the first three that do not overlap, keep every crew within capacity and break
-no rule are proposed, the cheapest recommended. Each says why: how far from the plan it is, the outage it shares hours
-with, a contract not running then, a customer still hit more than once, the crews, when it is done. The case also
+no rule are proposed, the cheapest recommended; when all three cost the customers the same, the recommendation says so
+and takes the one nearest the plan. Each lists the customers it hits with what each loses there (the volume its notice
+will say), and says why: how far from the plan it is, the outage it shares hours with, a contract not running then, a
+customer still hit more than once, the crews. Its times, its moves and its notices are on the plant's clock, marked
+plant time, so the window and the notice drafted from it give the same hour wherever you read them. The case also
 lists similar past work: planned downtime on the same plant and how long it took. Beside the windows is the
 maintenance history of what the outage's jobs work on: each tag or piece of equipment with its SAP notifications and
 work orders and its downtime. Above them, the case's trend shows the line where the outage takes it down (the area
 of each unit it takes down) opened on its flow and pressure, up to now, with the outage shaded ahead.
 
-Pick another window and say why; a typed constraint works the windows out again. **Approve** moves the outage there
-(the schedule starts then and is levelled from there), queues SAP's schedule changes for you, drafts a notice to each
-crew and person on it and to each customer it hits, and keeps your pick against Fuzer's recommendation with the other
+Pick another window and say why; a typed constraint works the windows out again. **Approve** asks only whether to
+move the outage there (the schedule starts then and is levelled from there); it then queues SAP's schedule changes for
+you where its jobs are SAP orders, drafts a notice to each crew and person on it and to each customer it hits (its
+history says how many of each), and keeps your pick against Fuzer's recommendation with the other
 choices between options. Fuzer's proposal and each person's pick are on the case's history. Revert puts the schedule
 back where it was planned.
 
@@ -224,7 +235,7 @@ The case says what happened and the constraint it puts on the work (**20-K-2200B
 12:00**). Under it is the proposal: the held jobs moved, each schedule they belong to levelled again against every
 shared resource, and every job that moves with the constraint behind it: the disruption itself, a crew it now
 waits for, or an activity it follows. The finish, the oil deferred by shutdowns and the overloads in the constraint
-check are shown before and after. Nothing on the plan moves until the change is approved; the case clears by itself
+check are shown before and after (no deferred oil on a plant with no wells). Nothing on the plan moves until the change is approved; the case clears by itself
 once nothing on the plan is held any more.
 
 On the case, **Plan change** draws each moved job on one track: its dates now as a dashed outline and where it goes as
@@ -234,7 +245,7 @@ constraint and choose **Work it out again**; the proposal is levelled again with
 
 | You type | What it does |
 |---|---|
-| keep A0200 on 12 Apr | Holds that schedule activity, or SAP order, to start no earlier than that day |
+| keep A0200 on 12 Apr, keep Relief valve bench test on 19 Dec | Holds that job (by its title, activity or SAP order) to start no earlier than that day |
 | no crane work before 10 Apr | Gives every crane resource no capacity until that day |
 | crew MECH max 4 | Caps that crew at 4 for the next 90 days from the disruption |
 
@@ -243,7 +254,7 @@ Anything else is not guessed at: Fuzer says which forms it reads and the proposa
 **Approve** (a maintenance planner) moves the plan as proposed and closes the case:
 
 - Each moved job keeps why it moved; a field operator booked on it reads **Moved because 20-K-2200B tripped** on
-  Coming up and on the job. A job that was released goes back to unreleased, with a note on its case to release it
+  Coming up and on the job (for an outage, **Moved because the planner picked a new window for** the outage). A job that was released goes back to unreleased, with a note on its case to release it
   again for the new dates.
 - Each moved SAP order's new start and finish is drafted as a schedule change in the write-back queue, on your own
   work, for you to approve before SAP is written (see below). The plan change links each one.
@@ -261,7 +272,7 @@ moved), each booking on a crew and each capacity window it added.
 **Revert** (a maintenance planner) puts all of that back as it was: the jobs return to their dates and crews, the
 bookings and capacity windows go, and each SAP schedule change it queued that has not been approved to go is
 rejected (one already on its way is named, to change in SAP). Each moved job's case says it moved back, and the
-plan change's case says it was reverted. If any of it has changed again since it was approved, Revert is refused and
+plan change's case says it was reverted, in its history and in its header (**Done: reverted: 34 changes put back**). If any of it has changed again since it was approved, Revert is refused and
 names what changed: put those back by hand. The notices of a reverted plan change can no longer be sent.
 
 ## Approve the update that goes back to SAP

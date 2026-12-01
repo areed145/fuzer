@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import { Badge, Button, Card as UICard, ErrorText, Heading, Input, Line, List, Select, Table, Text, Textarea, confirmDialog, promptDialog } from "../ui";
 import { count, money, quantity, when, whenDay } from "../format";
 import { api, type OutageWindow, type PlanAssign, type PlanChange, type PlanChanged, type PlanKpis, type PlanMove, type PlanNotice } from "../api";
@@ -53,10 +53,11 @@ function PlanChangeCard({ c, person, readOnly, put }:
           onClick={() => a.run("remove", () => api.planConstraintRemove(c.exception_id, person, n), put)}>Remove</Button></>}</li>
       ))}</List>}
       {edit && p && <Line wrap>
+        {/* the question promises only the move: what else approving did (SAP changes, notices) is on its history */}
         <Button variant="primary" disabled={!!a.busy || !person || (!!windows && !windows.length)} onClick={async () => (await confirmDialog(assign
           ? `Book ${booked === 1 ? "this job" : `these ${booked} jobs`} on the crews proposed?`
-          : windows ? `Move the outage to window ${(p.picked ?? 0) + 1}, queue SAP's schedule change for you to approve and draft the notices to its crews and customers?`
-          : `Move ${p.moves.length === 1 ? "this job" : `these ${p.moves.length} jobs`} on the plan, queue SAP's schedule change for you to approve and draft the notices?`,
+          : windows ? `Move the outage to window ${(p.picked ?? 0) + 1}?`
+          : `Move ${p.moves.length === 1 ? "this job" : `these ${p.moves.length} jobs`} on the plan?`,
           { confirm: "Approve" })) && a.run("approve", () => api.planChangeApprove(c.exception_id, person), put)}>Approve</Button>
       </Line>}
       {done && <Approved c={c} person={person} readOnly={readOnly || c.state === "reverted"} put={put} />}
@@ -74,7 +75,6 @@ function PlanChangeCard({ c, person, readOnly, put }:
           <Input aria-label="Constraint" placeholder={c.forms[0]} value={text} onChange={(e) => setText(e.target.value)} />
           <Button type="submit" variant="primary" disabled={!!a.busy || !person || !text.trim()}>Work it out again</Button>
         </Line>
-        <Text small muted>Fuzer reads: {c.forms.join("; ")}.</Text>
       </form>}
       <ErrorText>{a.error}</ErrorText>
     </UICard>
@@ -84,7 +84,9 @@ function PlanChangeCard({ c, person, readOnly, put }:
 function Kpis({ before, after }: { before: PlanKpis; after: PlanKpis }) {
   const rows: [string, string, string][] = [
     ["Finish", when(before.finish, "none"), when(after.finish, "none")],
-    ["Deferred oil", quantity(before.deferred_oil, before.deferred_unit), quantity(after.deferred_oil, after.deferred_unit)],
+    // none on a plant with no wells (a pipeline): no row, rather than "0 bbl"
+    ...(before.deferred_oil == null || after.deferred_oil == null ? [] : [["Deferred oil",
+      quantity(before.deferred_oil, before.deferred_unit), quantity(after.deferred_oil, after.deferred_unit)] as [string, string, string]]),
     ["Overloads", String(before.overloads), String(after.overloads)],
   ];
   return (
@@ -109,7 +111,7 @@ function Diff({ moves }: { moves: PlanMove[] }) {
               {m.case ? <a href={caseHref(m.case)}>{m.title}</a> : m.title}
               {(m.order ?? m.code) && <Text small mono>{m.order ?? m.code}</Text>}
             </Line>
-            <Text small>{when(m.before.start)} to {when(m.after.start)}: {m.because}</Text>
+            <Text small>Moves from {when(m.before.start)} to {when(m.after.start)}: {m.because}</Text>
           </div>
           <div className="plan-track replan-track" aria-hidden="true">
             <span className="replan-before" style={box(ms(m.before.start), ms(m.before.end), t0, span)} />
@@ -166,9 +168,12 @@ function Windows({ c, windows, edit, person, put }:
         <strong>Window {w.n + 1}: {when(w.start)} to {when(w.end)}</strong>
         {w.n === p.recommended && <Badge tone="ok">recommended</Badge>}
         {w.n === p.picked && <Badge tone="info">picked</Badge>}
-        <Text small>{money(w.usd)} · {count(w.volume_bbl)} bbl</Text>
+        <Text small>{money(w.usd)}</Text>
         {edit && w.n !== p.picked && <Button size="sm" variant="secondary" disabled={!!a.busy || !person} onClick={() => pick(w)}>Pick</Button>}
       </Line>
+      {/* what each customer loses there: the volume its notice will say */}
+      <List small aria-label={`Customers window ${w.n + 1} hits`}>{w.customers.map((x) => <li key={x.customer}>
+        {x.customer}{x.volume_bbl != null && <>: about {count(x.volume_bbl)} bbl</>}</li>)}</List>
       <List small>{w.reasons.map((r) => <li key={r}>{r}</li>)}</List>
     </li>)}</List>
     {windows.length > 0 && <Text as="p" small>{p.recommend}.</Text>}
@@ -198,13 +203,14 @@ const FIELD: Record<string, string> = { start_at: "Start", end_at: "End", not_be
   crew: "Who", moved_by: "Moved by", moved_because: "Moved because", released_at: "Released", released_by: "Released by",
   release_reason: "Why it was released" };
 const TIMES = new Set(["start_at", "end_at", "not_before", "released_at"]);
-const shown = (field: string, v: unknown) => (v == null || v === "" ? "none"
-  : TIMES.has(field) ? when(String(v)) : String(v).replace(/_/g, " "));
+const PEOPLE = new Set(["moved_by", "released_by"]);  // an account, said by its name: never "user:demo" (tour G, G11)
+const shown = (field: string, v: unknown): ReactNode => (v == null || v === "" ? "none"
+  : TIMES.has(field) ? when(String(v)) : PEOPLE.has(field) ? <Actor who={String(v)} /> : String(v).replace(/_/g, " "));
 
 /** What approving changed, before and after: each job's fields, each booking on a crew, each capacity window added.
  * Revert puts these back. */
 function Changed({ changed }: { changed: PlanChanged[] }) {
-  const rows = changed.flatMap((x): [string, string, string, string, number | null][] => x.what === "job"
+  const rows = changed.flatMap((x): [string, string, ReactNode, ReactNode, number | null][] => x.what === "job"
     ? Object.entries(x.fields).map(([f, [b, a]]) => [x.code ?? x.title, FIELD[f] ?? f, shown(f, b), shown(f, a), x.case])
     : x.what === "booking"
       ? [[x.title ?? String(x.id), `Booked on ${x.name}`, x.before == null ? "none" : String(x.before), x.after == null ? "none" : String(x.after), null]]

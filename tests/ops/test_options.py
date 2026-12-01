@@ -142,7 +142,8 @@ def test_choosing_dispatch_sends_the_ask_and_counts_the_recommendation(conn):
     item = out["event"]["item_id"]
     said = [r["body"] for r in conn.execute(
         "select data->>'text' as body from work_event where item_id = %s and kind = 'commented' order by id", (item,))]
-    assert any(s.startswith("Chose dispatch now") and "as recommended" in s for s in said), said
+    # the option recommended, counted so; but sam was picked, not the operator queue it recommended (tour G17)
+    assert any(s.startswith("Chose dispatch now to sam") and "recommended" not in s for s in said), said
     sent = conn.execute("select data->>'reason' as r from work_event where item_id = %s and kind in "
                         "('handed_off', 'created') order by id desc limit 1", (item,)).fetchone()["r"]
     assert sent == "Restart checks on the four wells"
@@ -724,6 +725,21 @@ def test_a_brief_that_says_keep_on_watch_is_what_options_recommend(conn, report_
     assert by_key(out)["watch"]["proposed"] is False and out["recommended"] != "watch", out["reason"]
 
 
+def test_a_leaking_cylinder_valve_is_kept_on_watch_as_the_brief_proposes(conn, report_type):
+    """Tour G (F3): Harrier 325, "G1-K-7001 to watch: a leaking cylinder valve", read as a safety report (its title
+    says "leaking"), so Shelve said "a safety report can't be shelved" and Keep on watch was never offered, though the
+    brief proposed it. A valve leaking inside the machine lets nothing out."""
+    e = raise_report(conn, "valve watch", "20-K-2300A to watch: a leaking cylinder valve", ["tag:20-K-2300A"])
+    item = conn.execute("select item_id from exception_record where id = %s", (e["id"],)).fetchone()["item_id"]
+    _brief(conn, item, "Keep on watch: trend the cylinder 2 discharge temperature and plan the valve change.")
+    out = options.for_exception(conn, e["id"])
+    k = by_key(out)["watch"]
+    assert k["available"] and k["proposed"] is True, k
+    assert by_key(out)["shelve"].get("unavailable") != "a safety report can't be shelved", by_key(out)["shelve"]
+    if not out["loss"] or not (out["loss"]["oil_bbld"] or out["loss"]["gas_mscfd"]):
+        assert out["recommended"] == "watch", out["reason"]
+
+
 def test_a_gas_smell_is_never_kept_on_watch(conn, report_type):
     e = raise_report(conn, "gas watch", f"Gas smell at the wellhead of {WELLS[2]}", [f"well:{WELLS[2]}"])
     item = conn.execute("select item_id from exception_record where id = %s", (e["id"],)).fetchone()["item_id"]
@@ -767,10 +783,32 @@ def test_a_ride_along_on_a_work_order_nobody_is_named_on_joins_the_order(conn, r
         notes = conn.execute("select notes from plan_item where id = %s", (v["id"],)).fetchone()["notes"]
         assert "Rides along: #20-TT-2250B enclosure door seal torn" in notes, notes
         due = conn.execute("select due from work_item where id = %s", (item,)).fetchone()["due"]
-        assert due == start, due  # on the order before the crew sets out
+        assert due == start + timedelta(hours=8), due  # by the visit's end (tour G3)
     finally:
         conn.rollback()
         conn.execute("delete from plan_resource where code = 'MECHX'")
+        conn.commit()
+
+
+def test_a_ride_along_on_a_visit_under_way_is_due_at_its_end(conn, report_type):
+    """Tour G3: 1680 rode along with the crude cooler PM, already under way, and was "overdue 1 min", then escalated:
+    it was due when the visit started, which was now. It is due when the visit ends."""
+    e = raise_report(conn, "cooler ride", "20-TT-2250B junction box lid missing", ["tag:20-TT-2250B"])
+    now = datetime.now(UTC).replace(microsecond=0)
+    v = plan.propose(conn, "maintenance", "Preventive maintenance cooler fan", "sap", now - timedelta(hours=2),
+                     now + timedelta(hours=30), refs=["tag:20-E-2250B"], status="in_progress", source="sap",
+                     source_key="4000124")
+    conn.commit()
+    try:
+        w = by_key(options.for_exception(conn, e["id"]))["window"]
+        assert w["available"] and w["plan_item"] == v["id"] and w["order"] == "SAP order 4000124", w
+        item = options.choose(conn, e["id"], "riley", "window")["event"]["item_id"]
+        conn.commit()
+        due = conn.execute("select due from work_item where id = %s", (item,)).fetchone()["due"]
+        assert due == now + timedelta(hours=30), due
+    finally:
+        conn.rollback()
+        conn.execute("update plan_item set status = 'cancelled' where id = %s or exception_id = %s", (v["id"], e["id"]))
         conn.commit()
 
 
@@ -791,6 +829,11 @@ def test_add_to_that_job_joins_the_case_the_field_already_has(conn, report_type)
     assert conn.execute("select state from work_item where id = %s", (old,)).fetchone()["state"] == "cancelled"
     job = next(j for j in ex.field_jobs(conn, "sam") if j["item_id"] == held)
     assert again["id"] in {s["id"] for s in job["sources"]}, job["sources"]
+    # tour G17: the field is asked about the report added too, and the history says what it reported
+    assert job["sent"]["reason"].endswith("Also reported: 25-XV-4022 flickers between open and closed."), job["sent"]
+    said = [r["t"] for r in conn.execute("select data->>'text' as t from work_event where item_id = %s and "
+                                         "kind = 'commented'", (held,))]
+    assert any(t.startswith("Merged in: 25-XV-4022 flickers between open and closed") for t in said), said
 
 
 def test_a_desk_case_on_the_same_asset_does_not_hold_a_dispatch(conn, report_type):
@@ -827,3 +870,42 @@ def test_an_operator_holding_several_looks_is_no_clash_and_one_case_never_clashe
     assert [c["kind"] for c in rows[jobs[0]["id"]]["clashes"] if c["with"] == jobs[1]["id"]] == ["crew"]
     clash = next(p for p in plan.prerequisites(conn, bars[1]["id"])["prerequisites"] if p["kind"] == "clash")
     assert not [d for d in clash["detail"] if "fogged" in d], clash
+
+
+def test_a_visit_waiting_on_parts_is_not_ready_and_its_ride_alongs_are_one_trip(conn, report_type):
+    """Tour G, G14: the crude cooler PM was "Not ready: spares due 14 Dec" on Plan, yet a ride-along onto it read
+    ready; and three ride-alongs onto it drew "3 with a clash" against each other, while readiness said no clash."""
+    from psycopg.types.json import Jsonb
+
+    po = conn.execute("select fuzer_id from entity_label where label = '4500000010'").fetchone()["fuzer_id"]
+    was = conn.execute("select value from golden where fuzer_id = %s and field = 'delivery_date'", (po,)).fetchone()
+    due = (datetime.now(UTC) + timedelta(days=30)).date().isoformat()  # after the visit, whenever the test runs
+    conn.execute("update golden set value = to_jsonb(%s::text) where fuzer_id = %s and field = 'delivery_date'", (due, po))
+    start = (datetime.now(UTC) + timedelta(days=2)).replace(microsecond=0)
+    v = plan.propose(conn, "maintenance", "Preventive maintenance crude cooler", "sap", start,
+                     start + timedelta(hours=8), refs=["tag:10-E-3001"], status="scheduled", source="sap",
+                     source_key="50000292")
+    conn.commit()
+    try:
+        one = raise_report(conn, "cooler a", "10-E-3001 bolt missing on the channel cover", ["tag:10-E-3001"])
+        two = raise_report(conn, "cooler b", "10-E-3001 paint blistered on the shell", ["tag:10-E-3001"])
+        w = by_key(options.for_exception(conn, one["id"]))["window"]
+        assert w["available"] and w["plan_item"] == v["id"], w
+        assert not w["ready"], w
+        assert [b for b in w["blockers"] if b.startswith("The visit waits on parts: Bearing set, Kelvion KEL-600")], w
+        for e in (one, two):
+            options.choose(conn, e["id"], "riley", "window")
+            conn.commit()
+        bars = conn.execute("select id from plan_item where exception_id = any(%s) and status = 'scheduled'",
+                            ([one["id"], two["id"]],)).fetchall()
+        assert len(bars) == 2
+        rows = {i["id"]: i for i in plan.items(conn, start - timedelta(days=1), start + timedelta(days=1))}
+        for b in bars:
+            assert rows[b["id"]]["rides_with"] == v["id"]
+            assert not [c for c in rows[b["id"]]["clashes"] if c["kind"] != "bundle"], rows[b["id"]]["clashes"]
+        assert not [c for c in rows[v["id"]]["clashes"] if c["kind"] != "bundle"], rows[v["id"]]["clashes"]
+    finally:
+        conn.rollback()
+        conn.execute("update golden set value = %s where fuzer_id = %s and field = 'delivery_date'",
+                     (Jsonb(was["value"]), po))
+        conn.commit()

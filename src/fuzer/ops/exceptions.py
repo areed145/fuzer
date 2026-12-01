@@ -356,7 +356,8 @@ def join(conn, exception_id: int, into: int, by: str, reason: str | None = None)
                  "updated_at = now() where id = %s", (row["value_usd"], row["priority"], host["id"]))
     row = _row(conn, exception_id)
     t = types(conn).get(row["type"])
-    note = (f"Merged in: {_label(conn, row['type'])} from {row['source']}: {row['title']}"
+    # what it reported, not "Reported in a message from messages" (tour G17)
+    note = (f"Merged in: {row['title']}"
             + (f" ({reason})" if reason else "") + (f", was case {old}" if old else ""))
     work.comment(conn, host["item_id"], by, note)
     if old:
@@ -800,8 +801,12 @@ def dispatch(conn, exception_id: int, by: str, to: str, reason: str | None = Non
         plan.link_case(conn, row["id"], item_id)  # a bar it was planned as is now this case's job
     row = _row(conn, exception_id)
     if not planned and (to == f"role:{OPERATOR_ROLE}" or to in operators(conn)):  # to the field now: their time (step 3)
-        from . import plan
+        from . import messages, plan
         plan.book_dispatch(conn, row["id"], row["item_id"], to, by)
+        if messages.hazard(conn, row["id"]):  # taken within the hour, or it escalates; never the queue's 8 h (tour G6)
+            from ..core import clock
+            work.set_due(conn, row["item_id"], by, clock.now() + messages.HAZARD_DUE, "a hazard to people: taken "
+                                                                                     "within the hour")
     if override:  # sent though not ready (P5.5): what blocked it and why it went anyway, on the case's history
         work.comment(conn, row["item_id"], by, f"Sent though not ready ({'; '.join(blockers or [])}). Why: {override}")
     events.publish(conn, "exception.dispatched", f"exception:{row['id']}", {**_payload(row, t), "to": to, "by": by,
@@ -1166,6 +1171,10 @@ def field_jobs(conn, person: str, brief: bool = False) -> list[dict]:
         if r["ask"] and r["task_role"] == "operator":  # what the IOC asked when it sent the process to the field
             by = {**(asked.get(r["item_id"]) or {"by": None, "at": None}), "reason": r["ask"]}
         on_this = cases.get(r["item_id"], [])
+        # a report added to this job with Add to that job is part of what the field is asked (tour G17)
+        also = [x["title"] for x in on_this if x["id"] != r["id"] and x["joined_to"] == r["id"]]
+        if by and also:
+            by = {**by, "reason": f"{by['reason'] or ''} Also reported: {'; '.join(also)}.".strip()}
         sources = [{**{k: x[k] for k in ("id", "type", "key", "title", "source", "state", "value_usd", "first_seen",
                                          "last_seen", "joined_to", "subjects")},
                     "label": label(x["type"]), "finding": finding(x)} for x in on_this]
