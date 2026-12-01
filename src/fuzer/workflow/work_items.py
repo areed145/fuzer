@@ -4,7 +4,7 @@ from datetime import datetime
 
 from psycopg.types.json import Jsonb
 
-from . import checklist
+from . import checklist, retry
 from .assignment import hand_off
 from .definitions import (
     DUE_SOON,
@@ -229,6 +229,7 @@ def item(conn, item_id: int) -> dict:
     wait = agent_fallback(conn)
     for s in steps:
         s["fallback_at"] = s["created_at"] + wait if wait and s["unclaimed"] else None
+        s["error"] = retry.plain(s["error"])  # one plain line, never the exception (P5.32a)
     for p in procs:
         mine = [s for s in steps if s["process_id"] == p["id"]]
         p["path"] = [s for s in mine if s["state"] == "done"]
@@ -253,6 +254,9 @@ def _same(a: dict, b: dict) -> bool:
     da, db = a["data"] or {}, b["data"] or {}
     if a["kind"] == "item_changed":
         return sorted(da) == sorted(db) and da.get("reason") == db.get("reason")
+    if a["kind"] == "agent_result" and a["element"] == "brief":  # a brief tried again reads once (P5.32a)
+        why = lambda d: ((d.get("data") or {}).get("brief") or {}).get("missing")
+        return why(da) is not None and why(da) == why(db)
     return da == db
 
 
@@ -260,6 +264,18 @@ def _same(a: dict, b: dict) -> bool:
 # current version of its workflow, what the options could not determine (the Options card says it) (#1383), and a
 # case put onto a process with whoever held it still holding it: "now runs as the queue_item process" (tour C8).
 BOOKKEEPING = frozenset({"migrated", "undetermined", "adopted"})
+
+
+def _plain(e: dict, d: dict) -> dict:
+    """An event as a page may show it (P5.32a, tour H1/H9): no worker id or try number on a step an agent took, and an
+    agent's failure in one plain line, never the error, status code or request id it was kept with."""
+    if e["kind"] == "claimed" and ("worker" in d or "attempt" in d):
+        return {**e, "data": {k: v for k, v in d.items() if k not in ("worker", "attempt")}}
+    if e["kind"] == "agent_failed":
+        return {**e, "data": {**d, "error": retry.plain(d.get("error"))}}
+    if e["kind"] == "handed_off" and d.get("reason") and str(e["actor"]).startswith("agent:"):
+        return {**e, "data": {**d, "reason": retry.plain(retry.reason(d["reason"]))}}
+    return e
 
 
 def history(events: list[dict]) -> list[dict]:
@@ -273,6 +289,8 @@ def history(events: list[dict]) -> list[dict]:
         d = e["data"] or {}
         if e["kind"] in BOOKKEEPING:
             continue
+        e = _plain(e, d)
+        d = e["data"] or {}
         if e["kind"] == "handed_off" and _queue(d.get("from")) == _queue(d.get("to")):
             if not d.get("reason"):
                 continue

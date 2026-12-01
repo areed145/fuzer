@@ -27,8 +27,22 @@ export interface AuthSession {
 }
 
 let csrf = "";
+let checked = false;
+let waiting: (() => void)[] = [];
 export const getCsrf = () => csrf;
-export const setCsrf = (value: string) => { csrf = value; };
+/** The session check's answer: the CSRF token writes carry ("" for none), and the end of any write's wait for it. */
+export const setCsrf = (value: string) => {
+  csrf = value;
+  checked = true;
+  const ready = waiting;
+  waiting = [];
+  ready.forEach((go) => go());
+};
+/** A page opened on the kept session (Auth.tsx, warm) shows before the session check answers, and a write it makes
+ * at once (a report's note written unasked) went without the token and was refused "Session confirmation is missing"
+ * (tour H10). A write waits for the first check, at most `ms`; after it, at once. */
+export const sessionChecked = (ms = 8_000): Promise<void> => checked ? Promise.resolve()
+  : new Promise((go) => { waiting.push(go); setTimeout(go, ms); });
 
 /** The project the person picked; requests carry it as X-Fuzer-Project and the server checks access to it.
  * Empty: the server's own project. Kept per browser so a reload stays in the same project. */

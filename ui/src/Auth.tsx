@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { api } from "./api";
 import type { AuthSession } from "./authState";
-import { getProject, setCsrf } from "./authState";
+import { getCsrf, getProject, setCsrf } from "./authState";
 import { setTrustedPerson } from "./identityStore";
 import { Logo } from "./brand";
 import { useRoute, errorMessage, useAction } from "./lib";
@@ -91,6 +91,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
       keep(admits ? value : null);
       outboxSession(value.user?.actor ?? "", admits);
     }).catch((failure: Error) => {
+      setCsrf(getCsrf());  // no token to wait for: writes waiting on the check go on (and are refused as before)
       if (!active) return;
       const last = unreachable(failure) ? kept() : null;
       if (last) { setSession(last); setError(""); setOffline(last.kept_at); outboxSession(last.user?.actor ?? "", false); }

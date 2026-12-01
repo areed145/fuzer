@@ -103,7 +103,8 @@ def escalation(step: str, sla: str | None, due_utc: str, holder: str, to_role: s
 
 # Sources whose key is not a word (#1383), as `detectorName` in ui/src/wording.ts reads them: "ptw" read "Ptw", and the
 # demo's sample crew (ops/sample_crew.py) reads by its glossary name.
-_SOURCE_WORDS = {"ptw": "Permit to work", "sample crew": "Demo crew", "stewardship": "Data steward checks"}
+_SOURCE_WORDS = {"ptw": "Permit to work", "sample crew": "Demo crew", "stewardship": "Data steward checks",
+                 "sre": "Fuzer"}  # the SRE's upsets are Fuzer's own: "Reported 3 times by SRE" (tour H9)
 
 
 def source(name: str | None) -> str:

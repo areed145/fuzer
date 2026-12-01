@@ -24,7 +24,7 @@ from datetime import date
 
 from psycopg.types.json import Jsonb
 
-from ..core import llm, metrics, models, reports, settings
+from ..core import llm, metrics, models, reports, settings, wording
 from ..core.jsonsafe import plain
 from ..ops import report_pages
 
@@ -215,10 +215,19 @@ def _labels(pack) -> dict[str, str]:
     return {k: m.label for k, m in metrics.registry(pack).items()}
 
 
-def worded(note: dict, pack) -> dict:
-    """The note in people's words: a measure key said in its text reads as the measure's label."""
+USD = re.compile(r"(?<![\w.$])(-?\d[\d,]*(?:\.\d+)?) ?USD\b")
+
+
+def _money(text: str) -> str:
+    """An amount the model said as the facts give it ("55193.5 USD") as every page says money: "$55,194" (tour H10)."""
+    return USD.sub(lambda m: wording.money(float(m.group(1).replace(",", ""))), text)
+
+
+def worded(note: dict, pack, money: bool = True) -> dict:
+    """The note in people's words: a measure key said in its text reads as the measure's label, and an amount in USD
+    as money. The note is kept with its amounts as the facts give them, which its checks read."""
     labels = _labels(pack)
-    say = lambda t: KEY.sub(lambda m: labels.get(m.group(0), m.group(0)), t)
+    say = lambda t: (_money if money else str)(KEY.sub(lambda m: labels.get(m.group(0), m.group(0)), t))
     return {**note, "headline": say(note.get("headline") or ""),
             "points": [{**p, "text": say(p["text"])} for p in note.get("points") or []],
             "labels": {c: labels[c] for p in note.get("points") or [] for c in p.get("cites") or [] if c in labels}}
@@ -299,7 +308,8 @@ def write(conn, pack, key: str, scope: str | None, window: str, at: date, by: st
     note = {"headline": (out.get("headline") or "").strip(),
             "points": [{"text": p["text"].strip(), "cites": [str(c) for c in p.get("cites") or []][:6]}
                        for p in (out.get("points") or [])[:5] if (p.get("text") or "").strip()]}
-    note = {k: v for k, v in worded(note, pack).items() if k != "labels"}  # a key the model wrote reads as its label
+    # a key the model wrote reads as its label; an amount stays as the facts give it, for the checks
+    note = {k: v for k, v in worded(note, pack, money=False).items() if k != "labels"}
     conn.execute(
         "insert into report_summary (report_key, scope, span, at, headline, points, facts, checks, usage, by_user) "
         "values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",

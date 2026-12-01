@@ -326,6 +326,15 @@ role's queue with the role's SLA and escalation (#509); the rest wait for the IO
   If nobody takes it over and no worker picks it up within `work.agent_fallback_minutes` (30 by default), the
   work tick hands it to the step's `fuzer:fallbackRole` queue (or the process owner's) with the reason on the case
   history, so it never waits silently. The case says when that will happen. Set the minutes to 0 to wait forever.
+- **Agent work that failed retries on its own** (P5.32a, `workflow/retry.py`). An agent step that fails because the
+  model could not be reached (a bad or expired key, an outage, a rate limit) stays with its agent and is tried again,
+  after 1 minute and then doubling to every 30 minutes at most, until the model answers. A step that fails for any
+  other reason is tried three times and then goes to a person. Every few minutes the agent worker puts back with its
+  agent any step that was given to a person because the model could not be reached and that nobody has taken, so
+  work that failed while a key was bad recovers once it works. The case says "Draft report failed, retrying" with
+  **Try again**, which runs it now (or gives a person's step back to the agent that failed it); a specialist brief
+  that could not be written says "Brief failed, retrying" with the same button. A page never shows the error, its
+  status code or request id, which worker ran the step or which try it was: those are in the server log.
 - **SAP notifications done in the field** close with their case and are held, not raised again, while SAP shows the
   status they had when the field closed them.
 - **Close-out goes back to the source** (#466, `ops/closeout.py`). When the field reports *done* or *could not do*

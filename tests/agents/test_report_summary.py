@@ -126,6 +126,18 @@ def test_a_measure_key_reads_as_its_label():
     assert "e.g." in out["points"][0]["text"] and out["labels"] == {"work.backlog": label}
 
 
+def test_an_amount_in_the_note_reads_as_money_and_is_kept_as_the_facts_give_it():
+    """P5.32a, tour H10: "planned cost of 55193.5 USD (previously 50463.0 USD)" reads as every page says money; the
+    checks still read the number the facts give."""
+    from fuzer.core.pack import load_pack
+
+    note = {"headline": "Planned cost up", "points": [
+        {"text": "A planned cost of 55193.5 USD (previously 50,463.0 USD), -12.5 USD on the PM.", "cites": ["case:3"]}]}
+    out = rs.worded(note, load_pack("okan"))
+    assert out["points"][0]["text"] == "A planned cost of $55,194 (previously $50,463), -$12.50 on the PM."
+    assert rs.worded(note, load_pack("okan"), money=False)["points"][0]["text"] == note["points"][0]["text"]
+
+
 def test_the_note_talks_about_the_stats_it_cites_or_whose_value_it_says():
     f = {"panels": [*FACTS["panels"], {"id": "closed", "type": "stat", "measures": ["work.closed"],
                                         "result": {"value": 318}},

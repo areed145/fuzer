@@ -206,8 +206,11 @@ as panel results, so reading a report never calls a model.
 window and day (`report_pages.panel_data` of every panel except the commentary and the repeat rows), made small enough
 for one short call on `agents.summary_model` at medium effort. It writes a headline and two to five points; each point
 cites the measure keys, entity ids or `case:<n>` it rests on. The daily report's checks run on it and are kept with it:
-a number not in the facts, a citation not in them or a point with no citation is flagged on the note for whoever can
-write it again (AI access), beside Write again; anyone else sees a note only when its checks pass. A `cases` panel's
+a number not in the facts, a citation not in them or a point with no citation keeps the note from everyone but whoever
+can write it again (AI access), who sees it with Write again; what the checks found is not printed on the report (tour
+H10: "Check cites case:898, not on the page"). An amount the note says in USD reads as money ("$55,194"), while the
+note is kept with the number the facts give. A note written unasked as the page opens waits for the session check, and
+if it fails it says nothing: Write the note stays. A `cases` panel's
 facts are its rows without their count: a live list's count moves by the minute, so the panel says it and the note
 never repeats a stale one. A kept note is shown only while the stats it talks about (those a point cites, or whose
 value it says) read as they did when it was written; once one moves, the note is stale and not shown, and nothing is

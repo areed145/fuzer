@@ -708,6 +708,9 @@ export interface WorkTaskView {
     process_key: string;
     definition_id: number;
     version: number;
+    /** When an agent step that failed is tried again; the agent a person can ask again (P5.32a). */
+    run_after?: string | null;
+    retry_agent?: string | null;
   };
   item: Omit<WorkItem, "processes" | "events">;
   data: Record<string, unknown>;
@@ -1526,6 +1529,9 @@ export const workApi = {
   bulkComplete: (taskIds: number[], by: string, action: string, reason?: string) =>
     request<{ done: number[]; refused: { task_id: number; error: string }[] }>(
       "POST", "/work/tasks/bulk-complete", undefined, { by, task_ids: taskIds, action, reason }),
+  retryStep: (id: number, by: string) => request<unknown>("POST", `/work/tasks/${id}/retry`, undefined, { by }),
+  retryBrief: (itemId: number, by: string) =>
+    request<CaseBriefView>("POST", `/work/items/${itemId}/brief/retry`, undefined, { by }),
   briefVerdict: (itemId: number, by: string, followed: "yes" | "partly" | "no", note?: string) =>
     request<unknown>("POST", `/work/items/${itemId}/brief/verdict`, undefined, { by, followed, note }),
   comment: (itemId: number, by: string, text: string, project?: string) =>
@@ -1571,6 +1577,9 @@ export interface CaseBriefView {
     over_budget?: boolean;
     late?: boolean;
     at?: string;
+    /** The specialist could not be reached: it is asked again at `retry_at` (P5.32a). */
+    retrying?: boolean;
+    retry_at?: string;
   };
   verdict: null | { by: string; at: string; followed: "yes" | "partly" | "no"; note?: string | null };
 }

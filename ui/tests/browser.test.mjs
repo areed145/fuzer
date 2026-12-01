@@ -13204,6 +13204,118 @@ for (const [size, viewport] of PHONE_DESK) {
 
 
 for (const [size, viewport] of PHONE_DESK) {
+  test(`P5.32a a brief the specialist couldn't write says it is retrying and offers Try again (${size})`, async () => {
+    await page.setViewportSize(viewport);
+    await page.addInitScript(() => localStorage.setItem("fuzer.reviewer", "riley"));
+    const entry = { missing: "the specialist could not be reached", retrying: true, tries: 3,
+      retry_at: new Date(Date.now() + 20 * 60_000).toISOString(), due: "2026-12-01T05:00:00+00:00", at: "2026-12-01T04:40:12+00:00" };
+    const asked = [];
+    await page.route("**/work/items/544", (route) => route.fulfill({ json: { id: 544, title: "HR-PL-001 pig run anomaly",
+      type: "pig_run_anomaly", state: "open", closed_at: null, subjects: [], created_by: "rules", created_at: "2026-10-20T00:00:00Z",
+      processes: [], payload: {}, brief: { expected: true, due: entry.due, verdict: null, entry },
+      events: [{ id: 1, kind: "agent_result", actor: "agent:pipelines-commercial", element: "brief", at: "2026-12-01T04:40:12Z",
+        data: { step: "brief", data: { brief: entry } } }] } }));
+    await page.route("**/work/items/544/brief/retry", (route) => {
+      asked.push(route.request().postDataJSON());
+      return route.fulfill({ json: { expected: true, due: entry.due, verdict: null, entry: { ...entry, retry_at: new Date().toISOString() } } });
+    });
+    await page.goto(`${url}/#/cases/544`);
+    const card = page.locator(".case-brief");
+    await card.getByText(/^Brief failed, retrying in (19|20) min\.$/).waitFor();
+    assert.doesNotMatch(await page.locator("main").innerText(), /could not be reached|Error code|x-api-key/);
+    await card.getByRole("button", { name: "Try again" }).click();
+    await page.waitForFunction(() => true);
+    for (let i = 0; i < 20 && !asked.length; i++) await new Promise((r) => setTimeout(r, 50));
+    assert.deepEqual(asked, [{ by: "riley" }]);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    assert.deepEqual(errors, []);
+  });
+
+  test(`P5.32a an agent step that failed reads plain, with no worker or agent key, and Try again asks the agent (${size})`, async () => {
+    await page.setViewportSize(viewport);
+    await page.addInitScript(() => localStorage.setItem("fuzer.reviewer", "riley"));
+    const step = (id, over) => ({ id, process_id: 9, element: "draft", name: "Draft report", kind: "user", state: "waiting",
+      flow: null, role: "ops_lead", assignee: null, requires_human: false, due_at: null, escalated_at: null, attempts: 3,
+      error: "the model could not be reached", created_at: "2026-12-01T07:01:00Z", finished_at: null, finished_by: null, ...over });
+    const kase = { id: 1720, title: "Daily operations report", type: "daily_report", state: "open", closed_at: null, subjects: [],
+      created_by: "agent:sre", created_at: "2026-12-01T07:01:00Z", payload: {},
+      processes: [{ id: 9, process_key: "daily_report", version: 1, definition_id: 1, parent_token: null, state: "running",
+        outcome: null, data: {}, started_by: "agent:sre", started_at: "2026-12-01T07:01:00Z", path: [],
+        open: [step(61), step(62, { element: "check", name: "Check figures", kind: "agent", role: "field-operations-facilities",
+          error: "the model could not be reached" })] }],
+      events: [
+        { id: 1, kind: "claimed", actor: "agent:reporter", element: "draft", at: "2026-12-01T07:01:10Z", data: {} },
+        { id: 2, kind: "agent_failed", actor: "agent:reporter", element: "draft", at: "2026-12-01T07:01:20Z",
+          data: { error: "the model could not be reached", attempt: 1, retry_at: "2026-12-01T07:02:20Z" } },
+        { id: 3, kind: "handed_off", actor: "agent:reporter", element: "draft", at: "2026-12-01T07:05:00Z",
+          data: { from: "agent:reporter", to: "role:ops_lead", reason: "the agent failed 3 times" } },
+        { id: 4, kind: "step_started", actor: "system", element: "check", at: "2026-12-01T07:06:00Z",
+          data: { agent: "field-operations-facilities" } }] };
+    const retried = [];
+    await page.route("**/work/items/1720", (route) => route.fulfill({ json: kase }));
+    await page.route("**/work/tasks/61", (route) => route.fulfill({ json: { ...demoTask,
+      task: { ...demoTask.task, task_id: 61, element: "draft", name: "Draft report", role: "ops_lead", requires_human: false,
+        error: "the model could not be reached", retry_agent: "reporter", item_id: 1720 },
+      item: { ...demoTask.item, id: 1720, title: kase.title, type: "daily_report" } } }));
+    await page.route("**/work/tasks/61/retry", (route) => { retried.push(route.request().postDataJSON()); return route.fulfill({ json: { task_id: 61, agent: "reporter" } }); });
+    await page.goto(`${url}/#/cases/1720`);
+    const next = page.locator(".case-next");
+    await next.getByText("Draft report failed.", { exact: true }).waitFor();
+    // the agent step's holder reads in words (tour H9: "with field-operations-facilities agent")
+    await next.getByText("with Field operations facilities agent").waitFor();
+    const text = await page.locator("main").innerText();
+    assert.doesNotMatch(text, /field-operations-facilities|SRE agent|worker|srv-|try \d|401|x-api-key|could not be reached/);
+    await page.locator(".timeline").getByText("failed, retrying").first().waitFor();
+    await next.getByRole("button", { name: "Try again" }).click();
+    for (let i = 0; i < 20 && !retried.length; i++) await new Promise((r) => setTimeout(r, 50));
+    assert.deepEqual(retried, [{ by: "riley" }]);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    assert.deepEqual(errors, []);
+  });
+}
+
+
+for (const [size, viewport] of PHONE_DESK) {
+  test(`P5.32a a report's note written as the page opens waits for the session check and says no check text (${size})`, async () => {
+    await page.setViewportSize(viewport);
+    const user = { ...signedInUser, roles: ["ops_lead"], permissions: ["read", "operate", "ai"] };
+    // the kept session opens the page before the check answers (Auth.tsx warm); its token is never kept
+    await page.addInitScript((u) => localStorage.setItem("fuzer.session.kept", JSON.stringify({ mode: "microsoft",
+      configured: true, user: { ...u, csrf: "" }, kept_at: new Date().toISOString() })), user);
+    await page.route("**/auth/me", async (route) => { await new Promise((r) => setTimeout(r, 1200));
+      return route.fulfill({ json: { mode: "microsoft", configured: true, user: { ...user, csrf: "tok-1" } } }); });
+    const win = { key: "7d", at: "2026-11-24", start: "2026-11-18", end: "2026-11-24", days: 7, label: "7 days to 24 Nov 2026",
+      previous: { start: "2026-11-11", end: "2026-11-17" } };
+    const scope = { id: "fz-f1", label: "OKAN", kind: "facility" };
+    const view = { scope, window: win, repeats: {}, scopes: [scope],
+      definition: { schema: 1, key: "work", title: "Plan against actual", version: 1, for: [], scope: { kinds: ["facility"] },
+        window: { default: "7d", options: ["7d"] }, source: "platform", rows: [{ id: "c", panels: [{ id: "summary", type: "summary", size: 2 }] }] } };
+    await page.route("**/reports/work?*", (route) => route.fulfill({ json: view }));
+    await page.route("**/reports/work", (route) => route.fulfill({ json: view }));
+    await page.route("**/reports/work/panels/**", (route) => route.fulfill({ json: { id: "summary", type: "summary", title: "",
+      scope, window: win, as_of: null, note: null, scoped: true, refs: [], href: null, can_write: true, due: true, summary: null } }));
+    const tokens = [];
+    await page.route("**/reports/work/summary/generate*", (route) => {
+      const token = route.request().headers()["x-fuzer-csrf"] ?? "";
+      tokens.push(token);
+      if (token !== "tok-1") return route.fulfill({ status: 403, json: { detail: "Session confirmation is missing or expired; reload the page and try again" } });
+      return route.fulfill({ json: { written: true, summary: { report: "work", scope: "fz-f1", window: "7d", at: "2026-11-24",
+        headline: "Planned cost up this week", points: [{ text: "A planned cost of $55,194.", cites: ["case:898"] }],
+        checks: { ok: false, uncited_points: [], unknown_citations: ["case:898"], unknown_numbers: [] }, labels: {},
+        written_at: new Date().toISOString(), by: "user:test-account", model: "m", cost_usd: 0.001 } } });
+    });
+    await page.goto(`${url}/#/reports/work`);
+    await page.getByText("Planned cost up this week").waitFor();
+    assert.deepEqual(tokens, ["tok-1"], "the write waited for the session's token");
+    const text = await page.locator("main").innerText();
+    assert.doesNotMatch(text, /Session confirmation|not on the page|without a source|Check\b/);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    assert.deepEqual(errors, []);
+  });
+}
+
+
+for (const [size, viewport] of PHONE_DESK) {
   test(`P5.31b Choose who sends only to the person picked, and says so without "as recommended" (${size})`, async () => {
     await page.setViewportSize(viewport);
     await page.addInitScript(() => localStorage.setItem("fuzer.reviewer", "riley"));

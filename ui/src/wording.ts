@@ -91,8 +91,9 @@ export const workKind = (type: string): string => workKinds[type] ?? cap(type.re
 
 // Sources whose key is not a word (#1383): "ptw" read "Ptw"; the demo's sample crew, the synthetic field operators a
 // demonstration facility runs (ops/sample_crew.py), read as a source name in lower case beside the kind.
-// The data steward's jobs raise work as "stewardship" (tour G, C8).
-const SOURCE_WORDS: Record<string, string> = { ptw: "Permit to work", "sample crew": "Demo crew", stewardship: "Data steward checks" };
+// The data steward's jobs raise work as "stewardship" (tour G, C8), and the SRE's upsets are Fuzer's own (tour H9).
+const SOURCE_WORDS: Record<string, string> = { ptw: "Permit to work", "sample crew": "Demo crew", stewardship: "Data steward checks",
+  sre: "Fuzer" };
 
 /** What raised an event, as words (#16): "alarm_performance" reads "Alarm performance", "agent:opportunity_scan" the
  * "Opportunity scan agent", and a person who raised it ("user:demo") by their name. Every row and finding that says
@@ -110,7 +111,9 @@ export function detectorName(source: string): string {
 /** Who did something, as a name: the demo sign-in reads "Demo account", the system "Fuzer". */
 export function person(who: string | null | undefined): string {
   if (!who) return "";
-  if (who === "system") return "Fuzer";
+  // the SRE is Fuzer's own loop watching the process data, not someone people deal with: "started by SRE agent" and
+  // "Reported 3 times by SRE" named an internal part (tour H9)
+  if (who === "system" || who === "agent:sre") return "Fuzer";
   // a machine actor reads as what it is (red team #16): "agent:opportunity_scan" is the "Opportunity scan agent", and
   // "agent:maintenance-integrity" the "Maintenance integrity agent" (its hyphen kept it raw, tour C8)
   const machine = /^(agent|detector):([a-z0-9_-]+)$/.exec(who);

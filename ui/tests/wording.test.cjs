@@ -60,7 +60,9 @@ test("a signed-in account reads as its name, never its actor id", () => {
 test("#16 what raised an event reads as words, not its code", () => {
   assert.equal(detectorName("alarm_performance"), "Alarm performance");
   assert.equal(detectorName("rotating_screen"), "Rotating screen");
-  assert.equal(detectorName("sre"), "SRE");
+  // the SRE is Fuzer's own loop (tour H9: "Reported 3 times by SRE", "started by SRE agent")
+  assert.equal(detectorName("sre"), "Fuzer");
+  assert.equal(person("agent:sre"), "Fuzer");
   assert.equal(detectorName("agent:opportunity_scan"), "Opportunity scan agent");
   assert.equal(detectorName("SAP PM"), "SAP PM");
   // a row's source is a system or the person who raised it, read here, never as an actor (tour D8:

@@ -8,7 +8,9 @@ in one transaction with moving the process on (engine.complete), and only by the
 holding the claim. If a worker dies mid-step its lease runs out and another worker takes the step
 over; the agent gets the step's last checkpoint (`call.save(...)`) and `call.key`, a stable key for
 anything it does outside Fuzer, so the work it had done isn't done twice. A step that raises is
-retried with backoff and then given to a person (engine.agent_failed).
+retried with backoff and then given to a person (engine.agent_failed); one that raised because the model could not be
+reached stays with its agent and is tried again until the model answers, and a step given to a person for that
+reason before goes back to its agent (workflow/retry.py, P5.32a).
 
 Agents propose; they never complete `requiresHuman` steps, never set the data a person decides (the engine refuses
 it, and the step goes to a person with the reason), and have no tools that act on the plant.
@@ -25,11 +27,12 @@ from datetime import datetime, timedelta
 from psycopg.types.json import Jsonb
 
 from ..core import settings
-from ..workflow import engine
+from ..workflow import engine, retry
 
 log = logging.getLogger(__name__)
 LEASE = timedelta(seconds=900)  # the default of the setting work.lease_seconds (#131)
 MAX_ATTEMPTS = 3
+SWEEP_SECONDS = 600  # how often the worker puts steps that failed while the model was unreachable back
 
 
 @dataclass
@@ -115,9 +118,11 @@ def run_once(conn, agents: dict[str, Agent], worker: str | None = None, now: dat
     call = _call(conn, t, worker, now, lease)
     try:
         result = agents[t["role"]](call) or {}
-    except Exception as e:
+    except Exception as e:  # the error goes to the log; the step keeps one plain line (P5.32a)
         log.warning("agent step %s (%s) failed: %s", t["id"], t["role"], e)
-        return engine.agent_failed(conn, t["id"], worker, f"{type(e).__name__}: {e}", now, max_attempts)
+        down = retry.unreachable(e)
+        return engine.agent_failed(conn, t["id"], worker, retry.UNREACHED if down else retry.FAILED, now,
+                                   max_attempts, hold=down)
     try:
         return engine.complete(conn, t["id"], f"agent:{t['role']}", result, worker=worker, now=now)
     except engine.Conflict as e:  # the lease ran out and another worker has it: its result counts, not ours
@@ -177,8 +182,16 @@ def run(connect: Callable, agents: dict[str, Agent], worker: str | None = None, 
 
     worker = worker or default_worker()
     said = False
+    swept = 0.0
     with connect() as conn:
         while not stop():
+            if time.monotonic() - swept > SWEEP_SECONDS:  # work that failed while the model was unreachable
+                swept = time.monotonic()
+                try:
+                    engine.requeue_unreached(conn)
+                except Exception as e:
+                    conn.rollback()
+                    log.warning("could not put failed agent steps back: %s", e)
             if usage.over_budget():  # the month's AI budget is spent: steps wait, and resume once it is raised
                 if not said:
                     log.warning("The month's AI budget is spent: agent steps wait until it is raised or the month ends")

@@ -4,7 +4,7 @@
  * confidence says it (#1384). The person who decides says whether they followed the proposal; the brief never decides. */
 import { useState } from "react";
 import { useAction } from "./lib";
-import { percent, when } from "./format";
+import { ago, percent, when } from "./format";
 import { api, type WorkItem } from "./api";
 import { Actor } from "./work";
 import { Markdown } from "./Markdown";
@@ -25,6 +25,15 @@ export function CaseBrief({ it, person, readOnly = false, reload }: {
     if (it.closed_at) return null;
     return <Card className="case-brief" title="Specialist brief"><Text as="p" small muted>The specialist has not briefed this case yet. Due {when(v.due)}.</Text></Card>;
   }
+  // the specialist could not be reached: it is asked again on its own, and a person can ask now (P5.32a, tour H2)
+  if (e.missing && e.retrying) return <Card className="case-brief" title="Specialist brief">
+    <Line small>
+      <span>Brief failed, retrying{e.retry_at && Date.parse(e.retry_at) > Date.now() ? ` ${ago(e.retry_at)}` : ""}.</span>
+      {!readOnly && person && <Button variant="secondary" size="sm" disabled={!!act.busy}
+        onClick={() => act.run("retry", () => api.retryBrief(it.id, person), reload)}>Try again</Button>}
+    </Line>
+    <ErrorText>{act.error}</ErrorText>
+  </Card>;
   if (e.missing) return <Card className="case-brief" title="Specialist brief"><Text as="p" small>No brief: {e.missing}.</Text></Card>;
   const b = e.brief ?? {};
   const p = b.proposal ?? {};

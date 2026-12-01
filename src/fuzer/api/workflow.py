@@ -223,6 +223,18 @@ def work_item_brief_verdict(item_id: int, v: BriefVerdict, conn=Depends(get_conn
         raise HTTPException(409, str(e)) from None
 
 
+@router.post("/work/items/{item_id}/brief/retry")
+def work_item_brief_retry(item_id: int, b: WorkBy, conn=Depends(get_conn)):
+    """Try again (P5.32a): a brief whose specialist could not be reached is asked for at the agent worker's next idle
+    moment. Nothing calls a model here."""
+    from ..agents import brief
+
+    try:
+        return brief.retry_now(conn, item_id, b.by)
+    except ValueError as e:
+        raise HTTPException(409, str(e)) from None
+
+
 @router.get("/work/agent-spend")
 def work_agent_spend(since: datetime | None = None, until: datetime | None = None, conn=Depends(get_conn)):
     """Agent spend in a window (P4.4), by agent, by work type and by asset, from each agent step's ledger."""
@@ -646,6 +658,13 @@ def work_complete(task_id: int, c: WorkComplete, conn=Depends(get_conn)):
     except ExceptionError as e:
         raise HTTPException(409, str(e)) from e
     return work.complete(conn, task_id, c.by, c.data, client_id=c.client_id, at=c.at)
+
+
+@router.post("/work/tasks/{task_id}/retry")
+def work_task_retry(task_id: int, b: WorkBy, conn=Depends(get_conn)):
+    """Try again (P5.32a): an agent step that failed runs again now, or goes back to the agent that gave it to a
+    person after failing, if nobody has taken it."""
+    return work.retry_agent(conn, task_id, b.by)
 
 
 @router.post("/work/tasks/{task_id}/hand-off")
