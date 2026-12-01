@@ -51,6 +51,8 @@ Change them on the Settings page or with `fuzer settings set <key> <value>`; a p
 | `notify.smtp` | secret | `env:FUZER_SMTP_URL` |  | Where the mail server people are emailed through is kept, as smtp://user:password@host:port (port 465: TLS; others: STARTTLS when offered). |
 | `notify.from` | str | `fuzer@localhost` |  | The address people's notification emails come from. |
 | `notify.app_url` | str | `` |  | The application's address (https://fuzer.example.com), so an email or chat message links to the case (empty: the message names the case without a link). |
+| `jobs.keep_succeeded_days` | int | `14` | ≥ 0 | Days the scheduler keeps a successful run and its event log before the nightly run purge deletes them (0: keep every one). |
+| `jobs.keep_failed_days` | int | `45` | ≥ 0 | Days the scheduler keeps a failed or canceled run and its event log before the nightly run purge deletes them (0: keep every one). |
 
 ## Work
 
