@@ -53,9 +53,8 @@ def _person(to: str | None) -> str | None:
 
 
 def _who(actor: str) -> str:
-    if actor.startswith("agent:"):
-        return f"The {actor[6:]} agent"
-    return "Fuzer" if actor == "system" else actor
+    # an agent is Fuzer, as on the pages: no specialist's name (tour I, H9)
+    return "Fuzer" if actor == "system" or actor.startswith("agent:") else actor
 
 
 def _title(conn, item_id: int | None, cache: dict) -> str:

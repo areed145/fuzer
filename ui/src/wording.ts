@@ -97,8 +97,8 @@ export const workKind = (type: string): string => workKinds[type] ?? cap(type.re
 const SOURCE_WORDS: Record<string, string> = { ptw: "Permit to work", "sample crew": "Demo crew", stewardship: "Data steward checks",
   sre: "Fuzer" };
 
-/** What raised an event, as words (#16): "alarm_performance" reads "Alarm performance", "agent:opportunity_scan" the
- * "Opportunity scan agent", and a person who raised it ("user:demo") by their name. Every row and finding that says
+/** What raised an event, as words (#16): "alarm_performance" reads "Alarm performance", an agent ("agent:opportunity_scan")
+ * as Fuzer, and a person who raised it ("user:demo") by their name. Every row and finding that says
  * where an event came from reads it here: a row read it as a person and showed "Machine health · rotating_screen"
  * (tour D8). */
 export function detectorName(source: string): string {
@@ -115,10 +115,11 @@ export function person(who: string | null | undefined): string {
   if (!who) return "";
   // the SRE is Fuzer's own loop watching the process data, not someone people deal with: "started by SRE agent" and
   // "Reported 3 times by SRE" named an internal part (tour H9)
-  if (who === "system" || who === "agent:sre") return "Fuzer";
-  // a machine actor reads as what it is (red team #16): "agent:opportunity_scan" is the "Opportunity scan agent", and
-  // "agent:maintenance-integrity" the "Maintenance integrity agent" (its hyphen kept it raw, tour C8)
-  const machine = /^(agent|detector):([a-z0-9_-]+)$/.exec(who);
+  // Every agent is Fuzer too: which specialist ran a step is the server's, not a page's ("with Field operations
+  // facilities agent", "Reporter agent", "Planner agent", tour I, H9)
+  if (who === "system" || /^agent:[a-z0-9_-]+$/.test(who)) return "Fuzer";
+  // a detector reads as what it is (red team #16): "detector:rotating_screen" is the "Rotating screen detector"
+  const machine = /^(detector):([a-z0-9_-]+)$/.exec(who);
   if (machine) return `${cap(machine[2].replace(/[_-]/g, " ")).replace(/\b(sre|sap|iow|dcs)\b/gi, (w) => w.toUpperCase())} ${machine[1]}`;
   return who.replace(DEMO_ACTOR, "Demo account").replace(ACCOUNT_ACTOR, accountName);
 }
@@ -127,10 +128,19 @@ export function person(who: string | null | undefined): string {
 // a path or a record's key ("10-V-2004@2026-11-30"), nor an instant with an offset (tour H, H9)
 const ISO_DATE = /(?<![\w@/=.:-])(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2})(?::\d{2})?)?(?!\w|[:.-]\d|\+\d)/g;
 
+// A day written without its year by a model ("has read 0% since 12-02 07:30", "trips on 11-22 and 11-24", tour I,
+// H11): read as this year's, only after a word that says it is a day, or with a time
+const MONTH_DAY = /(?<![\w@/=.:-])((?:since|on|from|to|until|till|at|by|after|before|and) )?(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])(?: (\d{2}:\d{2}))?(?![\w:-]|[.]\d)/g;
+
 /** A date written into text as the app shows dates: "2026-11-27 04:45" reads "Nov 27, 4:45 AM", "2026-12-14"
  * "Dec 14", with the year only when it is not this year. */
 export const dates = (text: string): string =>
-  text.replace(ISO_DATE, (_, day: string, time?: string) => (time ? when(`${day}T${time}`).replace(/ plant time$/, "") : whenDay(day)));
+  text.replace(ISO_DATE, (_, day: string, time?: string) => (time ? when(`${day}T${time}`).replace(/ plant time$/, "") : whenDay(day)))
+    .replace(MONTH_DAY, (all, lead: string, m: string, d: string, time?: string) => {
+      if (!lead && !time) return all;  // "10-12" alone may be anything; after "since", or with a time, it is a day
+      const day = `${new Date().getFullYear()}-${m}-${d}`;
+      return (lead ?? "") + (time ? when(`${day}T${time}`).replace(/ plant time$/, "") : whenDay(day));
+    });
 
 /** Text a record carries, in people's words: alarm keys, queue roles, unit spellings and written dates. Text with
  * none comes back unchanged. */
@@ -172,7 +182,8 @@ export function kindWord(kind: string, fields?: { template?: unknown; doc_type?:
 export const ASSET_KINDS = ["tag", "equipment", "well", "facility", "area"];
 
 /** Plant abbreviations a record lower-cased, as written on the plant (#1072): "lp production separator" reads
- * "LP production separator", "st1 test separator" "ST1 test separator". */
+ * "LP production separator", "st1 test separator" "ST1 test separator"; and a date written into a title as the pages
+ * show dates ("Step change on 20-GT-2000A from 2026-11-30 13:10" on Plan, tour I, H9). */
 export const acronyms = (text: string): string =>
-  text.replace(/\b(lp|hp|mp|ip|esd|psv|st\d|gt\d?)\b/g, (w) => w.toUpperCase());
+  dates(text).replace(/\b(lp|hp|mp|ip|esd|psv|st\d|gt\d?)\b/g, (w) => w.toUpperCase());
 

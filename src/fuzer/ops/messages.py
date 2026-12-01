@@ -251,6 +251,7 @@ def _finding(m: dict, reading: Reading) -> Finding:
 HAZARD_DUE = timedelta(hours=1)
 HAZARD_PRIORITY = 0.9  # High
 HAZARD_REASON = "a hazard to people: due an hour from the report"
+SYSTEM = "system"  # Fuzer's own rule, as the history names it
 
 
 def hazard(conn, exception_id: int) -> bool:
@@ -267,10 +268,11 @@ def deadline(conn, exception_id: int, text: str | None = None) -> datetime | Non
     return row["first_seen"] + HAZARD_DUE if row and row["first_seen"] else None
 
 
-def hold_hour(conn, exception_id: int, item_id: int | None, by: str, text: str | None = None) -> bool:
+def hold_hour(conn, exception_id: int, item_id: int | None, text: str | None = None) -> bool:
     """Keep a hazard report's open case due at its `deadline`: a step that opened since (a dispatch, a take, the IOC's
     close once the field is back) gets the report's hour, not its role's SLA counted from now. A step already
-    escalated keeps what its escalation gave it. True when it moved a due date."""
+    escalated keeps what its escalation gave it. True when it moved a due date. The move is Fuzer's rule, whoever's
+    action opened the step: the history read "messages changed due" (tour I, I2)."""
     when = deadline(conn, exception_id, text)
     if when is None or not item_id:
         return False
@@ -284,11 +286,11 @@ def hold_hour(conn, exception_id: int, item_id: int | None, by: str, text: str |
         """, {"i": item_id, "w": when}).fetchone()
     if not off:
         return False
-    work.set_due(conn, item_id, by, when, HAZARD_REASON)
+    work.set_due(conn, item_id, SYSTEM, when, HAZARD_REASON)
     return True
 
 
-def hold_hours(conn, by: str = SOURCE) -> int:
+def hold_hours(conn) -> int:
     """Every open hazard report's case held to its report's hour (`hold_hour`), run by the work tick before it
     escalates, so one opened before this rule, or a step opened since, is due then and escalates once it passes
     (tour H3: gas smells sat in the operator queue 4.5 h, still "due in 4 h"). Returns how many moved."""
@@ -296,7 +298,7 @@ def hold_hours(conn, by: str = SOURCE) -> int:
         "select e.id, e.item_id, m.text from exception_record e join message m on m.exception_id = e.id "
         "where e.state = 'open' and e.type = %s and e.item_id is not null and e.joined_to is null",
         (MESSAGE_REPORT,)).fetchall()
-    return sum(hold_hour(conn, r["id"], r["item_id"], by, r["text"] or "") for r in rows)
+    return sum(hold_hour(conn, r["id"], r["item_id"], r["text"] or "") for r in rows)
 
 
 def _raise_case(conn, m: dict, reading: Reading, by: str) -> dict:
@@ -306,7 +308,7 @@ def _raise_case(conn, m: dict, reading: Reading, by: str) -> dict:
     ex = raise_exception(conn, MESSAGE_REPORT, m["id"], title(m["text"]), by, refs=reading.refs, source=SOURCE,
                          finding=_finding(m, reading), priority=HAZARD_PRIORITY if danger else None)
     if danger:
-        hold_hour(conn, ex["id"], ex.get("item_id"), by, m["text"])
+        hold_hour(conn, ex["id"], ex.get("item_id"), m["text"])
     return ex
 
 

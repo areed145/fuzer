@@ -48,9 +48,10 @@ export function findingSentence(finding: Finding, title: string, openedBy?: stri
   const stake = finding.value_usd != null && finding.value_usd > 0 ? ` ${money(finding.value_usd)} at stake.` : "";
   const sure = finding.confidence != null ? ` ${percent(finding.confidence)} confident.` : "";
   const who = reporter(finding, openedBy, source);
-  // a follow-up's close-out note is what it asks, so it is said with it (tour G, G20)
-  const left = finding.items.find((i) => i.label === "Left to do");
-  const todo = left ? ` Left to do: ${say(String(left.value)).replace(/[.\s]+$/, "")}.` : "";
+  // a follow-up's close-out note is what it asks, so it is said with it (tour G, G20), as the close-out's words: it says
+  // what was done too, so it is not "Left to do" (tour I, G20; "Left to do" is how one kept before reads)
+  const left = finding.items.find((i) => i.label === "Close-out note" || i.label === "Left to do");
+  const todo = left ? ` The close-out said: ${say(String(left.value)).replace(/[.\s]+$/, "")}.` : "";
   // a plan change a planner asked for was worked out, not found: no "A rule found this" on their own request (tour H15)
   const asked = ASKED.has(finding.detector);
   return `${asked ? "Worked out" : who ? `${who} reported this` : `${WHO[finding.origin]} found this`}${asked ? at.replace(/^ on /, " for ") : at}: ${what}${going ? (going.value ? ", still going" : ", now over") : ""}.${todo}${stake}${sure}`;
@@ -73,11 +74,12 @@ export function FindingEvidence({ finding, checks = true, openedBy, source }: {
           {finding.end ? <> to <time dateTime={finding.end}>{when(finding.end)}</time></> : null}</>],
         finding.confidence != null && ["Confidence", percent(finding.confidence)],
         finding.value_usd != null && ["Value at stake", money(finding.value_usd)],
-        ...finding.items.filter((item) => !(item.label === "Reported by" && who)).map((item) => [item.label, <Value item={item} />] as const),
+        ...finding.items.filter((item) => !(item.label === "Reported by" && who))
+          .map((item) => [item.label === "Left to do" ? "Close-out note" : item.label, <Value item={item} />] as const),
       ]} />
       {checks && finding.checks.length > 0 && <>
         <Heading level={4} small>Checks before the work</Heading>
-        <List as="ol" small>{finding.checks.map((c) => <li key={c}>{c}</li>)}</List>
+        <List as="ol" small>{finding.checks.map((c) => <li key={c}>{say(c)}</li>)}</List>
       </>}
     </div>
   );
@@ -98,7 +100,7 @@ export function CaseFindings({ sources, openedBy }: { sources?: CaseSource[]; op
   );
   return (
     <Card className="case-findings" title={reportedBy(all)}>
-      {all.map((x) => <Disclosure key={x.id} open className="evidence-item" label={<><strong>{x.label}</strong> from {detectorName(x.source ?? "unknown")}: {x.title}{" "}
+      {all.map((x) => <Disclosure key={x.id} open className="evidence-item" label={<><strong>{x.label}</strong> from {detectorName(x.source ?? "unknown")}: {say(x.title)}{" "}
           <Text small muted>· {when(x.first_seen)}{x.state !== "open" ? ` · ${x.state}` : ""}</Text></>}>
         <FindingEvidence finding={x.finding} />
       </Disclosure>)}

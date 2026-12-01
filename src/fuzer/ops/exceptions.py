@@ -822,7 +822,7 @@ def dispatch(conn, exception_id: int, by: str, to: str, reason: str | None = Non
     from . import messages
 
     # a hazard report stays due an hour from its report, whoever it goes to or takes it (tour G6, H3)
-    messages.hold_hour(conn, row["id"], row["item_id"], by)
+    messages.hold_hour(conn, row["id"], row["item_id"])
     if override:  # sent though not ready (P5.5): what blocked it and why it went anyway, on the case's history
         work.comment(conn, row["item_id"], by, f"Sent though not ready ({'; '.join(blockers or [])}). Why: {override}")
     events.publish(conn, "exception.dispatched", f"exception:{row['id']}", {**_payload(row, t), "to": to, "by": by,
@@ -1018,7 +1018,7 @@ def report(conn, exception_id: int, by: str, status: str, note: str | None = Non
                     work.return_to(conn, row["item_id"], by, IOC_QUEUE, back)
             from . import messages
 
-            messages.hold_hour(conn, row["id"], row["item_id"], by)  # back with the IOC, still the report's hour (H3)
+            messages.hold_hour(conn, row["id"], row["item_id"])  # back with the IOC, still the report's hour (H3)
     if status == "done":
         from . import plan
 

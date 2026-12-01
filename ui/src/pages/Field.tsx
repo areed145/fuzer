@@ -429,7 +429,8 @@ export function FieldJobCard({ job, person, onChange, onReported, onTaken }: {
           : `${waiting.length} reports waiting to send`}</Badge>}
       </Line>
       {job.moved_because && <Text as="p" small>Moved because {job.moved_because}</Text>}
-      {job.sent?.reason && <p className="field-sent"><strong>{job.sent.reason}</strong>
+      {/* what was asked reads as the pages write dates ("from 2026-11-30 13:10" in the queue, tour I, H9) */}
+      {job.sent?.reason && <p className="field-sent"><strong>{words(job.sent.reason)}</strong>
         {job.sent.by && <Text small muted> · sent by {personName(job.sent.by)}{job.sent.at ? ` ${when(job.sent.at)}` : ""}</Text>}</p>}
       {!!job.warnings?.length && <ul className="plain small field-warnings" aria-label="Before you start">
         {job.warnings.map((w) => <li key={w}><Badge tone="warn">check</Badge> {w}</li>)}</ul>}

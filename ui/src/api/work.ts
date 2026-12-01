@@ -1480,7 +1480,8 @@ export const workApi = {
     duplicate_of?: { item_id: number; title: string } | null;
     vocabulary: CloseoutVocabulary; repeats: { again: number; at: string }[]; equipment?: boolean;
     /** Work someone asked for: it closes as done as asked. */ asked?: boolean;
-    /** A message's case: one that only said what was done closes as log only. */ message?: boolean }>("GET", `/work/items/${id}/closeout`),
+    /** A message's case: one that only said what was done closes as log only. */ message?: boolean;
+    /** Closing it says what it was: false for a published report (the daily report, a handover). */ needed?: boolean }>("GET", `/work/items/${id}/closeout`),
   answerRecheck: (id: number, by: string, held: boolean, note?: string) =>
     request<CaseCloseout>("POST", `/work/items/${id}/recheck`, undefined, { by, held, note }),
   /** `item` is the case as the close-out left it (tour F12). */

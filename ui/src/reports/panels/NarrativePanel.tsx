@@ -18,9 +18,9 @@ import type { NarrativeResult, PanelProps } from "../spec";
 
 const STATUS_TONE: Record<string, Tone> = { published: "ok", "sent back": "warn", drafting: "warn", "needs a fix": "warn" };
 const STATUS_HELP: Record<string, string> = {
-  drafting: "the reporter agent is drafting it",
+  drafting: "Fuzer is drafting it",
   "awaiting review": "drafted; waiting for the ops lead to publish it or send it back",
-  "sent back": "the reviewer asked for changes; the reporter agent is redrafting it",
+  "sent back": "the reviewer asked for changes; Fuzer is redrafting it",
   published: "reviewed and published",
   "needs a fix": "a step failed and needs someone to fix it",
   "no review": "no review case (drafted before reviews, or closed by hand)",

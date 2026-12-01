@@ -255,7 +255,10 @@ role's queue with the role's SLA and escalation (#509); the rest wait for the IO
   fire, smoke) opens High priority and due an hour from its report, and every later step keeps that hour: the
   dispatch, the take and the IOC's close once the field is back (`messages.hold_hour`; the work tick holds every open
   one to it, `messages.hold_hours`, so one reported earlier is held too). Past the hour its step is overdue and
-  escalates, staying in its own queue, and it leads the ops lead's My work wherever it waits. The field's queue marks
+  escalates, staying in its own queue, and it leads the ops lead's My work wherever it waits. Its history says the due
+  change is Fuzer's and the escalation names that hour, not the role's SLA ("Field check was due Dec 1, 12:43 PM (a
+  hazard to people: due an hour from the report)", tour I, I2); any due date set on a case is said that way when its
+  step escalates. Every agent on a case reads as Fuzer, never by its name (tour I, H9). The field's queue marks
   it High, and its Options say it is done by the hour with a high risk of waiting. Until it is sent it leads the IOC's
   My work, ahead of every other case waiting to be dispatched (`waiting_on_you.first` on `GET /work/counts`). A report added with **Add to that job** is part of what the field is asked
   ("Also reported: …").
@@ -297,6 +300,8 @@ role's queue with the role's SLA and escalation (#509); the rest wait for the IO
   with no process says who holds it under Waiting on.
 - **A close shows its close-out at once.** The page reads the close-out again as the case closes, whichever action
   closed it, and a plan change's approval records it as done as asked, so neither asks for **What it was** (tour G2).
+  A published report (the daily report, a shift's handover) asks for no close-out at all and is never counted as
+  missing one (`ops.disposition.needed`, tour I, I1).
 - **Only what was chosen is saved.** An outcome belongs to a real problem: a false alarm, duplicate, data problem or
   log only saves none, whatever the hidden Outcome held. The field's "no leak or damage found" reads as nothing found,
   so the form pre-fills False alarm, not "A real problem / Fixed". A case opened again as a repeat opens its event

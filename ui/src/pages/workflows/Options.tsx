@@ -5,9 +5,9 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api, type CaseNow, type CaseOption, type CaseOptions } from "../../api";
 import { estimate, money, twoFigures, when } from "../../format";
 import { Status, notifyChanged, useAction, useAsync } from "../../lib";
-import { ActionStatus, Badge, Button, Card, Field, Input, Line, Notice, Select, Text, type Tone } from "../../ui";
+import { ActionStatus, Badge, Button, Card, Field, Input, Line, Notice, Select, Text, Textarea, type Tone } from "../../ui";
 import { person as personName, queue, say } from "../../wording";
-import { caseHref, onTheTeam } from "./shared";
+import { caseHref, dueWords, onTheTeam } from "./shared";
 
 const RISK: Record<string, Tone> = { Low: "ok", Medium: "warn", High: "danger" };
 /** What the button does, said as the act. */
@@ -193,9 +193,11 @@ function ChoiceForm({ opt, busy, onChoose }: {
           {field.map((p) => <option key={p.name} value={p.name}>{p.display_name || p.name}
             {p.away_until && new Date(p.away_until) > new Date() ? " (away)" : ` · holds ${p.holding ?? 0}`}</option>)}
         </Select></Field>
+        {/* the whole ask shows, on a phone too, and the time picked reads as the pages write times, whatever the
+            browser's own picker shows ("mm/dd/yyyy", tour I, I10) */}
         <Field label="What to check or do (they see this)" width="full">
-          <Input width="full" value={ask} onChange={(e) => setAsk(e.target.value)} /></Field>
-        <Field label="Wanted back by" width="full">
+          <Textarea width="full" rows={3} value={ask} onChange={(e) => setAsk(e.target.value)} /></Field>
+        <Field label="Wanted back by" width="full" hint={dueWords(due)}>
           <Input width="full" type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} /></Field>
         <Field label="Priority" width="full"><Select width="full" value={priority} onChange={(e) => setPriority(e.target.value)}>
           {PRIORITY.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select></Field>

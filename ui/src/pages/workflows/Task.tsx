@@ -84,7 +84,7 @@ export function StepActions({ id, demo = false, send = true, complete: completes
         canMerge={waiting && operate && !demo} onMerged={refresh} />}
       {kept && !demo ? <Notice>Done on this phone, waiting to send. The case moves on when the signal
         returns and the server has it.</Notice> : demo && !operate ? <Text as="p" small>Read-only. Changes need operate access and the step's workflow role.</Text> : !waiting ? null
-        : t.kind === "agent" ? <Text as="p" small>The {personName(`agent:${t.role}`)} has this step. Send it to a person to take it over.</Text>
+        : t.kind === "agent" ? <Text as="p" small>{personName(`agent:${t.role}`)} has this step. Send it to a person to take it over.</Text>
         : <>
           <div className="actions">
             {!t.assignee && (demo ? <ConfirmAction label="take this step" busy={!!a.busy} disabled={completion !== null}

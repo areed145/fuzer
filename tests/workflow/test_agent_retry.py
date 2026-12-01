@@ -36,5 +36,5 @@ def test_a_kept_error_reads_in_one_plain_line():
     assert retry.plain("KeyError: 'draft'") == retry.plain("refused: agents can't set triage") == retry.FAILED
     capped = "agent spend on this case reached its cap: $1.20 of $1.00 (setting agents.case_cap_usd)"
     assert retry.plain(capped) == capped and retry.plain(None) is None
-    assert retry.reason(f"agent reporter failed 3 times; last error: {raw}") == "the agent failed 3 times"
+    assert retry.reason(f"agent reporter failed 3 times; last error: {raw}") == "Fuzer could not do it in 3 tries"
     assert retry.reason("Back from the field: done") == "Back from the field: done"

@@ -365,7 +365,7 @@ test("a report waiting on an agent no worker has claimed says the agent worker m
   assert.equal(await note.getByRole("link", { name: "application settings" }).count(), 1);
   current = report(false, 90);  // a worker holds it: just drafting
   await page.reload();
-  await page.getByText("the reporter agent is drafting it", { exact: false }).waitFor();
+  await page.getByText("Fuzer is drafting it", { exact: false }).waitFor();
   // The reload shows the answer kept from before at once, then the fresh one (stale-while-revalidate).
   await page.getByRole("note").filter({ hasText: "Waiting for an agent worker" }).waitFor({ state: "detached" });
 });
@@ -1112,10 +1112,15 @@ for (const [size, viewport] of [["phone", { width: 390, height: 844 }], ["iPad l
     assert.ok(opened && opened.y + opened.height <= viewport.height, `the form's button is in view once opened (H13, ${opened?.y})`);
     await form.getByLabel("Send to").selectOption("kai");
     await form.getByLabel("What to check or do (they see this)").fill("Walk down PTW-30015 isolations before the valve is touched");
-    assert.equal(await form.locator("input, select").count(), 5, "who, what, when, priority and one why");
+    assert.equal(await form.locator("input, select, textarea").count(), 5, "who, what, when, priority and one why");
+    // P5.33a (tour I, I10): the ask is a box of several lines, and the time picked reads as the pages write times
+    assert.equal(await form.locator("textarea").getAttribute("rows"), "3");
+    await form.getByLabel("Wanted back by").fill("2026-12-01T13:43");
+    await form.getByText(/^Dec 1(, 2026)?, 1:43 PM$/).waitFor();
+    await form.getByLabel("Wanted back by").fill("");
     assert.equal(await form.getByText("Why", { exact: false }).count(), 1, "one why box");
     const edge = await option.boundingBox();
-    for (const box of await form.locator("input, select, .ui-button").evaluateAll((els) => els.map((e) => {
+    for (const box of await form.locator("input, select, textarea, .ui-button").evaluateAll((els) => els.map((e) => {
       const r = e.getBoundingClientRect(); return { left: r.left, right: r.right };
     }))) assert.ok(box.left >= edge.x - 1 && box.right <= edge.x + edge.width + 1, `a field runs out of its card (${JSON.stringify(box)} in ${edge.x}+${edge.width})`);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "no sideways scroll");
@@ -5842,8 +5847,9 @@ test("P5.29e a case names a hyphenated agent in words and says opened by only fo
   for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
     await page.setViewportSize(viewport);
     await page.goto(`${url}/#/cases/7`);
-    await page.getByText("Maintenance integrity agent").first().waitFor();
-    assert.doesNotMatch(await page.locator("main").innerText(), /agent:|maintenance-integrity/);
+    await page.locator(".timeline").getByText("Fuzer").first().waitFor();
+    // P5.33a (tour I, H9): no agent's name either
+    assert.doesNotMatch(await page.locator("main").innerText(), /agent:|maintenance-integrity|integrity agent/i);
     assert.doesNotMatch(await page.locator(".case-head").innerText(), /opened by|stewardship/, "a job's key is not who opened it");
     // P5.30d (tour F, C8): History says it plainly: no job key opening it, no engine process starting, no "workflow completed:"
     const history = await page.locator(".timeline").innerText();
@@ -13258,7 +13264,7 @@ for (const [size, viewport] of PHONE_DESK) {
         { id: 2, kind: "agent_failed", actor: "agent:reporter", element: "draft", at: "2026-12-01T07:01:20Z",
           data: { error: "the model could not be reached", attempt: 1, retry_at: "2026-12-01T07:02:20Z" } },
         { id: 3, kind: "handed_off", actor: "agent:reporter", element: "draft", at: "2026-12-01T07:05:00Z",
-          data: { from: "agent:reporter", to: "role:ops_lead", reason: "the agent failed 3 times" } },
+          data: { from: "agent:reporter", to: "role:ops_lead", reason: "Fuzer could not do it in 3 tries" } },
         { id: 4, kind: "step_started", actor: "system", element: "check", at: "2026-12-01T07:06:00Z",
           data: { agent: "field-operations-facilities" } }] };
     const retried = [];
@@ -13271,10 +13277,12 @@ for (const [size, viewport] of PHONE_DESK) {
     await page.goto(`${url}/#/cases/1720`);
     const next = page.locator(".case-next");
     await next.getByText("Draft report failed.", { exact: true }).waitFor();
-    // the agent step's holder reads in words (tour H9: "with field-operations-facilities agent")
-    await next.getByText("with Field operations facilities agent").waitFor();
+    // the agent step's holder reads in words (tour H9: "with field-operations-facilities agent"), and as Fuzer, never
+    // an agent's name (tour I, H9: "with Field operations facilities agent", "Reporter agent")
+    await next.getByText("with Fuzer").waitFor();
     const text = await page.locator("main").innerText();
     assert.doesNotMatch(text, /field-operations-facilities|SRE agent|worker|srv-|try \d|401|x-api-key|could not be reached/);
+    assert.doesNotMatch(text, /facilities agent|Reporter agent|the agent/i, text);
     await page.locator(".timeline").getByText("failed, retrying").first().waitFor();
     await next.getByRole("button", { name: "Try again" }).click();
     for (let i = 0; i < 20 && !retried.length; i++) await new Promise((r) => setTimeout(r, 50));
@@ -13641,5 +13649,49 @@ for (const [size, viewport] of [["phone", { width: 390, height: 844 }], ["deskto
     assert.equal(await page.getByText("kept with no case").count(), 0);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     assert.deepEqual(errors, []);
+  });
+}
+
+// P5.33a (#1451, tour I): a published daily report asked "Close-out missing … What it was" (I1); a follow-up called its
+// close-out's whole note "Left to do" (G20); several reports listed a title with "2026-11-27 04:45" and an agent's name
+// (H9).
+for (const [size, viewport] of PHONE_DESK) {
+  test(`P5.33a a report asks for no close-out and a case reads for people (${size})`, async () => {
+    await page.setViewportSize(viewport);
+    await page.addInitScript(() => localStorage.setItem("fuzer.reviewer", "riley"));
+    const vocabulary = { dispositions: { real: "A real problem", false_alarm: "False alarm" }, outcomes: {}, failure_modes: {},
+      mechanisms: {}, causes: {}, activities: {} };
+    const y = new Date().getFullYear();
+    const finding = (items) => ({ detector: "test", origin: "external", origin_label: "Reported by", method: null, standard: null,
+      start: null, end: null, confidence: null, items, checks: [], subjects: [], value_usd: null });
+    const source = (id, title, items = []) => ({ id, type: "follow_up", key: `k${id}`, title, source: "sre", state: "open",
+      value_usd: null, first_seen: "2026-11-27T04:45:00Z", last_seen: "2026-11-27T04:45:00Z", joined_to: null, subjects: [],
+      label: "Compressor trip", finding: finding(items) });
+    await page.route("**/work/items/1720", (route) => route.fulfill({ json: { ...demoTask.item, id: 1720,
+      title: "Daily operations report", type: "daily_report", state: "done", closed_at: "2026-12-01T09:35:00Z", processes: [],
+      events: [] } }));
+    await page.route("**/work/items/1720/closeout", (route) => route.fulfill({ json: { item_id: 1720, record: null, vocabulary,
+      repeats: [], equipment: false, asked: false, needed: false, suggestion: {} } }));
+    await page.goto(`${url}/#/cases/1720`);
+    await page.getByRole("heading", { name: "Daily operations report" }).first().waitFor();
+    await page.waitForLoadState("networkidle");
+    assert.doesNotMatch(await page.locator("main").innerText(), /Close-out missing|What it was/);
+
+    await page.route("**/work/items/1774", (route) => route.fulfill({ json: { ...demoTask.item, id: 1774,
+      title: "Follow-up: gas at the test separator drain", type: "follow_up", state: "open", closed_at: null, processes: [],
+      events: [{ id: 1, kind: "commented", actor: "agent:maintenance-integrity", element: null, at: "2026-12-01T11:00:00Z",
+        data: { text: "Lube oil pressure trending down" } }],
+      sources: [source(5, "Follow-up: gas at the test separator drain", [
+        { label: "Reported by", kind: "text", value: "user:demo" },
+        { label: "Close-out note", kind: "text", value: "Gland was leaking; tightened to 0 percent. Packing is worn: replace it." }]),
+      source(6, `Train from 20-V-2101A tripped ${y}-11-27 04:45`)] } }));
+    await page.route("**/work/items/1774/closeout", (route) => route.fulfill({ json: { item_id: 1774, record: null, vocabulary,
+      repeats: [], equipment: false, asked: false, needed: true, suggestion: {} } }));
+    await page.goto(`${url}/#/cases/1774`);
+    const found = page.locator(".case-findings");
+    await found.getByText("tripped Nov 27, 4:45 AM").first().waitFor();
+    const text = await page.locator("main").innerText();
+    assert.doesNotMatch(text, /Left to do|\d{4}-\d{2}-\d{2} \d{2}:\d{2}|Maintenance integrity agent/, text);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   });
 }

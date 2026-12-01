@@ -582,6 +582,14 @@ def test_a_gas_smell_is_due_an_hour_from_its_report_at_every_step_and_escalates_
                         "and kind = 'user'", (old["item_id"],)).fetchone()
     assert step["role"] == "operator" and step["escalated_at"] is not None, step  # escalated, still the field's
     assert step["due_at"] <= datetime.now(UTC) - timedelta(minutes=59)
+    # the history names the deadline missed and Fuzer, not the role's 8 h and "messages" (tour I, I2)
+    up = conn.execute("select data from work_event where item_id = %s and kind = 'escalated' order by id desc limit 1",
+                      (old["item_id"],)).fetchone()["data"]
+    assert up["due_why"] == messages.HAZARD_REASON and "within" not in up["why"], up
+    assert messages.HAZARD_REASON in up["why"]
+    actors = {r["actor"] for r in conn.execute("select actor from work_event where item_id = %s and kind = "
+                                                "'item_changed'", (old["item_id"],))}
+    assert actors == {"system"}, actors
     waiting = worklist.figures(conn, "ivy")["waiting_on_you"]
     first = [r["item_id"] for r in waiting["first"]]
     assert old["item_id"] in first, first

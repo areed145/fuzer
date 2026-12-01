@@ -53,6 +53,8 @@ export function CaseCloseoutCard({ itemId, person, closed, readOnly, reload, sta
       </Card>
     );
   }
+  // a published report (the daily report, a handover) closes with what it published, not a close-out (tour I, I1)
+  if (form.data.needed === false) return null;
   if (readOnly) return closed ? <Text as="p" small muted>Close-out missing.</Text> : null;
   // work someone asked for is finished, not closed out as a problem (the glossary's Finish)
   if (!closed && !open) return <Button variant="primary" onClick={() => setOpen(true)}>{form.data.asked ? "Finish" : "Close out"}</Button>;
