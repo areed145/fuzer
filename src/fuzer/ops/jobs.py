@@ -391,9 +391,11 @@ def in_each_project(context: dg.OpExecutionContext, fuzer: Fuzer, work) -> None:
 def work_tick_op(context: dg.OpExecutionContext, fuzer: Fuzer) -> None:
     from ..core import events, exceptions
     from ..workflow import engine
-    from . import handover, rounds, sample_crew
+    from . import handover, messages, rounds, sample_crew
 
     def work(conn, say) -> None:
+        if held := messages.hold_hours(conn):  # a hazard report's steps are due its report's hour, then escalate (H3)
+            say(f"hazard reports held to their hour: {held}")
         say(f"work tick: {engine.tick(conn)}")
         closed = exceptions.reconcile(conn)
         conn.commit()

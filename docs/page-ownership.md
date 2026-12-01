@@ -67,10 +67,13 @@ field, Back from the field, All open, In progress, Ranked by value, Closed) are 
 to them.
 My work (#503, `#/inbox`) is one person's page, the same at every width: the shift handover banner for the incoming
 lead, the field jobs sent to them and waiting in their queues (the former
-My jobs page; `#/field` redirects here), their assigned steps and their queues' unclaimed steps. The steps are one list,
-escalated first, with chips for All, Assigned to you, Unclaimed in your roles and Escalated (`?show=`). Unfiltered, All,
-Assigned to you and Unclaimed are the server's counts (`/work/counts`, `waiting_on_you`): the last two add up to All, and
-with To dispatch, which opens the List filtered to those cases, they make the Work badge. A case opened from My work keeps
+My jobs page; `#/field` redirects here), their assigned steps and their queues' unclaimed steps. The steps are one list
+with one filter (words in a case's title, step or kind): for an ops lead every case waiting to be dispatched leads it,
+hazard reports first (`waiting_on_you.first`), then what is back from the field, what is due within the day, what is
+escalated and the rest, most urgent first; chips for All, Assigned to you, Unclaimed in your roles and Escalated
+(`?show=`). Unfiltered, the chips are the server's counts (`/work/counts`, `waiting_on_you`): All is the Work badge
+(`total`), which To dispatch, Assigned to you, Unclaimed and any hazard report past its hour make up; To dispatch opens
+the List filtered to those cases. A case opened from My work keeps
 My work lit in Work's tabs; opened from anywhere else it lights the List. What changed on
 their work lately is Home's Needs you, not a second list here; a field operator still reads it beside their jobs. The rest of the consolidation is planned in #501.
 Settings contains Application settings, configure-visible Users, Routing and external Docs. Sources retains

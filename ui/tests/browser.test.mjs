@@ -1105,8 +1105,11 @@ for (const [size, viewport] of [["phone", { width: 390, height: 844 }], ["iPad l
     await page.reload();
     const card = page.getByLabel("Options");
     const option = card.locator(".case-option").filter({ hasText: "Dispatch now" });
-    await option.getByRole("button", { name: "Dispatch now…" }).click();
+    // the same Choose who… as on a case where dispatch is recommended (tour H13: "Dispatch now…" here)
+    await option.getByRole("button", { name: "Choose who…" }).click();
     const form = option.locator(".case-option-form");
+    const opened = await form.getByRole("button", { name: "Dispatch now", exact: true }).boundingBox();
+    assert.ok(opened && opened.y + opened.height <= viewport.height, `the form's button is in view once opened (H13, ${opened?.y})`);
     await form.getByLabel("Send to").selectOption("kai");
     await form.getByLabel("What to check or do (they see this)").fill("Walk down PTW-30015 isolations before the valve is touched");
     assert.equal(await form.locator("input, select").count(), 5, "who, what, when, priority and one why");
@@ -4722,7 +4725,7 @@ test("an ops lead's phone My work has its chips and the waiting list first (P5.2
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${url}/#/inbox`);
   const chips = page.getByRole("navigation", { name: "Show in my work" });
-  await chips.getByRole("button", { name: "All 1" }).waitFor();
+  await chips.getByRole("button", { name: "All 3" }).waitFor();  // the Work badge's count (H8)
   assert.ok(await chips.isVisible(), "the chips show on a phone");
   await chips.getByRole("link", { name: "To dispatch 2" }).waitFor();
   const waiting = await page.locator("main .work-title").first().boundingBox();
@@ -5628,8 +5631,8 @@ test("My work reads the same counts as the Work badge and Home, never its own co
   await page.goto(`${url}/#/inbox?steps=1`);
   const chips = page.getByRole("navigation", { name: "Show in my work" });
   await chips.waitFor();
-  // All is Home's My work (waiting on you less what waits for dispatch); To dispatch and overdue are the server's too
-  await chips.getByRole("button", { name: "All 5" }).waitFor();
+  // All is the Work badge (tour H8: badge 70, All 65); To dispatch and overdue are the server's too
+  await chips.getByRole("button", { name: "All 8" }).waitFor();
   await chips.getByRole("link", { name: "To dispatch 3" }).waitFor();
   await page.getByText(". 2 overdue", { exact: false }).waitFor();
 });
@@ -12107,8 +12110,8 @@ for (const [size, viewport] of PHONE_DESK) {
       { total: 9, overdue: 0, to_dispatch: 4, my_work: 5, assigned: 2, unclaimed: 3 }) }));
     await page.goto(`${url}/#/inbox`);
     const chips = page.getByRole("navigation", { name: "Show in my work" });
-    await chips.getByRole("button", { name: "All 5" }).waitFor();
-    // Assigned and Unclaimed add up to All; with To dispatch they make the Work badge (9)
+    await chips.getByRole("button", { name: "All 9" }).waitFor();
+    // All is the Work badge (9): To dispatch, Assigned and Unclaimed make it up (tour H8)
     await chips.getByRole("button", { name: "Assigned to you 2" }).waitFor();
     await chips.getByRole("button", { name: "Unclaimed in your roles 3" }).waitFor();
     const toDispatch = chips.getByRole("link", { name: "To dispatch 4" });
@@ -13391,29 +13394,71 @@ for (const [size, viewport] of PHONE_DESK) {
     assert.deepEqual(errors, []);
   });
 
-  test(`P5.31b an undispatched gas smell leads My work, not only a count behind To dispatch (${size})`, async () => {
+  test(`P5.32b My work lists every case To dispatch first, then what is back from the field, under one count (${size})`, async () => {
     await page.setViewportSize(viewport);
     await page.addInitScript(() => localStorage.setItem("fuzer.reviewer", "ann"));
+    const soon = new Date(Date.now() + 3 * 3600_000).toISOString();
     const inbox = { person: "ann", roles: ["ops_lead"], mine: [{ ...homeRow(1), bulk: [] }],
-      queue: [{ ...homeRow(2), bulk: [], escalated_at: "2026-11-12T06:00:00Z" }], counts: { mine: { total: 1 }, queue: { total: 1 } } };
-    const smell = { ...homeRow(9), task_id: null, kind: "item", name: "To dispatch", requires_human: false, role: null,
-      item_id: 1681, type: "message_report", title: "Gas smell by the 10-V-2003 drain", priority: 0.9, subjects: [], bulk: [] };
+      queue: [{ ...homeRow(2), bulk: [], escalated_at: "2026-11-12T06:00:00Z", due_at: "2026-11-15T06:00:00Z", overdue: true },
+        { ...homeRow(3), bulk: [], due_at: soon }, { ...homeRow(4), bulk: [] }],
+      counts: { mine: { total: 1 }, queue: { total: 3 } } };
+    const waits = (i, title, extra = {}) => ({ ...homeRow(i), task_id: null, kind: "item", name: "To dispatch", requires_human: false,
+      role: null, item_id: 1600 + i, type: "message_report", title, subjects: [], bulk: [], ...extra });
+    const smell = waits(81, "Gas smell by the 10-V-2003 drain", { priority: 0.9 });
+    const drip = waits(82, "Small drip from a drain valve on 10-LT-2004");
     await page.route("**/work/inbox?*", (route) => route.fulfill({ json: inbox }));
-    await page.route("**/work/counts?*", (route) => route.fulfill({ json: { open: 3, overdue: 0,
-      stages: { dispatch: 2, planned: 0, field: 0, back: 0, desk: 2 },
-      waiting_on_you: { total: 4, overdue: 0, to_dispatch: 2, my_work: 2, assigned: 1, unclaimed: 1, safety: [smell] } } }));
+    await page.route("**/work/counts?*", (route) => route.fulfill({ json: { open: 6, overdue: 1,
+      stages: { dispatch: 2, planned: 0, field: 0, back: 1, desk: 3 },
+      waiting_on_you: { total: 6, overdue: 1, to_dispatch: 2, my_work: 4, assigned: 1, unclaimed: 3, first: [smell, drip], back: [104] } } }));
     await page.goto(`${url}/#/inbox?steps=1`);
     const chips = page.getByRole("navigation", { name: "Show in my work" });
-    await chips.getByRole("button", { name: "All 3" }).waitFor();  // the count is the list it opens
+    await chips.getByRole("button", { name: "All 6" }).waitFor();  // the Work badge's count, not 5 of its 6 (H8)
     await chips.getByRole("link", { name: "To dispatch 2" }).waitFor();
     await page.locator("main .work-title").first().waitFor();
-    const titles = await page.locator("main .work-title").allInnerTexts();
-    assert.deepEqual(titles, ["Gas smell by the 10-V-2003 drain", "Check separator level 2", "Check separator level 1"],
-      "the gas smell leads, ahead of even an escalated row (G6)");
+    assert.deepEqual(await page.locator("main .work-title").allInnerTexts(), ["Gas smell by the 10-V-2003 drain",
+      "Small drip from a drain valve on 10-LT-2004", "Check separator level 4", "Check separator level 3",
+      "Check separator level 2", "Check separator level 1"],
+      "to dispatch, back from the field, due soon, then a fortnight-old escalation (H8)");
     assert.match(await page.locator("main a.work-title").first().getAttribute("href"), /cases\/1681$/);
-    // a chip that picks part of the list leaves it out: it is no one's yet, it waits to be sent
+    assert.equal(await page.getByRole("combobox", { name: "Filter my work by case type" }).count(), 0, "one filter");
+    // a chip that picks part of the list leaves them out: they are no one's yet, they wait to be sent
     await chips.getByRole("button", { name: /^Assigned to you/ }).click();
     assert.deepEqual(await page.locator("main .work-title").allInnerTexts(), ["Check separator level 1"]);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    assert.deepEqual(errors, []);
+  });
+
+  test(`P5.32b a gas smell in the field queue is marked High, and Choose who starts with what was reported (${size})`, async () => {
+    await page.setViewportSize(viewport);
+    await page.addInitScript(() => localStorage.setItem("fuzer.reviewer", "femi"));
+    await page.route("**/work/inbox?*", (route) => route.fulfill({ json: { person: "femi", roles: ["operator"], mine: [], queue: [],
+      counts: { mine: { total: 0 }, queue: { total: 0 } } } }));
+    const finding = { detector: "test", origin: "external", origin_label: "Reported by", method: null, standard: null, start: null,
+      end: null, confidence: null, items: [], checks: [], subjects: [], value_usd: null };
+    const fieldJob = () => ({ key: "k", source: "messages", state: "open", value_usd: null, subjects: [], unmatched: [],
+      raised_count: 1, first_seen: "2026-12-01T04:41:00Z", last_seen: "2026-12-01T04:41:00Z", evidence: {}, finding,
+      history: [], label: "Reported in a message", role: "operator", assets: [], assignee: null });
+    await page.route("**/exceptions/field?*", (route) => route.fulfill({ json: { person: "femi", jobs: [
+      { ...fieldJob(), id: 1681, item_id: 2681, title: "Gas smell by the 10-V-2003 drain", type: "message_report", priority: 0.9,
+        queued: true, sent: null, field: [], due: new Date(Date.now() - 3600_000).toISOString() },
+      { ...fieldJob(), id: 1682, item_id: 2682, title: "Handrail loose on the stairs", type: "message_report", priority: 0.3,
+        queued: true, sent: null, field: [] }], coming_up: [] } }));
+    await page.goto(`${url}/#/inbox`);
+    const smell = page.locator(".field-job").filter({ hasText: "Gas smell by the 10-V-2003 drain" });
+    await smell.getByText("High", { exact: true }).waitFor();
+    assert.equal(await page.locator(".field-job").filter({ hasText: "Handrail loose" }).getByText("High", { exact: true }).count(), 0);
+    // Options on a gas smell: Choose who… opens with the message as the ask, ready to edit
+    const said = "Strong smell of gas near the glycol regeneration skid, east side";
+    await page.route("**/work/items/21", (route) => route.fulfill({ json: { id: 21, title: said, type: "message_report",
+      state: "open", subjects: [], created_by: "messages", created_at: "2026-12-01T09:03:00Z", events: [], processes: [],
+      payload: { exception_id: 7 } } }));
+    await page.route("**/work/people", (route) => route.fulfill({ json: [{ name: "kai", roles: ["operator"], holding: 0 }] }));
+    await page.route("**/work/items/21/options", (route) => route.fulfill({ json: caseOptions({ type: "message_report", loss: null,
+      options: caseOptions().options.map((o) => o.key === "dispatch" ? { ...o, ask: said, risk: { level: "High", why: "gas smell reported" } } : o) }) }));
+    await page.goto(`${url}/#/cases/21`);
+    const option = page.getByLabel("Options").locator(".case-option").filter({ hasText: "Dispatch now" });
+    await option.getByRole("button", { name: "Choose who…" }).click();
+    assert.equal(await option.getByLabel("What to check or do (they see this)").inputValue(), said);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     assert.deepEqual(errors, []);
   });
@@ -13517,3 +13562,28 @@ for (const [size, viewport] of PHONE_DESK) {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   });
 }
+
+// P5.32b (tour H8): on an iPhone 14 the ops lead's first My work row started at y 584 of 664, half under the bottom bar.
+test("P5.32b the ops lead's first My work row is above the fold on a phone, under a handover banner", async () => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await page.addInitScript(() => localStorage.setItem("fuzer.reviewer", "ann"));
+  const smell = { ...homeRow(9), task_id: null, kind: "item", name: "To dispatch", requires_human: false, role: null, item_id: 1724,
+    type: "message_report", title: "Strong smell of gas near the glycol regeneration skid, east side", priority: 0.9,
+    due_at: new Date(Date.now() + 58 * 60_000).toISOString(), subjects: [], bulk: [] };
+  await page.route("**/work/inbox?*", (route) => route.fulfill({ json: { person: "ann", roles: ["ops_lead"],
+    mine: [], queue: [{ ...homeRow(2), bulk: [] }], counts: { mine: { total: 0 }, queue: { total: 1 } } } }));
+  await page.route("**/work/counts?*", (route) => route.fulfill({ json: { open: 2, overdue: 0,
+    stages: { dispatch: 1, planned: 0, field: 0, back: 0, desk: 1 },
+    waiting_on_you: { total: 2, overdue: 0, to_dispatch: 1, my_work: 1, assigned: 0, unclaimed: 1, first: [smell], back: [] } } }));
+  await page.route("**/handovers", (route) => route.fulfill({ json: [{ id: 7, shift_start: "2026-11-30T18:00:00Z",
+    shift_end: "2026-12-01T06:00:00Z", state: "drafted", status: "ready", notes_by: "user:demo", acknowledged_by: null,
+    acknowledged_at: null, item_id: 70, lines: 145 }] }));
+  await page.goto(`${url}/#/inbox`);
+  await page.getByText("Shift handover ready", { exact: false }).waitFor();
+  const row = page.locator("main tr").filter({ hasText: smell.title });
+  await row.waitFor();
+  const box = await row.boundingBox();
+  const fold = (await page.getByRole("navigation", { name: "Quick" }).boundingBox()).y;
+  assert.ok(box.y + Math.min(box.height, 80) <= fold, `the first row's title and due sit above the fold (${box.y}, fold ${fold})`);
+  assert.deepEqual(errors, []);
+});

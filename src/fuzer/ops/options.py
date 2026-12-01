@@ -21,7 +21,8 @@ Read from what Fuzer already has, never from equipment type:
     the risk of waiting     from the record only: its assets' ABC criticality (with its priority), or a hazard it
                             reports (gas, H2S, fire: messages.HAZARD) or its type carries (safety, HSE), which never reads low. Neither
                             on record: no risk word, and the criticality is named as not known (#1365)
-    when it is done         dispatch now: the operator queue's time to respond (its SLA); the next visit: a field
+    when it is done         dispatch now: the operator queue's time to respond (its SLA), for a hazard report no
+                            later than its report's hour (messages.deadline); the next visit: a field
                             operator already sent to or on site at the same asset (#1365), else a plan item on its
                             equipment (its assets or what they are part of, short of the area) under way or starting
                             within `options.window_days`; shelve: until the next
@@ -280,10 +281,12 @@ def _no_shelf(conn, row: dict, now: dict | None, behind: dict | None) -> str | N
     return f"{what} with {said} behind it"
 
 
-def _base(priority: float | None, crit: str | None, hazard: str | None = None) -> dict | None:
+def _base(priority: float | None, crit: str | None, hazard: str | None = None, urgent: bool = False) -> dict | None:
     """The risk of the condition itself, 0 low to 2 high, and the least it can be: its priority (a 0-1 score, or SAP
     1-4 stored as 5 minus it) and its criticality, whichever is higher; a hazard to people is high and never reads
-    low however short the wait. None when nothing on record backs a risk word: no criticality and no hazard (#1365)."""
+    low however short the wait, and a hazard report due within the hour of its report (`urgent`) reads high whatever
+    the wait (tour H13: "Risk medium" on a gas smell due in the hour). None when nothing on record backs a risk word:
+    no criticality and no hazard (#1365)."""
     if not crit and not hazard:
         return None
     p = 0
@@ -296,7 +299,7 @@ def _base(priority: float | None, crit: str | None, hazard: str | None = None) -
         else:  # a value in USD
             p = 2 if priority >= 10000 else 1 if priority >= 1000 else 0
     c = {"A": 2, "B": 1, "C": 0}.get(crit or "", 0)
-    return {"level": 2 if hazard else max(p, c), "floor": 1 if hazard else 0, "hazard": hazard}
+    return {"level": 2 if hazard else max(p, c), "floor": (2 if urgent else 1) if hazard else 0, "hazard": hazard}
 
 
 def _risk(base: dict | None, hours: float, crit: str | None, behind: dict | None) -> dict | None:
@@ -537,24 +540,33 @@ def for_exception(conn, exception_id: int, at: datetime | None = None, viewer: l
     crit = _criticality(conn, list(row["subjects"] or []))
     if not crit:
         unknown.append("criticality: not assessed on its assets")
-    base = _base(row["case_priority"] or row["priority"], crit, _hazard(conn, row))
+    from . import messages
+
+    due = messages.deadline(conn, row["id"])  # a hazard report: due an hour from its report, at every step (H3)
+    base = _base(row["case_priority"] or row["priority"], crit, _hazard(conn, row), urgent=due is not None)
     options = []
     days = int(settings.get(conn, "options.window_days"))
     visit = _visit(conn, row, at, days)
 
     # dispatch now
     respond = _hours(conn, "operator", 4.0)
+    basis = f"the operator queue answers within {respond:g} h (its SLA)"
+    done_by = at + timedelta(hours=respond)
+    if due is not None:  # done by the report's hour, not the queue's SLA (tour H13: "Done by 12:04 PM" at 9:04)
+        done_by = max(at, min(done_by, due))
+        respond = round((done_by - at).total_seconds() / 3600, 2)
+        basis = "a hazard to people is due an hour from its report"
     ready = _beside(readiness.check(conn, list(row["subjects"] or []), row["id"],
                                     to=f"role:{readiness.OPERATOR}"), visit)
     clashes = next((c["blockers"] for c in ready["checks"] if c["check"] == "simops"), [])
     notes = [c["note"] for c in ready["checks"] if not c.get("checked") and c.get("note")]
     options.append({
-        "key": "dispatch", "label": "Dispatch now", "detail": "to a field operator",
-        "hours": respond, "by": (at + timedelta(hours=respond)).isoformat(),
+        "key": "dispatch", "label": "Dispatch now", "detail": "to a field operator", "ask": _ask(conn, row["id"]),
+        "hours": respond, "by": done_by.isoformat(),
         "deferred": _deferred(now, respond, prices), "risk": _risk(base, respond, crit, behind),
         "ready": ready["ready"], "blockers": [b for b in ready["blockers"] if b not in clashes],
         "warnings": ready["warnings"], "unchecked": notes, "unknown": ready["unknown"], "clashes": clashes, "available": True,
-        "basis": f"the operator queue answers within {respond:g} h (its SLA)"})
+        "basis": basis})
 
     # ride along with the next visit
     field = next((c for c in ready["checks"] if c["check"] == "field"), {"blockers": [], "waits_on": []})

@@ -14,7 +14,7 @@ import { OUTBOX_CHANGED, asNote, describe, discard, dismissCleared, flush, moveR
 import { NEEDS_SIGNAL } from "../signal";
 import { useSignal } from "../useSignal";
 import { Status, entityHref, href, useAsync, useAction, errorMessage } from "../lib";
-import { Due, reportedBy } from "../work";
+import { Due, priorityLevel, reportedBy } from "../work";
 import { FindingEvidence } from "../Finding";
 
 /** Reports kept on this phone while there was no signal (P5.3c): the app's one sender (P5.17a) sends them as soon as
@@ -419,6 +419,8 @@ export function FieldJobCard({ job, person, onChange, onReported, onTaken }: {
       </div>}
       <Line as="p" small>
         <Due at={job.due} />
+        {/* a High job (a gas smell) is marked so in the queue, not an ordinary row (tour H3) */}
+        {priorityLevel(job.priority, job.type)?.level === "High" && <Badge tone="danger">High</Badge>}
         {/* the last report says where the job stands only if it came after this dispatch: an earlier visit's "Could not
             do" read as this job's state the moment it was sent out again (it stays in the field log) */}
         {last && !(job.sent?.at && Date.parse(last.at) < Date.parse(job.sent.at)) &&

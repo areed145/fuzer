@@ -245,9 +245,12 @@ def _finding(m: dict, reading: Reading) -> Finding:
                        else fact("Matched by", reading.why) if reading.refs else None))
 
 
-# A hazard to people is taken within the hour: past it, its step is overdue and escalates (tour G6).
+# A hazard to people is taken within the hour of its report: every step of its case is due then, the report, the
+# dispatch, the take and the IOC's close after the field's Done alike, and past it the step is overdue and escalates
+# (tour G6, H3: the hour restarted at each step, and back from the field the IOC got 8 h).
 HAZARD_DUE = timedelta(hours=1)
 HAZARD_PRIORITY = 0.9  # High
+HAZARD_REASON = "a hazard to people: due an hour from the report"
 
 
 def hazard(conn, exception_id: int) -> bool:
@@ -255,16 +258,55 @@ def hazard(conn, exception_id: int) -> bool:
     return bool(HAZARD.search(text_of(conn, exception_id) or ""))
 
 
+def deadline(conn, exception_id: int, text: str | None = None) -> datetime | None:
+    """When a hazard report's case is due, at every step: an hour from when the report reached Fuzer. None for any
+    other exception. `text`: the message's, before it is kept."""
+    if not HAZARD.search(text if text is not None else text_of(conn, exception_id) or ""):
+        return None
+    row = conn.execute("select first_seen from exception_record where id = %s", (exception_id,)).fetchone()
+    return row["first_seen"] + HAZARD_DUE if row and row["first_seen"] else None
+
+
+def hold_hour(conn, exception_id: int, item_id: int | None, by: str, text: str | None = None) -> bool:
+    """Keep a hazard report's open case due at its `deadline`: a step that opened since (a dispatch, a take, the IOC's
+    close once the field is back) gets the report's hour, not its role's SLA counted from now. A step already
+    escalated keeps what its escalation gave it. True when it moved a due date."""
+    when = deadline(conn, exception_id, text)
+    if when is None or not item_id:
+        return False
+    off = conn.execute(
+        """
+        select 1 from work_item i where i.id = %(i)s and i.closed_at is null and (
+            exists (select 1 from work_token t where t.item_id = i.id and t.state = 'waiting' and t.kind in ('user', 'fix')
+                    and t.escalated_at is null and t.due_at is distinct from %(w)s)
+            or (not exists (select 1 from work_process p where p.item_id = i.id and p.state = 'running')
+                and i.due is distinct from %(w)s))
+        """, {"i": item_id, "w": when}).fetchone()
+    if not off:
+        return False
+    work.set_due(conn, item_id, by, when, HAZARD_REASON)
+    return True
+
+
+def hold_hours(conn, by: str = SOURCE) -> int:
+    """Every open hazard report's case held to its report's hour (`hold_hour`), run by the work tick before it
+    escalates, so one opened before this rule, or a step opened since, is due then and escalates once it passes
+    (tour H3: gas smells sat in the operator queue 4.5 h, still "due in 4 h"). Returns how many moved."""
+    rows = conn.execute(
+        "select e.id, e.item_id, m.text from exception_record e join message m on m.exception_id = e.id "
+        "where e.state = 'open' and e.type = %s and e.item_id is not null and e.joined_to is null",
+        (MESSAGE_REPORT,)).fetchall()
+    return sum(hold_hour(conn, r["id"], r["item_id"], by, r["text"] or "") for r in rows)
+
+
 def _raise_case(conn, m: dict, reading: Reading, by: str) -> dict:
-    """The case a message opens. A hazard to people is High priority and due within the hour from the start, not
-    "due in 8 h" with no priority (tour G6); a dispatch keeps it due within the hour (exceptions.dispatch)."""
+    """The case a message opens. A hazard to people is High priority and due an hour from the report, not "due in
+    8 h" with no priority (tour G6); every later step keeps that hour (`hold_hour`)."""
     danger = bool(HAZARD.search(m["text"]))
     ex = raise_exception(conn, MESSAGE_REPORT, m["id"], title(m["text"]), by, refs=reading.refs, source=SOURCE,
                          finding=_finding(m, reading), priority=HAZARD_PRIORITY if danger else None)
-    if danger and ex.get("item_id"):
-        from ..core import clock
-
-        work.set_due(conn, ex["item_id"], by, clock.now() + HAZARD_DUE, "a hazard to people: taken within the hour")
+    if danger:
+        hold_hour(conn, ex["id"], ex.get("item_id"), by, m["text"])
     return ex
 
 

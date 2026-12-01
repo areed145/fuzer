@@ -801,12 +801,12 @@ def dispatch(conn, exception_id: int, by: str, to: str, reason: str | None = Non
         plan.link_case(conn, row["id"], item_id)  # a bar it was planned as is now this case's job
     row = _row(conn, exception_id)
     if not planned and (to == f"role:{OPERATOR_ROLE}" or to in operators(conn)):  # to the field now: their time (step 3)
-        from . import messages, plan
+        from . import plan
         plan.book_dispatch(conn, row["id"], row["item_id"], to, by)
-        if messages.hazard(conn, row["id"]):  # taken within the hour, or it escalates; never the queue's 8 h (tour G6)
-            from ..core import clock
-            work.set_due(conn, row["item_id"], by, clock.now() + messages.HAZARD_DUE, "a hazard to people: taken "
-                                                                                     "within the hour")
+    from . import messages
+
+    # a hazard report stays due an hour from its report, whoever it goes to or takes it (tour G6, H3)
+    messages.hold_hour(conn, row["id"], row["item_id"], by)
     if override:  # sent though not ready (P5.5): what blocked it and why it went anyway, on the case's history
         work.comment(conn, row["item_id"], by, f"Sent though not ready ({'; '.join(blockers or [])}). Why: {override}")
     events.publish(conn, "exception.dispatched", f"exception:{row['id']}", {**_payload(row, t), "to": to, "by": by,
@@ -1000,6 +1000,9 @@ def report(conn, exception_id: int, by: str, status: str, note: str | None = Non
                                        _payload(_row(conn, exception_id)))
                 else:  # back to the IOC: never a fresh field check
                     work.return_to(conn, row["item_id"], by, IOC_QUEUE, back)
+            from . import messages
+
+            messages.hold_hour(conn, row["id"], row["item_id"], by)  # back with the IOC, still the report's hour (H3)
     if status == "done":
         from . import plan
 

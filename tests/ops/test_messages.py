@@ -9,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from fakeplant import messages as recorded
+from fuzer.core import work
 from fuzer.core.pack import load_pack
 from fuzer.graph import review
 from fuzer.graph.llm_links import Register
@@ -497,12 +498,17 @@ def test_a_safety_report_with_no_tag_reaches_the_ioc_at_once_and_keeps_its_age(r
     from fuzer.workflow import engine as flow
 
     flow.set_person(conn, "ivy", ["ops_lead"])
-    pinned = worklist.figures(conn, "ivy")["waiting_on_you"]["safety"]
+    waiting = worklist.figures(conn, "ivy")["waiting_on_you"]
+    pinned = waiting["first"]
+    hazards = [r["item_id"] for r in pinned if messages.hazard(conn, conn.execute(
+        "select id from exception_record where item_id = %s", (r["item_id"],)).fetchone()["id"])]
+    assert note["item_id"] in hazards and [r["item_id"] for r in pinned[:len(hazards)]] == hazards  # hazards lead
     row = next(r for r in pinned if r["item_id"] == note["item_id"])
     assert row["title"] == ex["title"] and row["priority"] == messages.HAZARD_PRIORITY
-    assert len(pinned) < worklist.figures(conn, "ivy")["waiting_on_you"]["to_dispatch"]  # only hazards, not every message
+    cased = worklist.rows(conn, stage="dispatch", limit=100000)["rows"]
+    assert len(pinned) == sum(1 for r in cased if r.get("item_id"))  # every case To dispatch counts is listed (H8)
     options.choose(conn, note["exception_id"], "riley", "dispatch")
-    pinned = worklist.figures(conn, "ivy")["waiting_on_you"]["safety"]
+    pinned = worklist.figures(conn, "ivy")["waiting_on_you"]["first"]
     assert note["item_id"] not in [r["item_id"] for r in pinned]  # sent: off the top, on its way
     sent = conn.execute("select due, role from work_item where id = %s", (note["item_id"],)).fetchone()
     assert sent["role"] == "operator" and sent["due"] <= datetime.now(UTC) + messages.HAZARD_DUE, sent
@@ -518,6 +524,73 @@ def test_a_safety_report_with_no_tag_reaches_the_ioc_at_once_and_keeps_its_age(r
                         (note["id"],)).fetchone()["n"] == 1
     assert messages.answer_of(conn, note["review_item_id"])["case"] == note["item_id"]
     conn.rollback()
+
+
+def test_a_gas_smell_is_due_an_hour_from_its_report_at_every_step_and_escalates_once_it_passes(read):
+    """Tour H3 (G6): the hour restarted at every step (9:03 reported, 9:10 at dispatch, 9:56 at take), back from the
+    field the IOC got 8 h, and tour G's gas smells sat untaken in the operator queue 4.5 h, "due in 4 h", with nothing
+    escalating and nowhere near the top of the ops lead's My work."""
+    conn, _ = read
+    from datetime import timedelta
+
+    from fuzer.ops import options, worklist
+    from fuzer.workflow import engine as flow
+
+    flow.set_person(conn, "ivy", ["ops_lead"])
+    flow.set_person(conn, "femi", ["operator"])
+    pack = load_pack("okan")
+    note = messages.receive(conn, pack, "femi", "Strong smell of gas near the glycol regeneration skid, east side")
+    eid, item = note["exception_id"], note["item_id"]
+    hour = messages.deadline(conn, eid)
+    first_seen = conn.execute("select first_seen from exception_record where id = %s", (eid,)).fetchone()["first_seen"]
+    assert hour == first_seen + messages.HAZARD_DUE
+
+    def due() -> set:
+        return {r["due_at"] for r in conn.execute("select due_at from work_token where item_id = %s and state = "
+                                                   "'waiting' and kind = 'user'", (item,))} or {
+            conn.execute("select due from work_item where id = %s", (item,)).fetchone()["due"]}
+
+    assert due() == {hour}  # reported
+    # the Options say so: done by the hour, and the risk of waiting high, not "Risk medium, Done by 12:04 PM" (H13)
+    offered = options.for_exception(conn, eid)
+    d = next(o for o in offered["options"] if o["key"] == "dispatch")
+    assert datetime.fromisoformat(d["by"]) <= hour and d["risk"]["level"] == "High", d
+    assert d["ask"] == messages.text_of(conn, eid)  # the form starts with what was reported (H13)
+    options.choose(conn, eid, "ivy", "dispatch")
+    assert due() == {hour}  # dispatched to the operator queue
+    engine.dispatch(conn, eid, "femi", "femi", "taken from the queue")
+    assert due() == {hour}  # taken
+    engine.report(conn, eid, "femi", "on_site")
+    engine.report(conn, eid, "femi", "done", "No gas on the detector, a loose flange tightened")
+    assert conn.execute("select role from work_token where item_id = %s and state = 'waiting' and kind = 'user'",
+                        (item,)).fetchone()["role"] == "ops_lead"
+    assert due() == {hour}  # back with the IOC: still the report's hour, not 8 h
+
+    # one reported before this rule (tour G's 1678, 1681): untaken in the operator queue, due 4 h on, 2 h after its
+    # report. The work tick holds it to its hour and escalates it, and it leads the ops lead's My work
+    old = messages.receive(conn, pack, "femi", "Gas smell at the produced water drain pit on the cellar deck")
+    options.choose(conn, old["exception_id"], "ivy", "dispatch")
+    conn.execute("update exception_record set first_seen = now() - interval '2 hours' where id = %s",
+                 (old["exception_id"],))
+    conn.execute("update work_token set due_at = now() + interval '4 hours' where item_id = %s and state = 'waiting'",
+                 (old["item_id"],))
+    conn.commit()
+    assert messages.hold_hours(conn) >= 1
+    assert messages.hold_hours(conn) == 0  # held once: nothing moves again
+    flow.tick(conn)
+    step = conn.execute("select role, due_at, escalated_at from work_token where item_id = %s and state = 'waiting' "
+                        "and kind = 'user'", (old["item_id"],)).fetchone()
+    assert step["role"] == "operator" and step["escalated_at"] is not None, step  # escalated, still the field's
+    assert step["due_at"] <= datetime.now(UTC) - timedelta(minutes=59)
+    waiting = worklist.figures(conn, "ivy")["waiting_on_you"]
+    first = [r["item_id"] for r in waiting["first"]]
+    assert old["item_id"] in first, first
+    assert waiting["total"] == waiting["to_dispatch"] + waiting["my_work"]
+    assert waiting["my_work"] >= waiting["assigned"] + waiting["unclaimed"] + 1
+    for n in (note, old):  # closed again, so no later test counts them
+        work.cancel_case(conn, n["item_id"], "ivy", "test over")
+        conn.execute("update exception_record set state = 'closed' where id = %s", (n["exception_id"],))
+    conn.commit()
 
 
 def test_the_picker_reads_a_name_written_either_way(read):

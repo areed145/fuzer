@@ -336,6 +336,8 @@ export interface CaseOption {
   /** Readiness that can't be said, with why ("Parts readiness unknown: no stock source."): never read as ready. */
   unknown?: string[];
   plan_item?: number; start?: string; crew?: string | null; until?: string; to?: string;
+  /** A dispatch: what the field is asked when the IOC writes nothing (the message it came from), the form's start. */
+  ask?: string;
   /** A ride along: who takes it on the visit (the operator queue when null). */
   operator?: string | null;
   /** A ride along on a work order nobody is named on ("SAP order 4000123"): the planner adds it to the order. */
@@ -585,10 +587,12 @@ export interface WorkFigures {
   open: number;
   overdue: number;
   stages: Record<Exclude<EventStage, "closed">, number>;
-  /** `my_work`: what waits on you less what waits for dispatch, the count Home's My work and the My work page show.
-   * `safety`: the hazard reports among `to_dispatch`, as rows My work pins first while they are undispatched. */
+  /** `total`: the Work badge and My work's All. `my_work`: what waits on you less what waits for dispatch, the count
+   * Home's My work shows. `first`: the rows My work lists first that its own lists don't carry: hazard reports waiting
+   * to be dispatched or past their hour, then every other case waiting to be dispatched. `back`: the cases waiting on
+   * you back from the field, which lead the rest. */
   waiting_on_you: { total: number; overdue: number; to_dispatch: number; my_work: number; assigned: number; unclaimed: number;
-    safety?: WorkRow[] } | null;
+    first?: WorkRow[]; back?: number[] } | null;
 }
 
 export interface WorkInbox {

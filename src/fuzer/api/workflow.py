@@ -869,8 +869,9 @@ def work_role_summary(conn=Depends(get_conn)):
 def work_tick(conn=Depends(get_conn)):
     """Fire due timers and escalate overdue tasks now (the Dagster schedule does this every few minutes), and draft
     the shift handover when a shift change has passed."""
-    from ..ops import handover
+    from ..ops import handover, messages
 
+    messages.hold_hours(conn)  # a hazard report's steps are due its report's hour, then escalate (tour H3)
     out = work.tick(conn)
     drafted = handover.at_shift_change(conn)
     conn.commit()
