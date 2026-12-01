@@ -11,9 +11,9 @@ MACHINE = re.compile(r"\b(?:alarm|iow|role):[a-z_]|\[case:|\[entity:|fz-[a-z_]+-
 
 @pytest.mark.parametrize("old, new", [
     ("Upset: Detected alarm:lo on OK_J21_08.WHP at 2025-12-30 00:00, reaching 25 units",
-     "Low alarm on OK_J21_08.WHP from 2025-12-30 00:00, across 25 assets"),
+     "Low alarm on OK_J21_08.WHP from Dec 30, 2025, 12:00 AM, across 25 assets"),
     ("Triage on Upset: Detected alarm:hihi on 30-PT-2002 at 2025-12-24 00:00, reaching 1 units, with the ops lead queue",
-     "Triage on High-high alarm on 30-PT-2002 from 2025-12-24 00:00, with the ops lead queue"),
+     "Triage on High-high alarm on 30-PT-2002 from Dec 24, 2025, 12:00 AM, with the ops lead queue"),
     ("OK-J21-05: detected alarm:lo on OK_J21_05.WHP", "OK-J21-05: low alarm on OK_J21_05.WHP"),
     ("OK_J08_03.WHP alarm:lo: 8 Sm3 oil at risk over 1 d", "OK_J08_03.WHP low alarm: 8 Sm³ oil at risk over 1 d"),
     ("with the ops_lead queue, sent to role:data_steward queue", "with the ops lead queue, sent to data steward queue"),
@@ -104,3 +104,20 @@ def test_a_source_reads_as_words_as_the_pages_say_it():
     assert wording.say("PTW-30015 lapsed (permit lapsed from ptw, open)").endswith(
         "(Permit lapsed from Permit to work, open)")
     assert wording.say(wording.say(old)) == wording.say(old)
+
+
+def test_dates_written_into_text_read_as_the_pages_show_them():
+    # tour H (H9): "tripped 2026-11-27 04:45", "due 2026-12-14", "Daily operations report 2026-11-30"; as `dates` in
+    # ui/src/wording.ts
+    from fuzer.core import clock
+
+    y = clock.today().year
+    assert wording.say(f"Train from 20-V-2101A tripped {y}-11-27 04:45: no precursor") == \
+        "Train from 20-V-2101A tripped Nov 27, 4:45 AM: no precursor"
+    assert wording.say(f"on order (4500000010), due {y}-12-14") == "on order (4500000010), due Dec 14"
+    assert wording.say(f"Step change on X from {y - 1}-12-30 21:20") == f"Step change on X from Dec 30, {y - 1}, 9:20 PM"
+    # an id, a key or an instant with an offset is left as it is
+    for kept in ("10-V-2004@2026-11-30", "OKLOG-2025-12-24-01146#1", "at 2026-11-30T12:00:00+00:00",
+                 "/reports/daily?day=2026-11-30"):
+        assert wording.say(kept) == kept
+    assert wording.say(wording.say(f"due {y}-12-14")) == "due Dec 14"

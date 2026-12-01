@@ -3699,7 +3699,8 @@ test("Citations read as linked names, and raw ids never reach the page", async (
   assert.equal(await named.getAttribute("href"), `#/e/${well}`);
   assert.equal(await named.getAttribute("title"), well, "The id stays one hover away");
   await answer.locator("strong").getByRole("link", { name: "Escravos crude terminal", exact: true }).waitFor();
-  await answer.getByRole("link", { name: "Daily report 2025-12-30", exact: true }).waitFor();
+  // a record labelled by its day reads as people say the day (tour H, H9)
+  await answer.getByRole("link", { name: "Daily report Dec 30, 2025", exact: true }).waitFor();
   await answer.getByRole("cell").getByRole("link", { name: "OK-J09-04", exact: true }).waitFor();
   const text = await answer.innerText();
   assert.equal(text.includes(well) || text.includes(term) || text.includes(day), false, `No known id in: ${text}`);
@@ -6544,6 +6545,11 @@ const LOOP_FIXTURES = { okan: "loop-field-jobs.json", kestrel: "loop-field-jobs-
 const LOOP_JOBS = Object.entries(LOOP_FIXTURES).flatMap(([bundle, file]) =>
   Object.entries(JSON.parse(readFileSync(new URL(`./fixtures/${file}`, import.meta.url), "utf8"))).map(([type, job]) => [bundle, type, job]));
 
+// a date and time written into a title, as the pages show it (tour H, H9): "2024-06-11 15:00" reads "Jun 11, 2024, 3:00 PM"
+const writtenDates = (text) => text.replace(/(\d{4})-(\d{2})-(\d{2})(?: (\d{2}):(\d{2}))?/g, (_, y, mo, d, h, mi) =>
+  new Date(Date.UTC(+y, +mo - 1, +d, +(h ?? 0), +(mi ?? 0))).toLocaleString("en-US", { month: "short", day: "numeric",
+    ...(+y === new Date().getFullYear() ? {} : { year: "numeric" }), ...(h ? { hour: "numeric", minute: "2-digit" } : {}), timeZone: "UTC" }));
+
 for (const [bundle, type, job] of LOOP_JOBS) {
   test(`the loop's ${type.replace(/_/g, " ")} field job on ${bundle} is usable on a 390 px phone (P1.7)`, async () => {
     await page.addInitScript(() => localStorage.setItem("fuzer.reviewer", "loop-field"));
@@ -6552,7 +6558,7 @@ for (const [bundle, type, job] of LOOP_JOBS) {
     await page.goto(`${url}/#/inbox`);
     const card = page.locator(".field-job").first();
     // the title in people's words, as the case shows it: "207 °F", not "207 degF"
-    await card.getByRole("heading", { name: job.title.replace(/\bdegF\b/g, "°F").replace(/\bdegC\b/g, "°C") }).waitFor();
+    await card.getByRole("heading", { name: writtenDates(job.title.replace(/\bdegF\b/g, "°F").replace(/\bdegC\b/g, "°C")) }).waitFor();
     await card.getByText(job.sent.reason).waitFor();  // what the IOC asked
     await card.getByRole("button", { name: "Details" }).click();  // where it is, under Details (#1344)
     for (const a of job.assets) await card.getByText(a.label ?? a.name, { exact: false }).first().waitFor();
@@ -13587,3 +13593,53 @@ test("P5.32b the ops lead's first My work row is above the fold on a phone, unde
   assert.ok(box.y + Math.min(box.height, 80) <= fold, `the first row's title and due sit above the fold (${box.y}, fold ${fold})`);
   assert.deepEqual(errors, []);
 });
+
+// ---- P5.32c (#1447, tour H): picking the entity a case is already about does nothing; a safety report's steward
+// question links the IOC's case; dates written into a title read as the pages show dates ---------------------------
+for (const [size, viewport] of [["phone", { width: 390, height: 844 }], ["desktop", { width: 1440, height: 900 }]]) {
+  test(`P5.32c Use it waits for another entity than the one the case is about, and a title's date reads as a date (${size})`, async () => {
+    await page.setViewportSize(viewport);
+    await page.addInitScript(() => localStorage.setItem("fuzer.reviewer", "ana"));
+    await page.route("**/work/people", (route) => route.fulfill({ json: [{ name: "ana", roles: ["data_steward"] }] }));
+    const y = new Date().getFullYear();
+    await page.route("**/work/items/1157", (route) => route.fulfill({ json: { id: 1157,
+      title: `Export pump grinding since ${y}-11-24 10:00`, type: "message_report", state: "open", subjects: ["fz-tag-p1001a"],
+      created_by: "messages", created_at: "2026-11-25T16:30:00Z", events: [], processes: [],
+      payload: { exception_id: 78, message: { id: "MSG-0020", channel: "phone", channel_label: "Field note", sender: "Ada Nwosu",
+        subject: null, text: "Export pump is grinding at the coupling end.", received_at: "2026-11-25T10:00" } } } }));
+    await page.route("**/work/items/1157/options", (route) => route.fulfill({ json: { applies: false, why_not: "x", exception_id: 78, options: [] } }));
+    await page.route("**/entities/names**", (route) => route.fulfill({ json: {
+      "fz-tag-p1001a": { label: "10-P-1001A", description: "Oil export pump A" } } }));
+    await page.route("**/entities?*", (route) => route.fulfill({ json: { total: 1, hits: [{ fuzer_id: "fz-tag-p1001a", kind: "tag",
+      label: "10-P-1001A", description: "Oil export pump A", parent_label: "OKAN-10" }] } }));
+    await page.goto(`${url}/#/cases/1157`);
+    await page.getByRole("heading", { name: "Export pump grinding since Nov 24, 10:00 AM" }).first().waitFor();
+    const card = page.locator(".case-message");
+    await card.getByRole("button", { name: "Change the entity…" }).click();
+    await card.getByLabel("Search the register").fill("10-P-1001A");
+    await card.getByRole("button", { name: "Search", exact: true }).click();
+    await card.getByText(/^10-P-1001A/).waitFor();
+    assert.equal(await card.getByRole("button", { name: "Use it" }).isDisabled(), true, "the same entity again changes nothing");
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    assert.deepEqual(errors, []);
+  });
+
+  test(`P5.32c a safety report's steward question links the IOC's case and No work needed leaves it there (${size})`, async () => {
+    await page.setViewportSize(viewport);
+    await page.addInitScript(() => localStorage.setItem("fuzer.reviewer", "ana"));
+    await page.route("**/work/people", (route) => route.fulfill({ json: [{ name: "ana", roles: ["data_steward"] }] }));
+    const message = { id: "note-1", channel: "phone", channel_label: "Field note", sender: "Demo account", subject: null,
+      text: "Strong smell of gas near the glycol regeneration skid, east side", received_at: "2026-12-01T08:03" };
+    const item = { id: 29803, kind: "message", subject: "note-1", status: "open", label: null, payload: { message,
+      why: "names no tag, well or alias in the register", question: "Which entity is this about?", candidates: [],
+      kinds: ["tag", "equipment"], case: 1724 } };
+    await page.route("**/review?*", (route) => route.fulfill({ json: [item] }));
+    await page.goto(`${url}/#/masterdata?tab=questions&kind=message`);
+    const card = page.locator(".review").first();
+    await card.getByRole("link", { name: "case 1724" }).waitFor();
+    assert.match(await card.getByRole("link", { name: "case 1724" }).getAttribute("href"), /cases\/1724$/);
+    assert.equal(await page.getByText("kept with no case").count(), 0);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    assert.deepEqual(errors, []);
+  });
+}

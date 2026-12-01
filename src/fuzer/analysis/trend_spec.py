@@ -138,9 +138,11 @@ def from_view(view: dict, focus: list[str] | None = None, marks: list[dict] | No
     panels = [{"key": g["key"], "label": g["label"], "show": bool(g["show"]), "axis": "auto",
                "series": [t["id"] for t in g["traces"]]} for g in groups if g["traces"]]
     template = view["template"]
-    # a page's window planned ahead of now (an outage on the plan, P5.22d) carries the time axis on past the values
+    # a page's window planned ahead of now (an outage on the plan, P5.22d) carries the time axis on past the values,
+    # when it starts inside the hours shown: one weeks ahead is not drawn as weeks of empty chart (tour G/H, G13)
     now = clock.now().isoformat(timespec="minutes")
-    end = max([view["end"], *(m["end"][:16] for m in marks or [] if m.get("kind") == "window" and (m.get("end") or "") > now)])
+    end = max([view["end"], *(m["end"][:16] for m in marks or [] if m.get("kind") == "window"
+                              and (m.get("end") or "") > now and (m.get("start") or "")[:16] <= view["end"])])
     return {
         "version": VERSION, "subject": view.get("entity"), "unit": view["unit"], "unit_label": view.get("unit_label"),
         "title": " · ".join(x for x in (view.get("unit_label"), template["title"]) if x),

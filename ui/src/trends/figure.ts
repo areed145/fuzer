@@ -415,13 +415,15 @@ export function buildFigure(spec: TrendSpec, timeline: TimelineData | null, on: 
                     line: { width: 0 }, layer: "below" });
       const x = local(m.start) < local(start) ? start : m.start;
       if (local(m.end) > local(start) && local(m.start) <= local(end)) {
-        annotations.push({ text: m.label, xref: "x", yref: "paper", x, y: 1, xanchor: "left", yanchor: "top", showarrow: false,
-                           font: { size: 10, color: palette.text }, opacity: 0.75 });
+        // a line down: the top line holds the first panel's limit names ("HiHi 1,392" sat on "Relief valve ben…",
+        // tour G/H, G13)
+        annotations.push({ text: m.label, xref: "x", yref: "paper", x, y: 1, xanchor: "left", yanchor: "top", yshift: -14,
+                           showarrow: false, font: { size: 10, color: palette.text }, opacity: 0.75 });
       }
     } else if (m.kind === "time" && m.at && local(m.at) >= local(start) && local(m.at) <= local(end)) {
       shapes.push({ type: "line", xref: "x", yref: "paper", x0: m.at, x1: m.at, y0: 0, y1: 1, line: { color: c, width: 1.5, dash: "dot" } });
       // A line below a window's name: a case's moment and its window often start together.
-      annotations.push({ text: m.label, xref: "x", yref: "paper", x: m.at, y: 1, xanchor: "left", yanchor: "top", xshift: 3, yshift: -14,
+      annotations.push({ text: m.label, xref: "x", yref: "paper", x: m.at, y: 1, xanchor: "left", yanchor: "top", xshift: 3, yshift: -28,
                          showarrow: false, font: { size: 10, color: c } });
     }
   }

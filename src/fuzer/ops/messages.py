@@ -310,11 +310,48 @@ def _raise_case(conn, m: dict, reading: Reading, by: str) -> dict:
     return ex
 
 
-def _ask_steward(conn, m: dict, reading: Reading) -> int:
+# Words a name in the register never starts or ends with: a phrase searched for a proposal is trimmed of them.
+_FILLER = {"a", "an", "the", "on", "in", "at", "of", "to", "for", "is", "are", "was", "it", "its", "and", "or", "near",
+           "by", "from", "with", "again", "now", "this", "that", "there", "here", "has", "have", "looks", "very"}
+PROPOSE_WORDS = 5   # the longest phrase searched for
+PROPOSE_MOST = 6    # a phrase that finds more than this names a class of things, not the one meant
+PROPOSE_TRIES = 24  # phrases searched at most, longest first, so a long message stays quick
+
+
+def propose(conn, pack, text: str) -> tuple[list[str], str | None]:
+    """What a message that names no tag, well or alias is likely about, for the steward to confirm (tour H, H12):
+    the longest run of its words the register search finds a few entities work can be about for ("first stage
+    scrubber level" finds the 1st stage scrubber level transmitters), and that phrase; ([], None) when none does. It
+    proposes, never matches: the steward chooses."""
+    from ..graph.queries.records import search
+
+    words = re.findall(r"[A-Za-z0-9][\w/-]*", text or "")
+    tries = 0
+    for n in range(min(PROPOSE_WORDS, len(words)), 1, -1):
+        for i in range(len(words) - n + 1):
+            run = words[i:i + n]
+            if run[0].lower() in _FILLER or run[-1].lower() in _FILLER:
+                continue
+            tries += 1
+            if tries > PROPOSE_TRIES:
+                return [], None
+            phrase = " ".join(run)
+            hits = search(conn, pack, phrase, "work", PROPOSE_MOST + 1)
+            if 0 < len(hits) <= PROPOSE_MOST:
+                return [h["fuzer_id"] for h in hits], phrase
+    return [], None
+
+
+def _ask_steward(conn, m: dict, reading: Reading, pack=None) -> int:
     ids, _ = match(conn, reading.candidates)
+    why = reading.why
+    if not ids and pack is not None:  # named nothing: what the register search finds for its words, proposed
+        ids, phrase = propose(conn, pack, m["text"])
+        if phrase:
+            why = f"{why}; the register search for “{phrase}” finds these"
     labels = {r["fuzer_id"]: r["label"] for r in conn.execute(
         "select fuzer_id, label from entity_label where fuzer_id = any(%s)", (ids,))}
-    payload = {"message": {**_message(m), "sender_name": _sender_name(conn, m["sender"])}, "why": reading.why, "question": f"Which entity is this about? {_short(m['text'], 80)}",
+    payload = {"message": {**_message(m), "sender_name": _sender_name(conn, m["sender"])}, "why": why, "question": f"Which entity is this about? {_short(m['text'], 80)}",
                "title": title(m["text"]),  # the case's title is what was said, like any message's case (tour F, C8)
                "candidates": [{"fuzer_id": i, "label": labels.get(i)} for i in ids]}
     return conn.execute(
@@ -340,7 +377,7 @@ def _take(conn, pack, register, m: dict, by: str) -> dict:
         if safety(m["text"]):  # the IOC has it at once, about nothing yet; the steward's answer settles the entity
             ex = _raise_case(conn, m, Reading("case", why=f"not yet, {reading.why}"), by)
             exception_id, item_id = ex["id"], ex.get("item_id")
-        review_id = _ask_steward(conn, m, reading)
+        review_id = _ask_steward(conn, m, reading, pack)
     row = conn.execute(
         """
         insert into message (id, channel, sender, subject, text, received_at, outcome, refs, confidence, why,
@@ -484,6 +521,8 @@ def change_entities(conn, exception_id: int, ids: list[str], by: str) -> dict:
         raise MessageError(str(e)) from e
     before = _named(conn, list(row["subjects"] or []))
     after = _named(conn, ids)
+    if set(ids) == set(row["subjects"] or []):  # the same again changes nothing: no "from X to X" (tour H, H12)
+        return {"case": row["item_id"], "about": after}
     conn.execute("update exception_record set subjects = %s, unmatched = '{}', updated_at = now() where id = %s",
                  (ids, exception_id))
     conn.execute("update message set refs = %s, why = %s where id = %s", (ids, f"changed by {by}", row["message"]))

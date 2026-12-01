@@ -391,7 +391,23 @@ def on_case(conn, item_id: int) -> list[dict]:
     return [{**{k: r[k] for k in ("id", "type", "key", "title", "source", "state", "value_usd", "first_seen",
                                   "last_seen", "joined_to", "subjects", "shelved_until")},
              "label": _label(conn, r["type"]), "finding": f}
-            for r, f in zip(rows, _findings(conn, rows), strict=True)]
+            for r, f in zip(rows, _going(conn, rows, _findings(conn, rows)), strict=True)]
+
+
+def _going(conn, rows: list[dict], found: list[dict]) -> list[dict]:
+    """An upset's finding says whether it is still going as the upset reads now, not as it read when it was handed
+    off: a case read "still going" a day after its upset ended (tour H, H11)."""
+    ids = {r["key"].removeprefix("upset:"): i for i, r in enumerate(rows)
+           if (r["key"] or "").startswith("upset:") and r["key"][6:].isdigit()}
+    if not ids:
+        return found
+    for u in conn.execute('select id, "end" from upset where id = any(%s)', ([int(k) for k in ids],)):
+        f = found[ids[str(u["id"])]]
+        if u["end"] is None:
+            continue
+        f["end"] = f.get("end") or u["end"].isoformat(timespec="minutes")
+        f["items"] = [{**i, "value": False} if i.get("label") == "Still going" else i for i in f["items"]]
+    return found
 
 
 def raise_(conn, type: str, key: str, title: str, by: str, refs=(), priority: float | None = None,

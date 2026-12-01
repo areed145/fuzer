@@ -921,3 +921,28 @@ def test_a_visit_waiting_on_parts_is_not_ready_and_its_ride_alongs_are_one_trip(
         conn.execute("update golden set value = %s where fuzer_id = %s and field = 'delivery_date'",
                      (Jsonb(was["value"]), po))
         conn.commit()
+
+
+def test_tour_h_another_cases_look_is_no_visit_and_the_briefs_proposal_is_offered(conn, report_type):
+    """Tour H (H4): compressor trip 1393 recommended "Ride along with the next visit: Local display on 20-ZT-2305A
+    reads higher than the DCS", another field report's bar on the plan, and its brief proposed "Restart after checks",
+    which no option offered. Only planned jobs are visits; Dispatch now asks for what the brief proposes."""
+    other = raise_report(conn, "display", "Local display on 20-TT-2250B reads higher than the DCS", ["tag:20-TT-2250B"])
+    start = datetime.now(UTC) + timedelta(hours=1)
+    plan.propose(conn, plan.LOOK, "Local display on 20-TT-2250B reads higher than the DCS", "ioc", start,
+                 start + timedelta(hours=4), refs=["tag:20-TT-2250B"], status="scheduled", crew="role:operator",
+                 exception_id=other["id"])
+    conn.commit()
+    e = raise_report(conn, "seal", "20-TT-2250B enclosure door seal torn", ["tag:20-TT-2250B"])
+    out = options.for_exception(conn, e["id"])
+    assert by_key(out)["window"]["available"] is False, by_key(out)["window"]
+
+    item = conn.execute("select item_id from exception_record where id = %s", (e["id"],)).fetchone()["item_id"]
+    _brief(conn, item, "Restart after checks; reliability to review")
+    out = options.for_exception(conn, e["id"])
+    d = by_key(out)["dispatch"]
+    assert d["proposal"] == "Restart after checks; reliability to review"
+    assert d["detail"] == "to a field operator: restart after checks; reliability to review", d["detail"]
+    if out["recommended"] == "dispatch":
+        assert "specialist brief proposes “Restart after checks; reliability to review”" in out["reason"], out["reason"]
+    assert options._ask(conn, e["id"]) == "Restart after checks; reliability to review"

@@ -40,8 +40,8 @@ A panel with `unknown: true` has no value because what it is read from isn't loa
 note's words (no bypass register loaded); never read it as zero, none or nothing to report. A panel with
 `previous_unknown: true`, or with no `previous`, has nothing to compare against for the window before (no history yet):
 never say it rose, fell or changed from anything. A cases panel lists the first rows of a longer list, its `shown`
-saying how many of how many ("6 of 41 shown"): say a share of its rows only that way ("6 of 41 shown are overdue"),
-never "all" of the list.
+saying how many of how many ("12 of 117 shown"): never count its rows or say a share of them ("6 of 117 shown are
+overdue", "all six"), since the list and My work count the whole of it; name the cases that need someone now.
 Say numbers exactly as given, with their units; never add, subtract, round or work out a new number. Name entities by
 their labels. Never advise how to operate the plant. If the panels show nothing of note, say so in the headline and give
 one point at most. In the text, name a measure by its panel's title, never by its key. For each point list in `cites`
@@ -67,6 +67,9 @@ NUMBER = re.compile(r"(?<![\w.:-])-?\d[\d,]*(?:\.\d+)?(?![\w:-])")
 REF = re.compile(r"^(fz-[\w-]+|case:\d+)$")
 KEY = re.compile(r"\b[a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+\b")
 DATE = re.compile(r"(\d{4})-(\d{2})-(\d{2})")
+# A share of a list's first rows, which read as the list's count: "6 of 117 shown are overdue" beside My work's 48
+# overdue (tour G/H, G18)
+SHARE = re.compile(r"(?i)\bof (?:the )?[\w,]+ (?:cases )?shown\b")
 
 
 def _series(xs: list) -> list:
@@ -268,6 +271,9 @@ def stale(conn, pack, kept: dict, scope: str | None, window: str, at: date | Non
     # beside In the field 30 (#1396, tour D7/E): it is written again, never shown.
     if any(p["type"] == "cases" and "shown" not in (p.get("result") or {}) and "cut" not in (p.get("result") or {})
            for p in f["panels"]):
+        return ["facts"]
+    # one that counted a list's first rows read "6 of 117 shown are overdue" beside My work's 48 (tour G/H, G18)
+    if any(SHARE.search(t) for t in [kept.get("headline") or "", *(p["text"] for p in kept.get("points") or [])]):
         return ["facts"]
     changed = []
     for p in said(kept, f):

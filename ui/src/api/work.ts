@@ -78,6 +78,8 @@ export interface MessagePayload {
   candidates: { fuzer_id: string; kind: string; label: string | null; description: string | null; parent_label: string | null; at?: string | null }[];
   /** the kinds a message's case can be about: the register search for another is limited to them */
   kinds?: string[];
+  /** the IOC's case a safety report opened before anyone said what it is about, else null */
+  case?: number | null;
 }
 
 /** A note sent from the phone, read as any message to the IOC is: what became of it, in one line (`said`). */

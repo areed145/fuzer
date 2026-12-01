@@ -222,7 +222,8 @@ def assistant_agents() -> dict[str, Agent]:
                       f"({call.item['type']}): {call.item['title']}. Subjects: {', '.join(call.item['subjects']) or 'none'}.\n"
                       f"Process data so far: {call.data}\n"
                       + (f"Step instructions / parameters: {call.instructions}\n" if call.instructions else "") +
-                      f"Ask the {role} specialist to do this step and propose, not take, any action.")
+                      f"Ask the {role} specialist to do this step and propose, not take, any action. "
+                      + agents.on_a_case())
             answer = agents.ask_sync(prompt)
             return {call.element: {"answer": answer["answer"], "usage": answer["usage"],
                                    "ledger": ledger.record(role, answer)}}

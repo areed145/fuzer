@@ -301,11 +301,12 @@ def window(conn, since: str | None, until: str | None, days: int = 14) -> tuple[
         return since, until
     start, end = window_of(conn, days)
     if until:
-        end = datetime.fromisoformat(until)
-        start = end - timedelta(days=days)
+        start, end = window_of(conn, days, until)
     elif since:
+        from .calcs import until_now
+
         start = datetime.fromisoformat(since)
-        end = start + timedelta(days=days)
+        end = max(start, until_now(conn, start + timedelta(days=days)))
     return start.isoformat(timespec="minutes"), end.isoformat(timespec="minutes")
 
 

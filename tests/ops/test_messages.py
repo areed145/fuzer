@@ -645,3 +645,40 @@ def test_a_message_closed_as_a_duplicate_shows_on_the_case_it_duplicates(read):
     assert f"Also reported in case {again['item_id']}, closed as a duplicate of this one: Smells of gas down by the " \
            "test separator" in said, said
     conn.rollback()
+
+
+def test_tour_h_the_steward_sees_a_proposal_the_ioc_case_and_no_change_to_the_same_entity(read):
+    """Tour H (H12): re-picking the entity a case is already about logged "Changed what it is about from 20-LT-2101A to
+    20-LT-2101A"; a vague note got no proposal, only "names no tag, well or alias"; the steward's copy of a gas smell
+    didn't link the IOC's case and No work needed said "kept with no case"; "oil export pump C" listed the pump third,
+    after its flow and power tags, and pumps A and B pressure tags with it."""
+    conn, _ = read
+    from fuzer import api
+    from fuzer.graph import queries
+
+    pack = load_pack("okan")
+    with TestClient(api.app) as client:
+        note = client.post("/messages", json={"by": "femi", "text": "20-K-2100C seal oil pot level low"}).json()
+        same = [_id(conn, "tag:20-K-2100C")]
+        r = client.post(f"/exceptions/{note['exception_id']}/message/entities", json={"by": "ana", "fuzer_ids": same})
+        assert r.status_code == 200, r.text
+    said = [r["t"] for r in conn.execute("select data->>'text' as t from work_event where item_id = %s and kind = "
+                                         "'commented'", (note["item_id"],))]
+    assert not any(t.startswith("Changed what it is about") for t in said), said
+
+    vague = messages.receive(conn, pack, "femi", "the first stage scrubber level glass on train A is dirty again")
+    assert vague["outcome"] == "steward" and not vague["item_id"]
+    q = queries.reviews(conn, kind="message", item=vague["review_item_id"])[0]["payload"]
+    assert q["candidates"] and all("1st stage" in f"{c['label']} {c['description'] or ''}".lower()
+                                   for c in q["candidates"]), q["candidates"]
+    assert "the register search for “first stage scrubber level" in q["why"] and q["case"] is None, q["why"]
+    assert "register search" not in vague["said"]  # the sender reads where it went, not the steward's lead
+
+    gas = messages.receive(conn, pack, "femi", "Strong smell of gas near the glycol regeneration skid, east side")
+    asked = queries.reviews(conn, kind="message", item=gas["review_item_id"])[0]["payload"]
+    assert gas["item_id"] and asked["case"] == gas["item_id"]
+
+    hits = queries.search(conn, pack, "oil export pump C", "work", 12)
+    assert hits[0]["label"] == "10-P-1001C", [h["label"] for h in hits]
+    assert not any(h["label"].endswith(("1001A", "1001B", "1011A", "1011B")) for h in hits), [h["label"] for h in hits]
+    conn.rollback()

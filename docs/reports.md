@@ -147,7 +147,8 @@ count each line's estimate for the part of its period inside the window, and its
 part of its dates inside the same window, so planned and actual, and the quarter to date and the window before it, are
 compared like for like; the Plan lines table reads each line the same way, so its lines add up to the figures above
 it (#1396). Its backlog table starts with the open orders the sentence above it starts from. A cases panel gives the
-AI note the first rows of a longer list with `shown` ("6 of 41 shown"), so the note never calls six rows all of them. The
+AI note the first rows of a longer list with `shown` ("12 of 117 shown"), and the note never counts those rows: a kept
+note that says a share of them ("6 of 117 shown are overdue") is written again. The
 daily report shows no line-by-line diff of its versions; earlier versions are a tap away.
 
 `trend_spec.from_measures` draws measures over a window as a trend spec (`analysis/trend_spec.py`), one series per

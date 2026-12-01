@@ -106,3 +106,24 @@ def test_no_trend_value_is_later_than_now(conn, okan_data, monkeypatch):
                         hours_before=12, hours_after=6, src=p)
     assert out["series"] and out["end"] <= clock.now().isoformat(timespec="minutes")
     assert max(t for s in out["series"] for t, _ in s["values"]) <= clock.now().isoformat(timespec="minutes")
+
+
+def test_a_live_window_ends_at_now_and_history_keeps_its_own_time(conn, monkeypatch):
+    """Tour H (H11): a diagnosis said an anti-surge valve "has read 0% since 12-02 07:30", the next morning: the
+    synthetic historian has values for tomorrow, and the tools' window ran to the end of the data's today or past it.
+    While the data's today is the plant's today, a window never runs past now; history keeps its own time."""
+    from datetime import timedelta
+
+    from fuzer.analysis import calcs, signals
+    from fuzer.core import clock
+    from fuzer.graph import operations
+
+    monkeypatch.setattr(operations, "as_of", lambda conn: clock.today().isoformat())
+    now = clock.now()
+    assert calcs.window_of(conn, 1)[1] <= now + timedelta(seconds=1)
+    later = (now + timedelta(hours=20)).isoformat(timespec="minutes")
+    assert calcs.window_of(conn, 1, later)[1] <= now + timedelta(seconds=1)
+    _, until = signals.window(conn, (now - timedelta(days=1)).isoformat(timespec="minutes"), None, 14)
+    assert until <= clock.now().isoformat(timespec="minutes")
+    monkeypatch.setattr(operations, "as_of", lambda conn: "2024-03-14")
+    assert calcs.window_of(conn, 1)[1] == datetime(2024, 3, 15)

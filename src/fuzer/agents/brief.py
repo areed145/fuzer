@@ -49,7 +49,7 @@ from ..core import detectors, settings
 from ..graph import lessons as lessons_
 from ..ops import undetermined
 from ..workflow import retry
-from . import ledger, packs
+from . import ledger, on_a_case, packs
 
 STEP = "brief"
 SECTIONS = ("what_happened", "evidence", "analysis", "similar", "proposal", "could_not_check")
@@ -120,7 +120,8 @@ def prompt(item: dict, pack: dict, gaps: list[str] = (), lessons: list[dict] = (
         f"Ask the {pack['owner']} specialist to load the `{pack['path'].rsplit('/', 1)[-1]}` skill and brief the person "
         "who will decide this case, before they open it. Use the skill's checks and cite each record and method used. "
         "Find similar past cases on the same unit or class and what fixed them. Propose a disposition for the person "
-        "to decide; take no action. Say plainly what could not be checked and why.\n" + learned + cannot +
+        "to decide; take no action. Say plainly what could not be checked and why. " + on_a_case() + "\n"
+        + learned + cannot +
         "End with one ```json block with these keys: what_happened (plain words, two or three sentences), "
         "evidence (list of {ref, says}), analysis (list of {method, says}), similar (list of {case, fixed_by}), "
         "proposal ({disposition, confidence between 0 and 1, why}), could_not_check (list of strings).")

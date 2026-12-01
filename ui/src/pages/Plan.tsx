@@ -331,7 +331,7 @@ function Detail({ item, person, onChange }: { item: PlanItem; person: string | n
           : <Badge tone={pre.ready ? "ok" : "warn"}>{pre.ready ? "Ready" : "Not ready"}</Badge>}
         {item.release_reason && <Text as="span" small muted> Why it went anyway: {item.release_reason}</Text>}
         <List plain>{pre.prerequisites.map((p) => <li key={p.kind} className={p.satisfied ? "" : "error"}>
-          {p.satisfied ? "✓" : "✗"} {p.label}{p.detail.length ? `: ${p.detail.join("; ")}` : ""}</li>)}</List>
+          {p.satisfied ? "✓" : "✗"} {p.label}{p.detail.length ? `: ${say(p.detail.join("; "))}` : ""}</li>)}</List>
       </Text>}
       {item.clashes.map((c, n) => <p key={n} className={`small ${c.kind === "bundle" ? "" : "error"}`}>
         {c.kind === "bundle" ? "Bundle: " : c.kind === "simops" ? "Simultaneous operations: " : "Clash: "}{say(c.say)}</p>)}

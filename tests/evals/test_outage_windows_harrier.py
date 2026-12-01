@@ -2,7 +2,7 @@
 crews' and the customers' notices, from its bundle alone. One story: ask, pick, approve, send, revert."""
 
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
 from itertools import pairwise
 
 import pytest
@@ -57,25 +57,35 @@ def test_an_outage_gets_three_proposed_windows_with_reasons_and_dollar_impact(c,
 
 def test_the_outage_shows_the_lines_flow_and_pressure_with_its_window_shaded(c, asked):
     """P5.22d: the outage's case trends the line where it takes it down, the origin station and the terminal's receipt,
-    opened on their flow and pressure: values up to now, the time axis on to the outage's end with the outage shaded."""
+    opened on their flow and pressure: values up to now, the outage shaded. The time axis runs on past now by as long
+    as the outage lasts, at most to its end: one weeks ahead drew weeks of empty chart (tour G/H, G13). What sounded
+    around it has happened: no alarm after now (tour H, H11)."""
     from fuzer.analysis import trend_spec
     from fuzer.ops import around
 
     o = asked["proposal"]["outage"]
-    start, end = (clock.wall(o[k]).isoformat(timespec="minutes") for k in ("start", "end"))
+    a, b = clock.wall(o["start"]), clock.wall(o["end"])
+    start, end = (t.isoformat(timespec="minutes") for t in (a, b))
     got = around.context(c, asked["case"])
+    now = clock.now()
     assert [u["label"] for u in got["units"]] == ["HRPT-A1", "HRPT-D1"]
-    assert got["window"]["start"] < clock.now().isoformat(timespec="minutes") < got["window"]["end"] == end
+    assert got["window"]["start"] < now.isoformat(timespec="minutes") < got["window"]["end"]
+    assert datetime.fromisoformat(got["window"]["end"]) <= min(b, now + (b - a) + timedelta(minutes=1))
+    assert all(x["start"] <= clock.now().isoformat(timespec="minutes") for x in got["alarms"])
     trend = around.trend(c, asked["case"])
     [shade] = trend["marks"]
     assert (shade["kind"], shade["start"], shade["end"]) == ("window", start, end)
     assert shade["label"] == o["title"]
-    hours = int((clock.wall(o["end"]) - clock.now()).total_seconds() // 3600)
+    hours = int((datetime.fromisoformat(got["window"]["end"]) - now).total_seconds() // 3600)
     for unit, want in zip(got["units"], ({"Discharge pressure", "Process flow"}, {"Process pressure", "Process flow"})):
         s = trend_spec.spec(c, unit["id"], clock.now().isoformat(timespec="minutes"), hours, hours,
                             focus=trend["focus"], marks=trend["marks"])
         assert {x["label"] for x in s["series"] if x["key"] in s["focus"]} == want
-        assert s["time"]["end"] == end and shade in s["marks"]
+        assert shade in s["marks"]
+        # on to the outage's end only when it starts inside the hours shown
+        shown = trend_spec.spec(c, unit["id"], clock.now().isoformat(timespec="minutes"), hours, hours,
+                                focus=trend["focus"])["time"]["end"]
+        assert s["time"]["end"] == (max(end, shown) if start <= shown else shown)
         assert max(t for x in s["series"] for t, _ in x["values"]) <= clock.now().isoformat(timespec="minutes")
 
 

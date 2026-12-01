@@ -193,11 +193,11 @@ function Value({ v }: { v: unknown }) {
     if (isId(v)) return <EntityLinks ids={[v]} />;
     const shown = readable(v);
     if (shown !== v) return <span title={v}>{shown}</span>;
-    return v.length > 80 || v.includes("\n") || v.includes("[[figure:") ? <Markdown text={v} /> : <>{v}</>;
+    return v.length > 80 || v.includes("\n") || v.includes("[[figure:") ? <Markdown text={say(v)} /> : <>{say(v)}</>;
   }
   if (Array.isArray(v) && v.length > 0 && v.every((x) => typeof x === "string" && isId(x))) return <EntityLinks ids={v as string[]} />;
   if (v && typeof v === "object" && !Array.isArray(v) && typeof (v as any).answer === "string") {
-    return <Markdown text={(v as any).answer} />;
+    return <Markdown text={say((v as any).answer)} />;  // an agent's dates as the pages show them (tour H, H11)
   }
   if (v && typeof v === "object" && !Array.isArray(v)) {
     // A nested record (a priority score's breakdown, say) folds under its own reason, so the facts a person

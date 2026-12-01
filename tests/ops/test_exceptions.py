@@ -1658,3 +1658,26 @@ def test_a_message_case_waits_at_to_dispatch_and_is_counted_there(conn):
     assert after["stages"]["dispatch"] == before["stages"]["dispatch"] + 1
     assert after["waiting_on_you"]["to_dispatch"] == before["waiting_on_you"]["to_dispatch"] + 1
     conn.commit()
+
+
+def test_an_upsets_finding_says_still_going_as_the_upset_reads_now(conn, types):
+    """Tour H (H11): a case said "still going" after its upset had ended: the finding was the hand-off's snapshot."""
+    from datetime import datetime
+
+    from fuzer.core.findings import DETERMINISTIC, Finding, fact
+
+    types("upset_g", audience=("ioc", "field"))
+    uid = conn.execute("insert into upset (kind, start) values ('process', '2026-11-29 02:20') returning id"
+                       ).fetchone()["id"]
+    found = Finding("sre.excursions", DETERMINISTIC, start=datetime(2026, 11, 29, 2, 20),
+                    items=(fact("Still going", True),))
+    row = raise_exception(conn, "upset_g", f"upset:{uid}", "High alarm on P-101", "agent:sre", refs=["tag:P-101"],
+                          finding=found)
+    conn.commit()
+    going = lambda: next(i["value"] for i in impl.on_case(conn, row["item_id"])[0]["finding"]["items"]
+                         if i["label"] == "Still going")
+    assert going() is True
+    conn.execute("update upset set \"end\" = '2026-11-29 04:00' where id = %s", (uid,))
+    conn.commit()
+    assert going() is False
+    assert impl.on_case(conn, row["item_id"])[0]["finding"]["end"].startswith("2026-11-29T04:00")

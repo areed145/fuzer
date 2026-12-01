@@ -6,11 +6,17 @@ const { resolve } = require("node:path");
 const { runInNewContext } = require("node:vm");
 const ts = require("typescript");
 
-const exportsObject = {};
-const code = ts.transpileModule(readFileSync(resolve(__dirname, "../src/wording.ts"), "utf8"), {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-}).outputText;
-runInNewContext(code, { exports: exportsObject });
+// wording reads dates as format writes them, so format is loaded the same way
+const load = (file, require) => {
+  const out = {};
+  const code = ts.transpileModule(readFileSync(resolve(__dirname, `../src/${file}`), "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  runInNewContext(code, { exports: out, require });
+  return out;
+};
+const format = load("format.ts");
+const exportsObject = load("wording.ts", () => format);
 const { KIND_LABELS, acronyms, alarm, detectorName, kindWord, person, plural, queue, say, setPeopleNames, unit } = exportsObject;
 
 const MACHINE = /\b(?:alarm|iow|role):[a-z_]|\bdegC\b|\bSm3\b|\b[a-z]+_[a-z_]+ queue\b/;
@@ -69,4 +75,14 @@ test("#16 what raised an event reads as words, not its code", () => {
   // "Machine health · rotating_screen")
   assert.equal(detectorName("user:demo"), "Demo account");
   assert.equal(detectorName("sample crew"), "Demo crew");
+});
+
+test("dates written into text read as the pages show them, never an id or an instant (tour H, H9)", () => {
+  const y = new Date().getFullYear();
+  assert.equal(say(`Train from 20-V-2101A tripped ${y}-11-27 04:45: no precursor`), "Train from 20-V-2101A tripped Nov 27, 4:45 AM: no precursor");
+  assert.equal(say(`on order (4500000010), due ${y}-12-14`), "on order (4500000010), due Dec 14");
+  assert.equal(say(`from ${y - 1}-12-30 21:20`), `from Dec 30, ${y - 1}, 9:20 PM`);
+  for (const kept of ["10-V-2004@2026-11-30", "OKLOG-2025-12-24-01146#1", "at 2026-11-30T12:00:00+00:00", "/reports?day=2026-11-30"]) {
+    assert.equal(say(kept), kept);
+  }
 });

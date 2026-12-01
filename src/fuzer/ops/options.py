@@ -23,8 +23,9 @@ Read from what Fuzer already has, never from equipment type:
                             on record: no risk word, and the criticality is named as not known (#1365)
     when it is done         dispatch now: the operator queue's time to respond (its SLA), for a hazard report no
                             later than its report's hour (messages.deadline); the next visit: a field
-                            operator already sent to or on site at the same asset (#1365), else a plan item on its
-                            equipment (its assets or what they are part of, short of the area) under way or starting
+                            operator already sent to or on site at the same asset (#1365), else a planned job on its
+                            equipment (never another case's field look on the plan, tour H, H4; its assets or what
+                            they are part of, short of the area) under way or starting
                             within `options.window_days`; shelve: until the next
                             turnaround or shutdown of the area, at most `exceptions.max_shelve_days`, never for a
                             safety report (gas, a smell, fire, a leak, #1408) or a limit with production behind it
@@ -48,7 +49,8 @@ Read from what Fuzer already has, never from equipment type:
 
 A case with a specialist brief also offers keep on watch (nothing sent; never on a hazard, a safety type, or a limit
 or a leak with production behind it), recommended when the brief proposes keeping it on watch and nothing is deferred,
-as the brief's reader would (tour F, F3).
+as the brief's reader would (tour F, F3). A brief that proposes field work instead ("Restart after checks") is what
+dispatch now asks the field to do, and a dispatch recommended says so (tour H, H4).
 
 The recommendation is a rule, the same on every case, so two people reading one case get one answer: riding along
 when it is ready and does not leave a high risk waiting, where a separate trip (`options.trip_usd`) has to save more
@@ -366,7 +368,7 @@ def _visit(conn, row: dict, at: datetime, days: int) -> dict | None:
     well's tags), never a field job that came back done or could not do (#1381). An area can be half a plant (one
     demo field's compression area holds half its tags), so a job elsewhere in it is not a visit to this one (#1358)."""
     from . import exceptions
-    from .plan import ACTIVE
+    from .plan import ACTIVE, LOOK
 
     subjects = list(row["subjects"] or [])
     if not subjects:
@@ -389,6 +391,7 @@ def _visit(conn, row: dict, at: datetime, days: int) -> dict | None:
         from plan_item p, mine
         where p.status = any(%(active)s) and p.status <> 'proposed' and p.end_at > %(at)s
           and p.start_at <= %(until)s and p.exception_id is distinct from %(e)s
+          and p.kind <> %(look)s  -- a field look of another case is a report, not a planned visit (tour H, H4)
           and not exists (select 1 from exception_record v  -- a field job that came back (a note after changes nothing)
                           where v.id = p.exception_id and jsonb_typeof(v.evidence->'field') = 'array'
                           and (select f.r->>'status' from jsonb_array_elements(v.evidence->'field')
@@ -398,7 +401,7 @@ def _visit(conn, row: dict, at: datetime, days: int) -> dict | None:
                                                  and x.rel = 'part_of' and x.dst = any(mine.ids)))
         order by p.start_at, p.id limit 1
         """, {"active": list(ACTIVE), "at": at, "until": at + timedelta(days=days), "e": row["id"],
-              "s": subjects}).fetchone()
+              "s": subjects, "look": LOOK}).fetchone()
     if not r:
         return None
     # who goes on the visit: the person it is booked to, else whoever holds the field job it is (a dispatch's bar)
@@ -560,9 +563,14 @@ def for_exception(conn, exception_id: int, at: datetime | None = None, viewer: l
                                     to=f"role:{readiness.OPERATOR}"), visit)
     clashes = next((c["blockers"] for c in ready["checks"] if c["check"] == "simops"), [])
     notes = [c["note"] for c in ready["checks"] if not c.get("checked") and c.get("note")]
+    # what a specialist brief proposes doing, when it is field work rather than watching: the field is asked to do it,
+    # so the option offers the brief's proposal (tour H, H4: "Restart after checks" was in no option)
+    proposal = _proposal(conn, row["item_id"])
+    act = proposal if proposal and not WATCH.match(proposal) else None
     options.append({
-        "key": "dispatch", "label": "Dispatch now", "detail": "to a field operator", "ask": _ask(conn, row["id"]),
-        "hours": respond, "by": done_by.isoformat(),
+        "key": "dispatch", "label": "Dispatch now",
+        "detail": f"to a field operator: {_sentence(act)}" if act else "to a field operator", "proposal": act,
+        "ask": _ask(conn, row["id"]), "hours": respond, "by": done_by.isoformat(),
         "deferred": _deferred(now, respond, prices), "risk": _risk(base, respond, crit, behind),
         "ready": ready["ready"], "blockers": [b for b in ready["blockers"] if b not in clashes],
         "warnings": ready["warnings"], "unchecked": notes, "unknown": ready["unknown"], "clashes": clashes, "available": True,
@@ -641,7 +649,6 @@ def for_exception(conn, exception_id: int, at: datetime | None = None, viewer: l
 
     # keep on watch: what a specialist brief can propose instead of sending anyone (tour F, F3); never for a hazard to
     # people, a safety type, or a limit or a leak with production behind it
-    proposal = _proposal(conn, row["item_id"])
     if proposal is not None and not safety and not held and not (base and base["hazard"]):
         proposed = bool(WATCH.match(proposal))
         options.append({
@@ -670,6 +677,13 @@ def _proposal(conn, item_id: int | None) -> str | None:
                      "where item_id = %s and kind = 'agent_result' and element = 'brief' order by id desc limit 1",
                      (item_id,)).fetchone()
     return (r["d"] or "").strip() or None if r else None
+
+
+def _sentence(text: str) -> str:
+    """A proposal as the rest of a line: "Restart after checks; reliability to review." reads "restart after checks;
+    reliability to review"."""
+    text = text.strip().rstrip(".")
+    return text[:1].lower() + text[1:] if text[1:2].islower() else text
 
 
 def _arrives_by(blocker: str, start: datetime) -> bool:
@@ -727,6 +741,9 @@ def recommend(options: list[dict], now: dict | None, trip_usd: float) -> tuple[s
         if any(level(o) == "High" for o in waiting):
             why.append("waiting leaves the risk high" if why else "Waiting leaves the risk high")
             deciding = deciding or "risk"
+        if d.get("proposal"):  # the brief proposes field work: going now does what it proposes (tour H, H4)
+            why.append(f"{'the' if why else 'The'} specialist brief proposes “{d['proposal'].strip().rstrip('.')}”")
+            deciding = deciding or "brief"
         if not deciding and d.get("risk") is None:  # a risk word shows beside it only when the record backs one
             why.append("The risk of waiting is not known (no criticality on record)")
             deciding = "risk"
@@ -770,10 +787,15 @@ ASK = "Go and have a look, report what you find"  # what a dispatch asks when th
 
 def _ask(conn, exception_id: int) -> str:
     """What the field is asked when the IOC writes nothing: the message the case came from, word for word, so the
-    field reads what was reported (#1381); else ASK."""
+    field reads what was reported (#1381); else what the case's specialist brief proposes doing (tour H, H4); else
+    ASK."""
     from . import messages
 
-    return messages.text_of(conn, exception_id) or ASK
+    if text := messages.text_of(conn, exception_id):
+        return text
+    item = conn.execute("select item_id from exception_record where id = %s", (exception_id,)).fetchone()
+    proposal = _proposal(conn, item and item["item_id"])
+    return proposal if proposal and not WATCH.match(proposal) else ASK
 
 
 def case_text(conn, exception_id: int) -> str:

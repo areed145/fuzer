@@ -102,6 +102,18 @@ Load the `answering` skill before writing your final answer.
 
 [BOUNDARIES]"""
 
+def on_a_case() -> str:
+    """What an answer kept on a case must hold to (tour H, H11): nobody can reply to it, people read its dates and
+    names, and nothing after now has happened yet."""
+    from ..core import clock
+
+    now = clock.now()
+    return ("The answer is kept on the case for whoever reads it next, and nobody can reply to it: never offer to do "
+            "more or ask a question. Write dates and times as people read them (Nov 22, 7:30 AM), never 11-22 or "
+            "2026-11-22, and name checks and fields in words (rod load), never their keys (rod_load). It is now "
+            f"{now:%b} {now.day}, {now:%H:%M} plant time: nothing after that has happened.")
+
+
 SPECIALISTS = {agent.id: (agent.description, agent.prompt) for agent in AGENT_CATALOG if agent.id != "orchestrator"}
 REPORT = ("Report back to the orchestrator, not the end user: findings first, with numbers, dates and the Fuzer id "
           "or source record behind each fact, then what you could not find. Keep it under 400 words. If you made "

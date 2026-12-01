@@ -100,7 +100,7 @@ though you may choose it. Taking it is one tap; taking another takes an optional
 visit** gives the visit's operator (the operator queue when nobody is booked) a Field check on the visit's day, naming
 the visit and asking what was reported; a work order with nobody on it goes to the maintenance planner queue to add to
 that order for its crew. A case the machine specialist has briefed also offers **Keep on watch**, recommended when the
-brief proposes it. A message that only asks a question, passes on a bulletin or says something is already over gets no
+brief proposes it; when the brief proposes field work, **Dispatch now** asks for it. A message that only asks a question, passes on a bulletin or says something is already over gets no
 options: answer it and close it out.
 
 To send it yourself, choose **Send to** on the row. Pick a person (shown with their roles, how much they hold, and
