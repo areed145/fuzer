@@ -585,8 +585,10 @@ export interface WorkFigures {
   open: number;
   overdue: number;
   stages: Record<Exclude<EventStage, "closed">, number>;
-  /** `my_work`: what waits on you less what waits for dispatch, the count Home's My work and the My work page show. */
-  waiting_on_you: { total: number; overdue: number; to_dispatch: number; my_work: number; assigned: number; unclaimed: number } | null;
+  /** `my_work`: what waits on you less what waits for dispatch, the count Home's My work and the My work page show.
+   * `safety`: the hazard reports among `to_dispatch`, as rows My work pins first while they are undispatched. */
+  waiting_on_you: { total: number; overdue: number; to_dispatch: number; my_work: number; assigned: number; unclaimed: number;
+    safety?: WorkRow[] } | null;
 }
 
 export interface WorkInbox {

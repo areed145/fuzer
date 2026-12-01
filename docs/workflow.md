@@ -253,7 +253,8 @@ role's queue with the role's SLA and escalation (#509); the rest wait for the IO
 - **Dispatch.** The IOC sends an exception to a person, with what to check or do. Its case (or the case's open
   person step) goes to them, and the instruction travels with it. A message reporting a hazard to people (gas, H2S,
   fire, smoke) opens High priority and due within the hour, and sent to the field it stays due within the hour, so
-  nobody taking it escalates it. A report added with **Add to that job** is part of what the field is asked
+  nobody taking it escalates it. Until it is sent it leads the IOC's My work, above even an escalated row
+  (`waiting_on_you.safety` on `GET /work/counts`), as well as counting under To dispatch. A report added with **Add to that job** is part of what the field is asked
   ("Also reported: …").
 - **Someone else holds it.** A case whose step another person holds says so with **Take it over**, and Close out
   waits until it is taken; Send to someone else says under its Send why it can't.

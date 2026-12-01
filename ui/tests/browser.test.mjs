@@ -13277,4 +13277,31 @@ for (const [size, viewport] of PHONE_DESK) {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     assert.deepEqual(errors, []);
   });
+
+  test(`P5.31b an undispatched gas smell leads My work, not only a count behind To dispatch (${size})`, async () => {
+    await page.setViewportSize(viewport);
+    await page.addInitScript(() => localStorage.setItem("fuzer.reviewer", "ann"));
+    const inbox = { person: "ann", roles: ["ops_lead"], mine: [{ ...homeRow(1), bulk: [] }],
+      queue: [{ ...homeRow(2), bulk: [], escalated_at: "2026-11-12T06:00:00Z" }], counts: { mine: { total: 1 }, queue: { total: 1 } } };
+    const smell = { ...homeRow(9), task_id: null, kind: "item", name: "To dispatch", requires_human: false, role: null,
+      item_id: 1681, type: "message_report", title: "Gas smell by the 10-V-2003 drain", priority: 0.9, subjects: [], bulk: [] };
+    await page.route("**/work/inbox?*", (route) => route.fulfill({ json: inbox }));
+    await page.route("**/work/counts?*", (route) => route.fulfill({ json: { open: 3, overdue: 0,
+      stages: { dispatch: 2, planned: 0, field: 0, back: 0, desk: 2 },
+      waiting_on_you: { total: 4, overdue: 0, to_dispatch: 2, my_work: 2, assigned: 1, unclaimed: 1, safety: [smell] } } }));
+    await page.goto(`${url}/#/inbox?steps=1`);
+    const chips = page.getByRole("navigation", { name: "Show in my work" });
+    await chips.getByRole("button", { name: "All 3" }).waitFor();  // the count is the list it opens
+    await chips.getByRole("link", { name: "To dispatch 2" }).waitFor();
+    await page.locator("main .work-title").first().waitFor();
+    const titles = await page.locator("main .work-title").allInnerTexts();
+    assert.deepEqual(titles, ["Gas smell by the 10-V-2003 drain", "Check separator level 2", "Check separator level 1"],
+      "the gas smell leads, ahead of even an escalated row (G6)");
+    assert.match(await page.locator("main a.work-title").first().getAttribute("href"), /cases\/1681$/);
+    // a chip that picks part of the list leaves it out: it is no one's yet, it waits to be sent
+    await chips.getByRole("button", { name: /^Assigned to you/ }).click();
+    assert.deepEqual(await page.locator("main .work-title").allInnerTexts(), ["Check separator level 1"]);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    assert.deepEqual(errors, []);
+  });
 }

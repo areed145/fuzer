@@ -258,8 +258,25 @@ def figures(conn, person: str | None = None) -> dict:
         assigned = sum(1 for r in mine if r["stage"] != "dispatch" and _holds(r, person, acting))
         out["waiting_on_you"] = {"total": len(mine), "overdue": sum(1 for r in mine if r["overdue"]),
                                  "to_dispatch": to_dispatch, "my_work": len(mine) - to_dispatch,
-                                 "assigned": assigned, "unclaimed": len(mine) - to_dispatch - assigned}
+                                 "assigned": assigned, "unclaimed": len(mine) - to_dispatch - assigned,
+                                 "safety": safety_to_dispatch(conn, mine)}
     return out
+
+
+def safety_to_dispatch(conn, mine: list[dict]) -> list[dict]:
+    """The hazard reports (gas, H2S, fire, smoke) among the rows waiting to be dispatched, oldest first, as My work's
+    rows: pinned first on Waiting on you while undispatched, not only behind the To dispatch chip (tour G6). Already
+    counted in `to_dispatch`, so no count changes."""
+    from . import messages
+
+    rows = sorted((r for r in mine if r["stage"] == "dispatch" and r["kind"] == messages.MESSAGE_REPORT
+                   and r.get("exception_id") and messages.hazard(conn, r["exception_id"])),
+                  key=lambda r: str(r.get("opened") or ""))
+    return [{"task_id": None, "element": None, "name": "To dispatch", "kind": "item", "role": None, "assignee": None,
+             "requires_human": False, "due_at": r["due_at"], "escalated_at": None, "error": None,
+             "created_at": r["opened"], "overdue": r["overdue"], "claimed_by": None, "item_id": r["item_id"],
+             "type": r["kind"], "title": r["title"], "priority": r.get("priority"), "subjects": r.get("subjects") or [],
+             "process_id": None, "process_key": None, "bulk": []} for r in rows if r.get("item_id")]
 
 
 def rows(conn, state: str = "open", kind=None, stage=None, holder=None, queue=None, waiting_on: str | None = None,

@@ -493,10 +493,19 @@ def test_a_safety_report_with_no_tag_reaches_the_ioc_at_once_and_keeps_its_age(r
     case = conn.execute("select priority, due from work_item where id = %s", (note["item_id"],)).fetchone()
     assert case["priority"] == messages.HAZARD_PRIORITY, case
     assert case["due"] <= datetime.now(UTC) + messages.HAZARD_DUE, case
+    # and it leads the IOC's My work while undispatched, the To dispatch list's row, not only a count behind the chip
+    from fuzer.workflow import engine as flow
+
+    flow.set_person(conn, "ivy", ["ops_lead"])
+    pinned = worklist.figures(conn, "ivy")["waiting_on_you"]["safety"]
+    row = next(r for r in pinned if r["item_id"] == note["item_id"])
+    assert row["title"] == ex["title"] and row["priority"] == messages.HAZARD_PRIORITY
+    assert len(pinned) < worklist.figures(conn, "ivy")["waiting_on_you"]["to_dispatch"]  # only hazards, not every message
     options.choose(conn, note["exception_id"], "riley", "dispatch")
-    dues = [r["due_at"] for r in conn.execute("select due_at from work_token where item_id = %s and kind = 'user' and "
-                                              "state in ('ready', 'waiting')", (note["item_id"],))]
-    assert dues and all(d <= datetime.now(UTC) + messages.HAZARD_DUE for d in dues), dues
+    pinned = worklist.figures(conn, "ivy")["waiting_on_you"]["safety"]
+    assert note["item_id"] not in [r["item_id"] for r in pinned]  # sent: off the top, on its way
+    sent = conn.execute("select due, role from work_item where id = %s", (note["item_id"],)).fetchone()
+    assert sent["role"] == "operator" and sent["due"] <= datetime.now(UTC) + messages.HAZARD_DUE, sent
 
     vessel = _id(conn, "tag:10-V-2003")
     review.decide(conn, note["review_item_id"], "choose", vessel, "ana")
@@ -540,4 +549,26 @@ def test_a_safety_report_matched_to_nothing_says_nothing_of_how_and_a_leak_insid
     assert messages.safety("G1-K-7001 to watch: a leaking cylinder valve") is None
     assert messages.safety("Discharge valve leaking by on the standby pump") is None
     assert messages.safety("Oil leak at the pump's drain plug") == "leak"
+    conn.rollback()
+
+
+def test_a_message_closed_as_a_duplicate_shows_on_the_case_it_duplicates(read):
+    """Tour G (F9 still there): gas smell 1716, closed as a duplicate of gas smell 1681 once 1681 was sent to a person,
+    left nothing on 1681. The original's history carries the duplicate's words and its number."""
+    conn, _ = read
+    from fuzer.ops import disposition, options
+    from fuzer.workflow import engine as flow
+
+    pack = load_pack("okan")
+    flow.set_person(conn, "riley", ["ops_lead"])
+    flow.set_person(conn, "sam", ["operator"])
+    first = messages.receive(conn, pack, "femi", "Strong gas smell by the 10-V-2003 drain")
+    options.choose(conn, first["exception_id"], "riley", "dispatch", to="sam")
+    again = messages.receive(conn, pack, "kai", "Smells of gas down by the test separator")
+    assert disposition.form(conn, pack, again["item_id"])["message"]
+    disposition.record(conn, pack, again["item_id"], "riley", "duplicate", duplicate_of=first["item_id"])
+    said = [e["data"]["text"] for e in conn.execute(
+        "select data from work_event where item_id = %s and kind = 'commented'", (first["item_id"],))]
+    assert f"Also reported in case {again['item_id']}, closed as a duplicate of this one: Smells of gas down by the " \
+           "test separator" in said, said
     conn.rollback()

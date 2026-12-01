@@ -103,8 +103,10 @@ export function InboxPage() {
   // Unfiltered, the chips are the server's counts (P5.28d): All is Home's My work, Assigned to you and Unclaimed add
   // up to it, and with To dispatch they make the Work badge. A filter's chips count what it keeps.
   const counted = !q && !type && waiting ? waiting : null;
+  // A hazard report waiting to be dispatched leads the list, not only behind the To dispatch chip that counts it (G6).
+  const safety = (waiting?.safety ?? []).filter(keep);
   const CHIPS: { key: string; label: string; rows: WorkRow[]; danger?: boolean; count?: number }[] = [
-    { key: "", label: "All", rows: ranked, count: counted?.my_work },
+    { key: "", label: "All", rows: [...safety, ...ranked], count: counted ? counted.my_work + safety.length : undefined },
     { key: "mine", label: "Assigned to you", rows: ranked.filter(isMine), count: counted?.assigned },
     { key: "queue", label: "Unclaimed in your roles", rows: ranked.filter((r) => !isMine(r)), count: counted?.unclaimed },
     { key: "escalated", label: "Escalated", rows: ranked.filter((r) => r.escalated_at), danger: true },
@@ -164,8 +166,8 @@ export function InboxPage() {
         </Select>
       </Line>
       {pickedRows.length > 0 && <Bulk rows={pickedRows} person={person} onDone={() => setPicked(new Set())} />}
-      {!all.length && !jobs.length && <Empty>Nothing waiting for you{undispatched > 0 ? <>, but {undispatched} exceptions are <a href={workHref("dispatch")}>waiting to be dispatched</a></> : ""}.</Empty>}
-      {!all.length && !jobs.length && <SampleTeam onAdded={inbox.reload} />}
+      {!all.length && !safety.length && !jobs.length && <Empty>Nothing waiting for you{undispatched > 0 ? <>, but {undispatched} exceptions are <a href={workHref("dispatch")}>waiting to be dispatched</a></> : ""}.</Empty>}
+      {!all.length && !safety.length && !jobs.length && <SampleTeam onAdded={inbox.reload} />}
       {fieldFirst && yours}
       {!offline && fieldRole && <NewForYou person={person} told={told} onCard={onCard} />}
       <Group title={chip.key ? chip.label : "Waiting on you"} rows={chip.rows} person={person} picked={picked} toggle={toggle}
