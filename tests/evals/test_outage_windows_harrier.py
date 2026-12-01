@@ -2,7 +2,7 @@
 crews' and the customers' notices, from its bundle alone. One story: ask, pick, approve, send, revert."""
 
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
 from itertools import pairwise
 
 import pytest
@@ -57,25 +57,35 @@ def test_an_outage_gets_three_proposed_windows_with_reasons_and_dollar_impact(c,
 
 def test_the_outage_shows_the_lines_flow_and_pressure_with_its_window_shaded(c, asked):
     """P5.22d: the outage's case trends the line where it takes it down, the origin station and the terminal's receipt,
-    opened on their flow and pressure: values up to now, the time axis on to the outage's end with the outage shaded."""
+    opened on their flow and pressure: values up to now, the outage shaded. The time axis runs on past now by as long
+    as the outage lasts, at most to its end: one weeks ahead drew weeks of empty chart (tour G/H, G13). What sounded
+    around it has happened: no alarm after now (tour H, H11)."""
     from fuzer.analysis import trend_spec
     from fuzer.ops import around
 
     o = asked["proposal"]["outage"]
-    start, end = (clock.wall(o[k]).isoformat(timespec="minutes") for k in ("start", "end"))
+    a, b = clock.wall(o["start"]), clock.wall(o["end"])
+    start, end = (t.isoformat(timespec="minutes") for t in (a, b))
     got = around.context(c, asked["case"])
+    now = clock.now()
     assert [u["label"] for u in got["units"]] == ["HRPT-A1", "HRPT-D1"]
-    assert got["window"]["start"] < clock.now().isoformat(timespec="minutes") < got["window"]["end"] == end
+    assert got["window"]["start"] < now.isoformat(timespec="minutes") < got["window"]["end"]
+    assert datetime.fromisoformat(got["window"]["end"]) <= min(b, now + (b - a) + timedelta(minutes=1))
+    assert all(x["start"] <= clock.now().isoformat(timespec="minutes") for x in got["alarms"])
     trend = around.trend(c, asked["case"])
     [shade] = trend["marks"]
     assert (shade["kind"], shade["start"], shade["end"]) == ("window", start, end)
     assert shade["label"] == o["title"]
-    hours = int((clock.wall(o["end"]) - clock.now()).total_seconds() // 3600)
+    hours = int((datetime.fromisoformat(got["window"]["end"]) - now).total_seconds() // 3600)
     for unit, want in zip(got["units"], ({"Discharge pressure", "Process flow"}, {"Process pressure", "Process flow"})):
         s = trend_spec.spec(c, unit["id"], clock.now().isoformat(timespec="minutes"), hours, hours,
                             focus=trend["focus"], marks=trend["marks"])
         assert {x["label"] for x in s["series"] if x["key"] in s["focus"]} == want
-        assert s["time"]["end"] == end and shade in s["marks"]
+        assert shade in s["marks"]
+        # on to the outage's end only when it starts inside the hours shown
+        shown = trend_spec.spec(c, unit["id"], clock.now().isoformat(timespec="minutes"), hours, hours,
+                                focus=trend["focus"])["time"]["end"]
+        assert s["time"]["end"] == (max(end, shown) if start <= shown else shown)
         assert max(t for x in s["series"] for t, _ in x["values"]) <= clock.now().isoformat(timespec="minutes")
 
 
@@ -194,6 +204,38 @@ def test_a_customer_notice_says_the_windows_own_time_and_volume(c):
         rows = {x["customer"]: x for x in outages.outages(c)["by_customer"]}
         for name, vol in said.items():
             assert rows[name]["lost"][key]["volume_bbl"] == vol
+    finally:
+        replan.revert(c, pc["exception_id"], "pat")
+        c.commit()
+
+
+def test_an_outage_ending_as_a_contract_starts_still_tells_its_customer(c):
+    """Tour H, H7: tank A's seal inspection moved to the days before the marine loading contract starts costs no
+    customer anything, and no notice was drafted, so Northgate heard nothing of an outage that ends as its contract
+    starts. The window says why it costs nothing, Northgate gets a notice all the same, and Outages by person lists the
+    outages no one is booked on rather than nothing."""
+    tank = next(o["key"] for o in outages.outages(c)["outages"] if o["title"].startswith("Floating roof"))
+    pc = replan.outage_windows(c, tank, "pat")
+    c.commit()
+    # tour H, H15: its similar past work is the tank's, not the mainline shutdown every window case listed
+    assert "HRDT-0001" not in {x["key"] for x in pc["proposal"]["past"]}
+    [w] = [x for x in pc["proposal"]["windows"] if x["next_to"]][:1]
+    assert w["usd"] == 0 and not w["hits"]
+    if w["n"]:
+        replan.pick_window(c, pc["exception_id"], w["n"], "pat", "before the marine loading starts")
+        c.commit()
+    [near] = w["next_to"]
+    assert near["contract"] == "HR-TML-201" and near["customer"] == "Northgate Crude Marketing" and near["starts"]
+    assert any(r.startswith("HR-TML-201 not running then, but starts ") and r.endswith(
+        "just after: Northgate Crude Marketing is told") for r in w["reasons"])
+    got = replan.approve(c, pc["exception_id"], "pat")
+    c.commit()
+    try:
+        [notice] = [n for n in got["notices"] if n["audience"] == "customer"]
+        assert notice["name"] == "Northgate Crude Marketing"
+        assert "HR-TML-201 (" in notice["text"] and "lose nothing if it keeps to these times" in notice["text"]
+        nobody = [p for p in outages.outages(c)["by_person"] if p["who"] is None]
+        assert nobody and nobody[0]["name"] == "No one booked" and tank in nobody[0]["outages"]
     finally:
         replan.revert(c, pc["exception_id"], "pat")
         c.commit()

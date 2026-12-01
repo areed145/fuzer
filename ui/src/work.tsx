@@ -71,7 +71,7 @@ export function Actor({ who }: { who: string }) {
 
 export function holder(assignee: string | null, role: string | null, kind?: string): string {
   if (assignee) return personName(assignee);
-  if (kind === "agent") return `${role} agent`;
+  if (kind === "agent") return personName(`agent:${role}`);  // "Field operations facilities agent", never its key (tour H9)
   return role ? queue(role) : "nobody";
 }
 
@@ -118,8 +118,9 @@ export function describe(e: WorkEvent): { text: ReactNode; body?: ReactNode } {
   switch (e.kind) {
     case "created": return { text: <>opened the case{d.assignee ? <> for {personName(d.assignee)}</> : ""}</>, body: d.reason && <Text as="p" small>{say(String(d.reason))}</Text> };
     case "started": return { text: <>started the {String(d.process_key ?? "").replace(/_/g, " ")} process</> };
-    case "step_started": return { text: <><strong>{step}</strong> is waiting for {d.assignee ? personName(d.assignee) : (d.agent ? `the ${d.agent} agent` : to(`role:${d.role}`))}</> };
-    case "claimed": return { text: <>took <strong>{el}</strong>{d.worker ? ` (worker ${d.worker}, try ${d.attempt})` : ""}</> };
+    case "step_started": return { text: <><strong>{step}</strong> is waiting for {d.assignee ? personName(d.assignee) : (d.agent ? `the ${personName(`agent:${d.agent}`)}` : to(`role:${d.role}`))}</> };
+    // which worker ran an agent's step, and its try, are the server log's (tour H9)
+    case "claimed": return { text: <>took <strong>{el}</strong></> };
     case "released": return { text: <>let go of <strong>{el}</strong></> };
     case "completed": return { text: <>completed <strong>{step}</strong></>, body: <DataView data={d.data} /> };
     case "agent_result": return { text: <>finished <strong>{step}</strong></>, body: <DataView data={d.data} /> };
@@ -130,7 +131,9 @@ export function describe(e: WorkEvent): { text: ReactNode; body?: ReactNode } {
     case "escalated": return { text: escalation(e) };
     case "timer_fired": return { text: <>timer <strong>{el}</strong> fired</> };
     case "message": return { text: <>sent {d.name} {d.delivered ? "and the workflow moved on" : "(kept as evidence)"}</>, body: <DataView data={d.payload} /> };
-    case "agent_failed": return { text: <>failed try {d.attempt} at <strong>{el}</strong>; retrying</>, body: <ErrorText>{d.error}</ErrorText> };
+    // one plain line, never the error (P5.32a, tour H1): the server keeps it plain and the log keeps the error
+    case "agent_failed": return { text: <><strong>{el}</strong> failed, retrying</> };
+    case "retried": return { text: <>asked for <strong>{el}</strong> again</> };
     case "failed": return { text: <><strong>{el}</strong> couldn't go on; it is a task for {to(`role:${d.role}`)}</>, body: <ErrorText>{d.error}</ErrorText> };
     case "step_cancelled": return { text: <><strong>{el}</strong> was cancelled</>, body: d.why && <Text as="p" small>{d.why}</Text> };
     case "completed_process": return { text: <>{d.state === "cancelled" ? "Cancelled" : "Done"}{d.outcome ? <>: <strong>{readable(say(String(d.outcome)))}</strong></> : null}</> };
@@ -190,11 +193,11 @@ function Value({ v }: { v: unknown }) {
     if (isId(v)) return <EntityLinks ids={[v]} />;
     const shown = readable(v);
     if (shown !== v) return <span title={v}>{shown}</span>;
-    return v.length > 80 || v.includes("\n") || v.includes("[[figure:") ? <Markdown text={v} /> : <>{v}</>;
+    return v.length > 80 || v.includes("\n") || v.includes("[[figure:") ? <Markdown text={say(v)} /> : <>{say(v)}</>;
   }
   if (Array.isArray(v) && v.length > 0 && v.every((x) => typeof x === "string" && isId(x))) return <EntityLinks ids={v as string[]} />;
   if (v && typeof v === "object" && !Array.isArray(v) && typeof (v as any).answer === "string") {
-    return <Markdown text={(v as any).answer} />;
+    return <Markdown text={say((v as any).answer)} />;  // an agent's dates as the pages show them (tour H, H11)
   }
   if (v && typeof v === "object" && !Array.isArray(v)) {
     // A nested record (a priority score's breakdown, say) folds under its own reason, so the facts a person

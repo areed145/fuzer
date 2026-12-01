@@ -83,7 +83,9 @@ function saved(item: ReviewItem, d: Omit<Decision, "by">, out: Answered = {}): R
             ? `Saved #${item.id}. ${item.payload.point ?? "The point"} is ${roleLabel(item.payload, d)} from now on, and stays so after rebuilds.`
           : item.kind === "message"
             ? d.decision === "reject"
-              ? "Saved. The message is kept with no case."
+              ? item.payload.case != null
+                ? <>Saved. The message stays with <a href={caseHref(item.payload.case)}>case {item.payload.case}</a> for the IOC.</>
+                : "Saved. The message is kept with no case."
               : opened != null
                 ? <>Saved. The message is <a href={caseHref(opened)}>case {opened}</a>{about.length ? <> about {about}</> : null}, routed like any other.</>
                 : "Saved. The message is a case about the entity you chose, routed like any other."
@@ -680,13 +682,16 @@ function RoleCard({ id, p, onDecide }: { id: number; p: RolePayload; onDecide: O
 /** A message to the IOC that named no entity for certain (P2.8): the entity it is about opens its case. */
 function MessageCard({ p, onDecide }: { p: MessagePayload; onDecide: OnDecide }) {
   // what the answer does, said for the answer given: "No work needed" opens no case (tour D11)
-  const { busy, feedback, run } = useBusy(onDecide, (d) => d.decision === "reject"
-    ? "The message is kept with no case." : "The entity you choose gets a case, routed like any other.");
+  // a safety report is the IOC's case already (tour H, H12): the answer says what it is about, or leaves it there
+  const { busy, feedback, run } = useBusy(onDecide, (d) => p.case != null
+    ? (d.decision === "reject" ? `The message stays with case ${p.case} for the IOC.` : `Case ${p.case} is about the entity you choose.`)
+    : d.decision === "reject" ? "The message is kept with no case." : "The entity you choose gets a case, routed like any other.");
   const m = p.message;
   return (
     <UICard className="review" title={`${m.channel_label} from ${person(m.sender)}`}>
       {m.subject && <Text as="p" small>{m.subject}</Text>}
       <p>{m.text}</p>
+      {p.case != null && <Text as="p" small>The IOC has it as <a href={caseHref(p.case)}>case {p.case}</a>.</Text>}
       <Text as="p" small>Why it stopped: {p.why}</Text>
       {/* each candidate by name, kind, description and place: five bare "About 30-PT-2001" told the steward nothing */}
       {p.candidates.length > 0 && <List plain>{p.candidates.map((c) => <li key={c.fuzer_id}>

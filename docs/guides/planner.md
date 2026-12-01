@@ -155,10 +155,12 @@ breaks it. Untick a rule to switch it off (it stays, and marks nothing); **Remov
 | duration | no job longer than 36 h, no MECH job longer than 36 h | it runs longer, on that resource when one is named |
 | gap | at least 12 h between jobs on MECH | it starts sooner than that after the job before it on the resource ends |
 | overlap | no overlap on crane | another job on the resource runs at the same time |
-| sequence | A0220 before A0130 | it is a job of the second and starts before the last job of the first is done |
+| sequence | A0220 before A0130, the 20-E-2350A retube must be done before A0130 | it is a job of the second and starts before the last job of the first is done |
 
-A job is named as Plan shows it: its title in words (each word of what you type in the title, in any case), an
-activity, an SAP order or a schedule. Words that match more than one job are refused, naming each with its SAP order
+A job is named as Plan shows it: its title in words, loosely (each word you type is in the title, in any case;
+"the", "job" and the like are skipped, and initials stand for the words they start, so **the crude cooler PM** is
+Preventive maintenance crude cooler), a turnaround's activities among them, or an activity, an SAP order or a
+schedule. Words that match more than one job are refused, naming each with its SAP order
 to type instead. A resource is named by its code, its kind (crane) or a word of its name (fitters). Anything else is
 not guessed at: Fuzer says which forms it reads.
 
@@ -167,7 +169,8 @@ not guessed at: Fuzer says which forms it reads.
 **Auto-assign** on Plan asks Fuzer for a crew for each field job with no person or crew booked on it (a schedule's
 activities are booked by their schedule) over the next twelve weeks from the day shown, or over the dates shown when
 they reach further. It arrives as a **Plan change to review** on your work, and Plan opens it. When every field job on
-those dates has a crew, Plan says **Nothing to assign** and no case is made. Each job gets the first crew that does its work and can take it, one person for the job's dates:
+those dates has a crew, or no crew can take any of those left, Plan says **Nothing to assign** (with why) and no case
+is made. Each job gets the first crew that does its work and can take it, one person for the job's dates:
 
 1. the crew of its SAP order's work center (**does SAP work center MECH's orders**)
 2. a crew named for its kind of work (**does inspection work**)
@@ -195,7 +198,7 @@ The card reads one set of outages three ways:
 - **By asset**: the areas the outages' jobs are in (a station, the mainline) and the units they take down (a meter, a
   tank).
 - **By person**: each crew and person booked on an outage, flagged over capacity where the constraint check finds
-  them over it. The rules typed on Plan mark the jobs breaking them as before, each time a job moves.
+  them over it, and last **No one booked**: the outages nobody is booked on yet. The rules typed on Plan mark the jobs breaking them as before, each time a job moves.
 
 ### Windows for an outage
 
@@ -208,7 +211,8 @@ and takes the one nearest the plan. Each lists the customers it hits with what e
 will say), and says why: how far from the plan it is, the outage it shares hours with, a contract not running then, a
 customer still hit more than once, the crews. Its times, its moves and its notices are on the plant's clock, marked
 plant time, so the window and the notice drafted from it give the same hour wherever you read them. The case also
-lists similar past work: planned downtime on the same plant and how long it took. Beside the windows is the
+lists similar past work: planned downtime on the same plant, its areas or anything in them (not the whole line they
+are part of), and how long it took. Beside the windows is the
 maintenance history of what the outage's jobs work on: each tag or piece of equipment with its SAP notifications and
 work orders and its downtime. Above them, the case's trend shows the line where the outage takes it down (the area
 of each unit it takes down) opened on its flow and pressure, up to now, with the outage shaded ahead.
@@ -216,7 +220,9 @@ of each unit it takes down) opened on its flow and pressure, up to now, with the
 Pick another window and say why; a typed constraint works the windows out again. **Approve** asks only whether to
 move the outage there (the schedule starts then and is levelled from there); it then queues SAP's schedule changes for
 you where its jobs are SAP orders, drafts a notice to each crew and person on it and to each customer it hits (its
-history says how many of each), and keeps your pick against Fuzer's recommendation with the other
+history says how many of each), and to a customer whose contract it would hit but that starts just after the window or
+ended just before it: it loses nothing if the outage keeps to its times, and the window's reasons say so. A window that
+hits no running contract costs the customers nothing, and its recommendation says why, and keeps your pick against Fuzer's recommendation with the other
 choices between options. Fuzer's proposal and each person's pick are on the case's history. Revert puts the schedule
 back where it was planned.
 
@@ -272,7 +278,8 @@ moved), each booking on a crew and each capacity window it added.
 **Revert** (a maintenance planner) puts all of that back as it was: the jobs return to their dates and crews, the
 bookings and capacity windows go, and each SAP schedule change it queued that has not been approved to go is
 rejected (one already on its way is named, to change in SAP). Each moved job's case says it moved back, and the
-plan change's case says it was reverted, in its history and in its header (**Done: reverted: 34 changes put back**). If any of it has changed again since it was approved, Revert is refused and
+plan change's case says it was reverted, in its history, its header and its close-out (**Done: reverted: 34 changes put
+back**). If any of it has changed again since it was approved, Revert is refused and
 names what changed: put those back by hand. The notices of a reverted plan change can no longer be sent.
 
 ## Approve the update that goes back to SAP

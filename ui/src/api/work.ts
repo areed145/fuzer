@@ -78,6 +78,8 @@ export interface MessagePayload {
   candidates: { fuzer_id: string; kind: string; label: string | null; description: string | null; parent_label: string | null; at?: string | null }[];
   /** the kinds a message's case can be about: the register search for another is limited to them */
   kinds?: string[];
+  /** the IOC's case a safety report opened before anyone said what it is about, else null */
+  case?: number | null;
 }
 
 /** A note sent from the phone, read as any message to the IOC is: what became of it, in one line (`said`). */
@@ -336,6 +338,8 @@ export interface CaseOption {
   /** Readiness that can't be said, with why ("Parts readiness unknown: no stock source."): never read as ready. */
   unknown?: string[];
   plan_item?: number; start?: string; crew?: string | null; until?: string; to?: string;
+  /** A dispatch: what the field is asked when the IOC writes nothing (the message it came from), the form's start. */
+  ask?: string;
   /** A ride along: who takes it on the visit (the operator queue when null). */
   operator?: string | null;
   /** A ride along on a work order nobody is named on ("SAP order 4000123"): the planner adds it to the order. */
@@ -585,10 +589,12 @@ export interface WorkFigures {
   open: number;
   overdue: number;
   stages: Record<Exclude<EventStage, "closed">, number>;
-  /** `my_work`: what waits on you less what waits for dispatch, the count Home's My work and the My work page show.
-   * `safety`: the hazard reports among `to_dispatch`, as rows My work pins first while they are undispatched. */
+  /** `total`: the Work badge and My work's All. `my_work`: what waits on you less what waits for dispatch, the count
+   * Home's My work shows. `first`: the rows My work lists first that its own lists don't carry: hazard reports waiting
+   * to be dispatched or past their hour, then every other case waiting to be dispatched. `back`: the cases waiting on
+   * you back from the field, which lead the rest. */
   waiting_on_you: { total: number; overdue: number; to_dispatch: number; my_work: number; assigned: number; unclaimed: number;
-    safety?: WorkRow[] } | null;
+    first?: WorkRow[]; back?: number[] } | null;
 }
 
 export interface WorkInbox {
@@ -708,6 +714,9 @@ export interface WorkTaskView {
     process_key: string;
     definition_id: number;
     version: number;
+    /** When an agent step that failed is tried again; the agent a person can ask again (P5.32a). */
+    run_after?: string | null;
+    retry_agent?: string | null;
   };
   item: Omit<WorkItem, "processes" | "events">;
   data: Record<string, unknown>;
@@ -946,7 +955,8 @@ export interface Outage {
 export interface Outages {
   start: string; end: string; days: number; contracts: number; basis: string; outages: Outage[];
   by_asset: { id: string; label: string; kind: string | null; outages: string[] }[];
-  by_person: { who: string; name: string; crew: boolean; outages: string[]; over_capacity: Outage["over_capacity"] }[];
+  /** who is null on the row of outages no one is booked on */
+  by_person: { who: string | null; name: string; crew: boolean; outages: string[]; over_capacity: Outage["over_capacity"] }[];
   by_customer: { customer: string; customer_type: string | null; contracts: string[]; outages: string[]; times: number;
     flagged: boolean; volume_bbl: number | null; usd: number | null;
     /** What each outage alone takes from this customer, by outage key: the volume its notice for that outage says. */
@@ -1526,6 +1536,9 @@ export const workApi = {
   bulkComplete: (taskIds: number[], by: string, action: string, reason?: string) =>
     request<{ done: number[]; refused: { task_id: number; error: string }[] }>(
       "POST", "/work/tasks/bulk-complete", undefined, { by, task_ids: taskIds, action, reason }),
+  retryStep: (id: number, by: string) => request<unknown>("POST", `/work/tasks/${id}/retry`, undefined, { by }),
+  retryBrief: (itemId: number, by: string) =>
+    request<CaseBriefView>("POST", `/work/items/${itemId}/brief/retry`, undefined, { by }),
   briefVerdict: (itemId: number, by: string, followed: "yes" | "partly" | "no", note?: string) =>
     request<unknown>("POST", `/work/items/${itemId}/brief/verdict`, undefined, { by, followed, note }),
   comment: (itemId: number, by: string, text: string, project?: string) =>
@@ -1571,6 +1584,9 @@ export interface CaseBriefView {
     over_budget?: boolean;
     late?: boolean;
     at?: string;
+    /** The specialist could not be reached: it is asked again at `retry_at` (P5.32a). */
+    retrying?: boolean;
+    retry_at?: string;
   };
   verdict: null | { by: string; at: string; followed: "yes" | "partly" | "no"; note?: string | null };
 }

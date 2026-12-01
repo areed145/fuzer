@@ -191,7 +191,7 @@ def _search(conn, pack: Pack, q: str, kinds: list[str] | None, limit: int):
         {_PARENT}
         where e.merged_into is null and e.retired_at is null and (%(kinds)s::text[] is null or e.kind = any(%(kinds)s))
         order by b.rank > 0, case when l.label ilike %(prefix)s then length(l.label) end nulls last, {_KIND_RANK},
-                 b.rank, l.label
+                 b.rank, length(g.value::text), l.label
         limit %(limit)s
         """,
         params,
@@ -208,9 +208,12 @@ ORDINALS |= {v: k for k, v in ORDINALS.items()}
 def _likes(q: str) -> list[str]:
     """The patterns a search's text matches a label or field by: the text as typed, and its words in order, joined by
     anything or nothing, with an ordinal written either way, so "knock out" finds "Knock-out" and "knockout", and
-    "first stage scrubber" finds "1st Stage Suction Scrubber" (tour G, G16)."""
+    "first stage scrubber" finds "1st Stage Suction Scrubber" (tour G, G16). Among as good, the shortest description
+    is the nearest: "oil export pump C" is the pump before its flow and power tags (tour H, H12)."""
     words = [w for w in re.split(r"[\s_-]+", q) if w]
-    alts = [[w, *([ORDINALS[w.lower()]] if w.lower() in ORDINALS else [])] for w in words]
+    # a single letter is a word of its own ("pump C"), never any C further on ("Pump A Discharge", tour H, H12)
+    alts = [[f" {w}"] if len(w) == 1 and len(words) > 1 else [w, *([ORDINALS[w.lower()]] if w.lower() in ORDINALS else [])]
+            for w in words]
     out = {f"%{q}%"}
     for combo in itertools.islice(itertools.product(*alts), 8):
         out |= {f"%{'%'.join(combo)}%", f"%{''.join(combo)}%"}
@@ -390,10 +393,16 @@ def _message_choices(conn, rows: list[dict]) -> list[dict]:
         """ + _PARENT + """
         where e.fuzer_id = any(%(ids)s) and e.kind = any(%(kinds)s) and e.merged_into is null and e.retired_at is null
         """, {"ids": ids, "kinds": list(WORK_KINDS), "rels": list(CONTAINMENT)})}
+    # a safety report is the IOC's case from the start: its question links it, and No work needed leaves it there
+    # (tour H, H12: "The message is kept with no case" beside case 1724)
+    cases = {r["id"]: r["item_id"] for r in conn.execute(
+        "select m.id, e.item_id from message m join exception_record e on e.id = m.exception_id "
+        "where m.id = any(%s) and e.item_id is not null", ([r["subject"] for r in asked],))}
     for r in asked:
         p = r["payload"] = dict(r["payload"] or {})
         p["candidates"] = [dict(found[c["fuzer_id"]]) for c in p.get("candidates") or [] if c["fuzer_id"] in found]
         p["kinds"] = list(WORK_KINDS)
+        p["case"] = cases.get(r["subject"])
     return rows
 
 

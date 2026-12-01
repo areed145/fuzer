@@ -1,6 +1,6 @@
 /** The step a case waits on, worked on the case (#1222). A step's old address opens its case. */
-import { ActionStatus, Button, ConfirmAction, PageHeader, Card as UICard, Input, Disclosure, Textarea, ErrorText, Text, List, Notice, Heading } from "../../ui";
-import { when } from "../../format";
+import { ActionStatus, Button, ConfirmAction, PageHeader, Card as UICard, Input, Disclosure, Textarea, ErrorText, Text, Line, List, Notice, Heading } from "../../ui";
+import { ago, when } from "../../format";
 import { person as personName } from "../../wording";
 import { Suspense, lazy, useEffect, useState } from "react";
 import { api, type WorkTaskView } from "../../api";
@@ -66,7 +66,8 @@ export function StepActions({ id, demo = false, send = true, complete: completes
   };
   return (
     <div className="step-actions">
-      <ErrorText>{t.error}</ErrorText>
+      <StepFailed t={t} busy={!!a.busy} onRetry={!demo && operate && person ? () =>
+        a.run("retry", () => api.retryStep(id, person), refresh) : undefined} />
       {done && !demo && <Notice>{done}</Notice>}
       {typeof v.data.change === "string" && <UICard className="notice" title="What to change">
         <p>{v.data.change}</p>
@@ -83,7 +84,7 @@ export function StepActions({ id, demo = false, send = true, complete: completes
         canMerge={waiting && operate && !demo} onMerged={refresh} />}
       {kept && !demo ? <Notice>Done on this phone, waiting to send. The case moves on when the signal
         returns and the server has it.</Notice> : demo && !operate ? <Text as="p" small>Read-only. Changes need operate access and the step's workflow role.</Text> : !waiting ? null
-        : t.kind === "agent" ? <Text as="p" small>The {(t.role ?? "").replace(/_/g, " ")} agent has this step. Send it to a person to take it over.</Text>
+        : t.kind === "agent" ? <Text as="p" small>The {personName(`agent:${t.role}`)} has this step. Send it to a person to take it over.</Text>
         : <>
           <div className="actions">
             {!t.assignee && (demo ? <ConfirmAction label="take this step" busy={!!a.busy} disabled={completion !== null}
@@ -123,6 +124,20 @@ export function StepActions({ id, demo = false, send = true, complete: completes
       {demo ? <ActionStatus busy={a.busy} error={a.error}>{null}</ActionStatus> : a.error && <ErrorText>{a.error}</ErrorText>}
     </div>
   );
+}
+
+/** A step whose agent failed, in one line (P5.32a, tour H1): "Draft report failed, retrying in 4 min", never the
+ * error, with Try again where an agent can be asked again. Any other failure says its plain line. */
+function StepFailed({ t, busy, onRetry }: { t: WorkTaskView["task"]; busy: boolean; onRetry?: () => void }) {
+  if (!t.error) return null;
+  const step = t.name ?? t.element ?? "This step";
+  const again = t.kind === "agent" || !!t.retry_agent && !t.assignee;
+  if (!again) return <ErrorText>{t.error}</ErrorText>;
+  const soon = t.kind === "agent" && t.run_after && Date.parse(t.run_after) > Date.now() ? ` ${ago(t.run_after)}` : "";
+  return <Line small>
+    <span>{step} failed{t.kind === "agent" ? `, retrying${soon}` : ""}.</span>
+    {onRetry && <Button variant="secondary" size="sm" disabled={busy} onClick={onRetry}>Try again</Button>}
+  </Line>;
 }
 
 function HandOff({ id, person, requiresHuman, onDone, demo = false, action: a, disabled }: {

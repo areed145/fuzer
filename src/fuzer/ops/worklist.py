@@ -84,7 +84,7 @@ def _cases(conn, ids: list[int] | None, state: str) -> dict[int, dict]:
                i.created_by, i.created_at, i.updated_at, i.closed_at,
                coalesce((select min(t.due_at) from work_token t where t.item_id = i.id and t.state = 'waiting'
                          and t.kind in ('user', 'fix')), i.due) as due_at,
-               coalesce((select json_agg(json_build_object('id', t.id, 'assignee', t.assignee, 'role', t.role) order by t.id)
+               coalesce((select json_agg(json_build_object('id', t.id, 'name', t.name, 'assignee', t.assignee, 'role', t.role) order by t.id)
                          from work_token t where t.item_id = i.id and t.state = 'waiting'
                          and t.kind in ('user', 'fix')), '[]') as waiting
         from work_item i where {where}
@@ -250,33 +250,56 @@ def figures(conn, person: str | None = None) -> dict:
     if person:
         roles, acting = set(work.roles_of(conn, person)), work.acting_roles(conn, person)
         mine = [r for r in everything if _waits_on(r, person, roles, acting)]
-        # an ops lead's includes what waits to be dispatched; Needs you and My work list that part on its own, and
-        # `my_work` is the rest, so Home's My work and the My work page read one number (#1352)
+        # A hazard report past its report's hour waits on the IOC too, wherever it is (tour H3: gas smells sat untaken
+        # in the operator queue 4.5 h, nowhere near the top of the ops lead's My work). Its step stays where it is.
+        held = {r["uid"] for r in mine}
+        late = [r for r in everything if "ops_lead" in roles and r["uid"] not in held and _late_hazard(conn, r)]
+        mine += late
+        # an ops lead's includes what waits to be dispatched; Needs you lists that part on its own, and `my_work` is
+        # the rest, so Home's My work reads one number (#1352)
         to_dispatch = sum(1 for r in mine if r["stage"] == "dispatch")
         # My work's chips split the rest (P5.28d): held by them, or waiting unclaimed in their roles' queues, so its
         # All, Assigned to you and Unclaimed add up and Take it moves one from the second to the first
         assigned = sum(1 for r in mine if r["stage"] != "dispatch" and _holds(r, person, acting))
         out["waiting_on_you"] = {"total": len(mine), "overdue": sum(1 for r in mine if r["overdue"]),
                                  "to_dispatch": to_dispatch, "my_work": len(mine) - to_dispatch,
-                                 "assigned": assigned, "unclaimed": len(mine) - to_dispatch - assigned,
-                                 "safety": safety_to_dispatch(conn, mine)}
+                                 "assigned": assigned, "unclaimed": len(mine) - to_dispatch - assigned - len(late),
+                                 "first": first_rows(conn, [r for r in mine if r["stage"] == "dispatch"] + late),
+                                 "back": [r["item_id"] for r in mine if r["stage"] == "back" and r.get("item_id")]}
     return out
 
 
-def safety_to_dispatch(conn, mine: list[dict]) -> list[dict]:
-    """The hazard reports (gas, H2S, fire, smoke) among the rows waiting to be dispatched, oldest first, as My work's
-    rows: pinned first on Waiting on you while undispatched, not only behind the To dispatch chip (tour G6). Already
-    counted in `to_dispatch`, so no count changes."""
+def _hazard_row(conn, r: dict) -> bool:
     from . import messages
 
-    rows = sorted((r for r in mine if r["stage"] == "dispatch" and r["kind"] == messages.MESSAGE_REPORT
-                   and r.get("exception_id") and messages.hazard(conn, r["exception_id"])),
-                  key=lambda r: str(r.get("opened") or ""))
-    return [{"task_id": None, "element": None, "name": "To dispatch", "kind": "item", "role": None, "assignee": None,
-             "requires_human": False, "due_at": r["due_at"], "escalated_at": None, "error": None,
-             "created_at": r["opened"], "overdue": r["overdue"], "claimed_by": None, "item_id": r["item_id"],
-             "type": r["kind"], "title": r["title"], "priority": r.get("priority"), "subjects": r.get("subjects") or [],
-             "process_id": None, "process_key": None, "bulk": []} for r in rows if r.get("item_id")]
+    return r["kind"] == messages.MESSAGE_REPORT and bool(r.get("exception_id")) and messages.hazard(conn, r["exception_id"])
+
+
+def _late_hazard(conn, r: dict) -> bool:
+    """A hazard report whose hour from its report has passed, still open with someone other than the IOC."""
+    return bool(r["overdue"]) and r["stage"] != "dispatch" and _hazard_row(conn, r)
+
+
+def first_rows(conn, rows: list[dict]) -> list[dict]:
+    """What My work lists first that its own lists (a person's steps and queues) don't carry, as its rows (H8): the
+    hazard reports first, soonest due, then every case waiting to be dispatched, oldest first. So All lists every case
+    the Work badge and To dispatch count, not only the hazards among them (tour H8: To dispatch 6, one listed)."""
+    hazard = {r["uid"]: _hazard_row(conn, r) for r in rows}
+    ordered = sorted(rows, key=lambda r: (not hazard[r["uid"]], str(r.get("due_at") or "") if hazard[r["uid"]] else "",
+                                          str(r.get("opened") or "")))
+    out = []
+    for r in ordered:
+        if not r.get("item_id"):
+            continue
+        step = (r.get("waiting") or [{}])[0]  # a hazard past its hour: the step it waits at, with whoever has it
+        out.append({"task_id": None, "element": None, "kind": "item", "requires_human": False,
+                    "name": "To dispatch" if r["stage"] == "dispatch" else step.get("name"),
+                    "role": step.get("role") or r.get("role"), "assignee": step.get("assignee") or r.get("assignee"),
+                    "due_at": r["due_at"], "escalated_at": None, "error": None, "created_at": r["opened"],
+                    "overdue": r["overdue"], "claimed_by": None, "item_id": r["item_id"], "type": r["kind"],
+                    "title": r["title"], "priority": r.get("priority"), "subjects": r.get("subjects") or [],
+                    "process_id": None, "process_key": None, "bulk": []})
+    return out
 
 
 def rows(conn, state: str = "open", kind=None, stage=None, holder=None, queue=None, waiting_on: str | None = None,

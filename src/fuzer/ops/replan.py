@@ -224,32 +224,46 @@ def _words(text: str) -> list[str]:
     return re.findall(r"[a-z0-9]+", (text or "").lower())
 
 
+_FILLER = {"the", "a", "an", "job", "jobs", "work", "of", "for", "on"}
+
+
+def _says(want: list[str], title: str) -> bool:
+    """Whether a title says every word a planner typed: the word itself, or the initials of words in a row (PM is
+    Preventive maintenance)."""
+    words = _words(title)
+    initials = ["".join(w[0] for w in words[i:j]) for i in range(len(words)) for j in range(i + 2, len(words) + 1)]
+    return all(w in words or (w.isalpha() and w in initials) for w in want)
+
+
 def named(conn, ref: str) -> dict:
     """The job a planner names in a rule or a constraint, as Plan shows it: an activity (A0130), a schedule
-    (OK-TAR-2026), an SAP order (50000292), or its title in words ("Preventive maintenance crude cooler", every word of
-    it in the title). `ref` is what the plan is matched on afterwards (the code, the order, or item:<id> for a job named
-    by its title with neither) and `label` how it is said back. Refused when nothing matches, or when the words match
-    more than one job, naming them."""
+    (OK-TAR-2026), an SAP order (50000292), or its title in words, loosely: every word typed is in the title, or its
+    initials ("the crude cooler PM" is "Preventive maintenance crude cooler"), turnaround activities included ("Retube
+    the 20-E-2350A bundle"). `ref` is what the plan is matched on afterwards (the code, the order, or item:<id> for a
+    job named by its title with neither) and `label` how it is said back. Refused when nothing matches, or when the
+    words match more than one job, naming them."""
     r = " ".join((ref or "").split())
     if conn.execute("select 1 from plan_item where status = any(%(a)s) and (upper(code) = upper(%(r)s) "
                     "or upper(project) = upper(%(r)s) or (source = 'sap' and source_key = %(r)s)) limit 1",
                     {"a": list(ACTIVE), "r": r}).fetchone():
         return {"ref": r, "label": r}
-    want = _words(r)
-    rows = conn.execute("select p.id, p.title, p.code, p.source, p.source_key from plan_item p "
-                        "where p.status = any(%s) and p.parent_id is null order by p.start_at, p.id",
-                        (list(ACTIVE),)).fetchall() if want else []
-    exact = [x for x in rows if _words(x["title"]) == want]
-    found = exact or [x for x in rows if set(want) <= set(_words(x["title"]))]
+    typed = _words(r)
+    want = [w for w in typed if w not in _FILLER] or typed
+    rows = conn.execute("select p.id, p.parent_id, p.title, p.code, p.source, p.source_key from plan_item p "
+                        "where p.status = any(%s) order by p.start_at, p.id", (list(ACTIVE),)).fetchall() if want else []
+    exact = [x for x in rows if _words(x["title"]) == typed]
+    found = exact or [x for x in rows if _says(want, x["title"])]
+    ids = {x["id"] for x in found}
+    found = [x for x in found if x["parent_id"] not in ids]  # an order and its own operations are one job
     if not found:
         raise PlanError(f"nothing on the plan is called {r}: name a job as Plan shows it, or its activity or SAP order")
     if len(found) > 1:
-        say = "; ".join(f"{x['title']} ({x['source_key'] if x['source'] == 'sap' else x['code'] or 'no order'})"
+        say = "; ".join(f"{x['title']} ({x['code'] or (x['source_key'] if x['source'] == 'sap' else '') or 'no order'})"
                         for x in found[:3])
         raise PlanError(f"{plural(len(found), 'job')} on the plan match {r}: {say}. Name one by its SAP order or "
                         "activity")
     [x] = found
-    key = x["source_key"] if x["source"] == "sap" and x["source_key"] else x["code"] or f"item:{x['id']}"
+    key = x["code"] or (x["source_key"] if x["source"] == "sap" and x["source_key"] else None) or f"item:{x['id']}"
     return {"ref": key, "label": x["title"]}
 
 
@@ -840,10 +854,10 @@ def work_assign(conn, start: datetime, until: datetime, picks: dict) -> dict:
                      "capacity and the planner's rules"}
 
 
-def _store_assign(conn, d: dict, picks: dict, said: tuple[str, str] | None = None) -> dict:
+def _store_assign(conn, d: dict, picks: dict, said: tuple[str, str] | None = None, p: dict | None = None) -> dict:
     from ..core.exceptions import raise_exception
 
-    p = work_assign(conn, d["start"], d["until"], picks)
+    p = p or work_assign(conn, d["start"], d["until"], picks)
     n = sum(1 for a in p["assign"] if a["crew"])
     title = f"Crews for {n} of {plural(len(p['assign']), 'field job')}"
     found = Finding("replan.auto_assign", DETERMINISTIC, method=p["basis"], start=clock.wall(d["start"]), end=clock.wall(d["until"]),
@@ -866,7 +880,7 @@ def auto_assign(conn, by: str, start=None, end=None) -> dict:
     """A planner asks for crews on the field jobs with none between `start` and `end` (from now, ASSIGN_DAYS when not
     told): the proposal is a plan change for the maintenance planner, worked out by Fuzer. One open at a time: asking
     again works the open one out again for the new dates, keeping the planner's picks. Refused, with no case made, when
-    every field job on those dates has a crew."""
+    every field job on those dates has a crew, or no crew can take any of those left (no "Crews for 0 of 1")."""
     if gates.machine(by):
         raise PlanError("auto-assign is asked for by a named person")
     start = _when(start) if start else clock.aware(clock.now())
@@ -877,11 +891,18 @@ def auto_assign(conn, by: str, start=None, end=None) -> dict:
                       "where c.key like %s and c.state = 'open' and e.state = 'open' order by c.updated_at desc limit 1",
                       (f"{ASSIGN}:%",)).fetchone()
     key = pc["key"] if pc else f"{ASSIGN}:{clock.now():%Y%m%d%H%M%S}"
-    if not pc and not unassigned(conn, start, until):  # nothing to ask about: no "Crews for 0 of 0" case
-        raise PlanError(f"Nothing to assign: every field job from {_say(start, hour=False)} to "
-                        f"{_say(until, hour=False)} has a crew")
-    x = _store_assign(conn, _asked(key, start, until), dict(pc["picks"]) if pc else {},
-                      said=(by, f"Asked for crews on field jobs, {_say(start, hour=False)} to {_say(until, hour=False)}"))
+    days = f"{_say(start, hour=False)} to {_say(until, hour=False)}"
+    p = None
+    if not pc:  # nothing to ask about: no "Crews for 0 of N" case
+        if not unassigned(conn, start, until):
+            raise PlanError(f"Nothing to assign: every field job from {days} has a crew")
+        p = work_assign(conn, start, until, {})
+        if not any(a["crew"] for a in p["assign"]):
+            left = p["assign"]
+            say = f"{left[0]['title']}: {left[0]['because']}" if len(left) == 1 else plural(len(left), "field job")
+            raise PlanError(f"Nothing to assign: no crew can take the field jobs left with none from {days} ({say})")
+    x = _store_assign(conn, _asked(key, start, until), dict(pc["picks"]) if pc else {}, p=p,
+                      said=(by, f"Asked for crews on field jobs, {days}"))
     return change(conn, x["id"])
 
 
@@ -1052,9 +1073,10 @@ def revert(conn, exception_id: int, by: str) -> dict:
     _did(conn, pc["key"], by, did)
     if pc["case_id"]:
         work.comment(conn, pc["case_id"], by, did)
-        # the case's header says what stands now, not the approval it put back
-        conn.execute("update work_item set outcome = %s where id = %s and closed_at is not null",
-                     (did[:1].lower() + did[1:], pc["case_id"]))
+        # the case's header and its close-out say what stands now, not the approval it put back (tour G, G11)
+        stands = did[:1].lower() + did[1:]
+        conn.execute("update work_item set outcome = %s where id = %s and closed_at is not null", (stands, pc["case_id"]))
+        conn.execute("update case_disposition set note = %s where item_id = %s", (stands, pc["case_id"]))
     events.publish(conn, "plan.changed", f"plan_change:{pc['key']}",
                    {"change": "plan change reverted", "by": by, "put_back": len(pc["changed"]), "because": d["say"]})
     return change(conn, exception_id)
@@ -1102,7 +1124,13 @@ def _reasons(w: dict, planned: datetime, over: list[dict]) -> list[str]:
     if w["alongside"]:
         out.append(f"shares its hours with {', '.join(w['alongside'])}: a contract both hit loses those hours once")
     if w["not_running"]:
-        out.append(f"{', '.join(w['not_running'])} not running then")
+        near = {h["contract"]: h for h in w.get("next_to") or []}
+        far = [k for k in w["not_running"] if k not in near]
+        if far:
+            out.append(f"{', '.join(far)} not running then")
+        out += [f"{k} not running then, " + (f"but starts {_say(_when(h['starts']))}, just after"
+                                              if h["starts"] else f"ended {_say(_when(h['ended']))}, just before")
+                + f": {h['customer'] or k} is told" for k, h in near.items()]
     twice = [c for c in w["customers"] if c["flagged"]]
     out.append("; ".join(f"{c['customer']} still hit {c['times']} times" for c in twice) if twice
                else "no customer it hits is hit at another time")
@@ -1178,6 +1206,8 @@ def _recommend(windows: list[dict], money) -> str:
     w = windows[0]
     if len(windows) > 1 and all(x["usd"] == w["usd"] for x in windows):
         why = f"All {len(windows)} cost the customers the same ({money(w['usd'])}): window 1 is nearest the plan"
+    elif not w["usd"] and not w["hits"]:
+        why = "Costs the customers nothing: no contract it reaches runs then"
     else:
         why = f"Costs the customers least ({money(w['usd'])})"
     return why + (f": it shares its hours with {', '.join(w['alongside'])}" if w["alongside"] and "nearest" not in why
@@ -1260,13 +1290,24 @@ def _customer_notices(d: dict, p: dict, notices: list[dict]) -> list[dict]:
     by: dict[str, list[dict]] = defaultdict(list)
     for h in w["hits"]:
         by[h["customer"] or h["contract"]].append(h)
+    near: dict[str, list[dict]] = defaultdict(list)
+    for h in w.get("next_to") or []:
+        near[h["customer"] or h["contract"]].append(h)
     out = list(notices)
-    for name, hs in sorted(by.items()):
-        lines = "; ".join(f"{h['contract']} ({h['service']}) at {h['point']}, about {h['volume_bbl']:,} bbl over "
-                          f"{h['hours']:g} h" for h in hs)
+    when = f"{o['title']}: planned from {_say(_when(w['start']))} to {_say(_when(w['end']))}."
+    for name in sorted(set(by) | set(near)):
+        said = [when]
+        if by.get(name):
+            said.append("Your contracts it affects: " + "; ".join(
+                f"{h['contract']} ({h['service']}) at {h['point']}, about {h['volume_bbl']:,} bbl over {h['hours']:g} h"
+                for h in by[name]) + ".")
+        if near.get(name):  # not hit as planned, but a late finish or an early start would be (tour H, H7)
+            said.append("Your contracts it takes down the supply of, " + "; ".join(
+                f"{h['contract']} ({h['service']}) at {h['point']}, "
+                + (f"starting {_say(_when(h['starts']))}" if h["starts"] else f"ended {_say(_when(h['ended']))}")
+                for h in near[name]) + ", lose nothing if it keeps to these times.")
         out.append({"audience": "customer", "to": name, "name": name, "jobs": list(o["item_ids"]),
-                    "text": f"{o['title']}: planned from {_say(_when(w['start']))} to {_say(_when(w['end']))}. "
-                            f"Your contracts it affects: {lines}."})
+                    "text": " ".join(said)})
     return [{**x, "n": i, "sent_by": None, "sent_at": None} for i, x in enumerate(out)]
 
 

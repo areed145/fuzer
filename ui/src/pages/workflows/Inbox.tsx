@@ -13,7 +13,7 @@ import { switchProject } from "../../authState";
 import { SampleTeam, WorkLine, byUrgency, caseHref } from "./shared";
 import { ComingUp, FieldJobCard, NoteToIOC, Outbox, RoundsThisShift } from "../Field";
 import { fieldJobs } from "../../fieldOffline";
-import { cap, person as personName } from "../../wording";
+import { person as personName } from "../../wording";
 import { FieldModeOffer } from "../../theme";
 import { workHref } from "../../pageTabs";
 
@@ -46,7 +46,6 @@ export function InboxPage() {
   const told = useAsync(() => (person ? api.notifications(person) : Promise.resolve(null)), [person]);
   // Kept in the link, so Back from a job returns to My work filtered as it was (P5.14c).
   const [q, setQ] = useRouteState("q");
-  const [type, setType] = useRouteState("type");
   // One list (#1208 review): the chips pick what it holds, kept in the link like the filters.
   const [show, setShow] = useRouteState("show");
   const [picked, setPicked] = useState<Set<number>>(new Set());
@@ -72,8 +71,7 @@ export function InboxPage() {
   if (!offline && ![field, handovers, told, figures].every(settled)) return <Status loading />;
   const none = { total: 0, overdue: 0, due_soon: 0 };
   const d: WorkInbox = inbox.data ?? { person, roles: [], mine: [], queue: [], counts: { mine: none, queue: none } };
-  const keep = (r: WorkRow) => (!type || r.type === type) &&
-    (!q || `${r.title} ${r.name ?? ""} ${r.type}`.toLowerCase().includes(q.toLowerCase()));
+  const keep = (r: WorkRow) => !q || `${r.title} ${r.name ?? ""} ${r.type}`.toLowerCase().includes(q.toLowerCase());
   const jobs = (field.data?.jobs ?? []).map((j) => (j.queued && taken.has(j.id) ? { ...j, queued: false } : j));
   const coming = field.data?.coming_up ?? [];
   // Field work leads an operator's page. Only the operator queue's jobs come as field cards with "Take it" (#1364):
@@ -97,16 +95,23 @@ export function InboxPage() {
   const all =[...d.mine, ...d.queue].filter((r) => !onCard.has(r.item_id));
   const mineIds = new Set(d.mine.map((r) => r.task_id ?? -r.item_id));
   const isMine = (r: WorkRow) => mineIds.has(r.task_id ?? -r.item_id);
-  // Escalated first, then the most urgent: one list, as Home's Needs you lists it.
-  const ranked = all.filter(keep).sort((a, b) => Number(!!b.escalated_at) - Number(!!a.escalated_at) || byUrgency(a, b));
   const waiting = figures.data?.waiting_on_you;
-  // Unfiltered, the chips are the server's counts (P5.28d): All is Home's My work, Assigned to you and Unclaimed add
-  // up to it, and with To dispatch they make the Work badge. A filter's chips count what it keeps.
-  const counted = !q && !type && waiting ? waiting : null;
-  // A hazard report waiting to be dispatched leads the list, not only behind the To dispatch chip that counts it (G6).
-  const safety = (waiting?.safety ?? []).filter(keep);
+  // What the IOC acts on now leads (tour H8): back from the field, then due within the day, then escalated, then the
+  // most urgent. A row escalated a fortnight ago no longer sits above a field report waiting to be closed.
+  const back = new Set(waiting?.back ?? []);
+  const soon = Date.now() + 24 * 3600_000;
+  const rank = (r: WorkRow) => back.has(r.item_id) ? 0
+    : r.due_at && !r.overdue && new Date(r.due_at).getTime() < soon ? 1 : r.escalated_at ? 2 : 3;
+  const ranked = all.filter(keep).sort((a, b) => rank(a) - rank(b) || byUrgency(a, b));
+  // Unfiltered, the chips are the server's counts (P5.28d): All is the Work badge, Assigned to you and Unclaimed are
+  // parts of it. A filter's chips count what it keeps.
+  const counted = !q && waiting ? waiting : null;
+  // Hazard reports and every case waiting to be dispatched lead the list, not only behind the To dispatch chip that
+  // counts them (G6, H8), and a hazard report past its hour wherever it waits (H3).
+  const first = (waiting?.first ?? []).filter(keep);
+  const listed = new Set(first.map((r) => r.item_id));
   const CHIPS: { key: string; label: string; rows: WorkRow[]; danger?: boolean; count?: number }[] = [
-    { key: "", label: "All", rows: [...safety, ...ranked], count: counted ? counted.my_work + safety.length : undefined },
+    { key: "", label: "All", rows: [...first, ...ranked.filter((r) => !listed.has(r.item_id))], count: counted?.total },
     { key: "mine", label: "Assigned to you", rows: ranked.filter(isMine), count: counted?.assigned },
     { key: "queue", label: "Unclaimed in your roles", rows: ranked.filter((r) => !isMine(r)), count: counted?.unclaimed },
     { key: "escalated", label: "Escalated", rows: ranked.filter((r) => r.escalated_at), danger: true },
@@ -115,7 +120,6 @@ export function InboxPage() {
   const counts = myWorkCounts(d, jobs);
   const undispatched = waiting?.to_dispatch ?? 0;
   const overdue = waiting ? waiting.overdue : counts.overdue;
-  const types = [...new Set(all.map((r) => r.type))].sort();
   const pickedRows = all.filter((r) => r.task_id && picked.has(r.task_id));
   const lead = d.roles.includes("ops_lead");
   // The latest handover whose shift has ended: one still being written by the outgoing lead isn't ready to read.
@@ -158,16 +162,11 @@ export function InboxPage() {
       <Text as="p" small muted>Your roles: {d.roles.map((r) => r.replace(/_/g, " ")).join(", ") || "none"}
         {d.covering?.length ? `. Covering for ${d.covering.join(", ")}` : ""}
         {overdue > 0 ? `. ${overdue} overdue` : ""}.</Text>
-      <Line>
-        <Input aria-label="Filter my work by case or step" placeholder="filter by case or step" value={q} onChange={(e) => setQ(e.target.value)} />
-        <Select aria-label="Filter my work by case type" value={type} onChange={(e) => setType(e.target.value)}>
-          <option value="">All kinds</option>
-          {types.map((t) => <option key={t} value={t}>{cap(t.replace(/_/g, " "))}</option>)}
-        </Select>
-      </Line>
+      {/* one filter: the words match a case's title, step or kind (a kind picker took a second row on a phone, H8) */}
+      <Line><Input aria-label="Filter my work by case or step" placeholder="filter by case or step" value={q} onChange={(e) => setQ(e.target.value)} /></Line>
       {pickedRows.length > 0 && <Bulk rows={pickedRows} person={person} onDone={() => setPicked(new Set())} />}
-      {!all.length && !safety.length && !jobs.length && <Empty>Nothing waiting for you{undispatched > 0 ? <>, but {undispatched} exceptions are <a href={workHref("dispatch")}>waiting to be dispatched</a></> : ""}.</Empty>}
-      {!all.length && !safety.length && !jobs.length && <SampleTeam onAdded={inbox.reload} />}
+      {!all.length && !first.length && !jobs.length && <Empty>Nothing waiting for you{undispatched > 0 ? <>, but {undispatched} exceptions are <a href={workHref("dispatch")}>waiting to be dispatched</a></> : ""}.</Empty>}
+      {!all.length && !first.length && !jobs.length && <SampleTeam onAdded={inbox.reload} />}
       {fieldFirst && yours}
       {!offline && fieldRole && <NewForYou person={person} told={told} onCard={onCard} />}
       <Group title={chip.key ? chip.label : "Waiting on you"} rows={chip.rows} person={person} picked={picked} toggle={toggle}
@@ -289,7 +288,8 @@ function Group({ title, rows, person, picked, toggle, hint }: {
   const { shown, more } = usePhoneFirst(rows, PHONE_ROWS, "cases");
   if (!rows.length) return null;
   return (
-    <UICard title={title} detail={<>{rows.length}{hint ? ` · ${hint}` : ""}</>}>
+    // its count is the chip's, said once there (H8: "Waiting on you 65" under "All 65", and the two could differ)
+    <UICard title={title} detail={hint}>
       <Table variant="results" className="phone-rows">
         <tbody>{shown.map((r) => <Row key={`${r.task_id ?? "i"}-${r.item_id}`} r={r} person={person} picked={picked} toggle={toggle} />)}</tbody>
       </Table>

@@ -3,6 +3,7 @@
 from datetime import datetime, timedelta
 
 from . import bpmn
+from . import retry as _retry
 from .checklist import PROGRESS_SQL
 from .definitions import (
     DEFAULT_SLA,
@@ -255,43 +256,98 @@ def hand_off(conn, token_id: int, by: str, to: str, reason: str | None = None, n
     return {"task_id": token_id, "to": to}
 
 def agent_failed(conn, token_id: int, worker: str, error: str, now: datetime | None = None,
-                 max_attempts: int = 3, backoff: timedelta = timedelta(seconds=30)) -> dict:
-    """An agent step raised: retry later with backoff, or after `max_attempts` give it to a person."""
-    return _agent_failed(conn, token_id, worker, error, now, max_attempts, backoff)
+                 max_attempts: int = 3, backoff: timedelta = timedelta(seconds=30), hold: bool = False) -> dict:
+    """An agent step raised: retry later with backoff, or after `max_attempts` give it to a person. With `hold` (the
+    model could not be reached, P5.32a) it stays with its agent and is tried again until the model answers
+    (retry.wait). `error` is the plain line a page shows (retry.plain), never the exception."""
+    return _agent_failed(conn, token_id, worker, error, now, max_attempts, backoff, hold)
 
 @_op
-def _agent_failed(conn, token_id, worker, error, now, max_attempts, backoff) -> dict:
+def _agent_failed(conn, token_id, worker, error, now, max_attempts, backoff, hold=False) -> dict:
     run = _Run(conn, f"agent:{worker}", now)
     proc, t = _locked_task(run, token_id)
     if t["state"] != "waiting" or t["kind"] != "agent" or t["claimed_by"] != worker:
         return {"task_id": token_id, "ignored": True}
     actor = f"agent:{t['role']}"
-    if t["attempts"] >= max_attempts:
+    if t["attempts"] >= max_attempts and not hold:
         n = run.defn(proc).nodes[t["element"]]
         role = n.attrs.get("fallbackRole") or _owner(run, proc)
         _update(run, t, kind="user", role=role, assignee=None, claimed_by=None, lease_until=None, error=error,
                 due_at=run.now + DEFAULT_SLA)
         run.event("handed_off", proc, t, actor=actor, **{"from": actor, "to": f"role:{role}",
-                  "reason": f"agent {t['role']} failed {t['attempts']} times; last error: {error}"})
+                  "reason": f"the agent failed {t['attempts']} times" if error in (_retry.FAILED, _retry.UNREACHED)
+                  else error})
         out = {"task_id": token_id, "handed_to": role}
     else:
-        retry = run.now + backoff * 2 ** (t["attempts"] - 1)
+        retry = run.now + (_retry.wait(t["attempts"]) if hold else backoff * 2 ** (t["attempts"] - 1))
         _update(run, t, claimed_by=None, lease_until=None, run_after=retry, error=error)
         run.event("agent_failed", proc, t, actor=actor, error=error, attempt=t["attempts"], retry_at=retry.isoformat())
         out = {"task_id": token_id, "retry_at": retry}
     run.flush()
     return out
 
+@_op
+def retry_agent(conn, token_id: int, by: str, now: datetime | None = None) -> dict:
+    """Try again (P5.32a): an agent step waiting to retry runs now; a step its agent gave to a person after failing,
+    that nobody has taken, goes back to that agent. Anything else has no agent to ask again."""
+    run = _Run(conn, by, now)
+    proc, t = _locked_task(run, token_id)
+    _waiting_task(t)
+    if t["kind"] == "agent":
+        if t["claimed_by"] and t["lease_until"] and t["lease_until"] > run.now:
+            raise Conflict("the agent is working on it now")
+        _update(run, t, run_after=run.now)
+        role = t["role"]
+    else:
+        role = failed_agent(conn, t)
+        if role is None or t["assignee"]:
+            raise WorkError("this step has no agent to ask again")
+        _update(run, t, kind="agent", role=role, assignee=None, run_after=run.now, attempts=0, claimed_by=None,
+                lease_until=None, error=None)
+    run.event("retried", proc, t, agent=role)
+    run.flush()
+    return {"task_id": token_id, "agent": role}
+
+def failed_agent(conn, t: dict) -> str | None:
+    """The agent a person's step came from when that agent failed it (its own hand-off, with an error kept), else
+    None."""
+    if t["kind"] == "agent" or not t.get("error"):
+        return None
+    h = conn.execute("select data->>'from' as src from work_event where token_id = %s and kind = 'handed_off' "
+                     "order by id desc limit 1", (t["id"],)).fetchone()
+    src = (h or {}).get("src") or ""
+    return src.removeprefix("agent:") if src.startswith("agent:") and src.removeprefix("agent:") in bpmn.AGENT_ROLES \
+        else None
+
+def requeue_unreached(conn, now: datetime | None = None, limit: int = 100) -> int:
+    """Steps an agent gave to a person because the model could not be reached, that nobody has taken, go back to
+    their agent (P5.32a): work that failed while a key was bad recovers once it works, with nobody pressing anything."""
+    rows = conn.execute("select id, error from work_token where state = 'waiting' and kind in ('user', 'fix') "
+                        "and assignee is null and error is not null order by id limit %s", (limit,)).fetchall()
+    conn.commit()
+    done = 0
+    for r in rows:
+        if not _retry.unreached(r["error"]):
+            continue
+        try:
+            retry_agent(conn, r["id"], SYSTEM, now)
+            done += 1
+        except (WorkError, Conflict):
+            continue
+    return done
+
 # A case whose event the IOC shelved is off every queue until the shelf's date (#1390): the work tick puts it back.
 NOT_SHELVED = ("not exists (select 1 from exception_record x where x.item_id = i.id and x.state = 'open' "
                "and x.shelved_until > %(now)s)")
 
 # A row's `handed_reason` is what a person said when they sent it on. The engine's own moves are left out: every row
-# put back in its queue repeated "Back to its own queue: overdue work stays with its team, marked escalated" (tour E10).
+# put back in its queue repeated "Back to its own queue: overdue work stays with its team, marked escalated" (tour E10),
+# and an agent's own hand-off after failing put its error on My work (tour H1).
 _TASKS = """
     select t.id as task_id, t.element, t.name, t.kind, t.role, t.assignee, t.requires_human, t.due_at, t.escalated_at,
            t.error, t.created_at, t.due_at < %(now)s as overdue, t.claimed_by, t.lease_until,
            (select data->>'reason' from work_event h where h.token_id = t.id and h.kind = 'handed_off' and h.actor <> 'system'
+            and h.actor not like 'agent:%%'
             order by h.id desc limit 1) as handed_reason,
            i.id as item_id, i.type, i.title, i.priority, i.subjects, p.id as process_id, p.process_key, p.definition_id,
            {checklist}
@@ -305,7 +361,8 @@ _ITEMS = """
            false as requires_human, i.due as due_at, null::timestamptz as escalated_at, null as error, i.created_at,
            i.due < %(now)s as overdue, null as claimed_by, null::timestamptz as lease_until,
            (select data->>'reason' from work_event h where h.item_id = i.id and h.token_id is null
-            and h.kind = 'handed_off' and h.actor <> 'system' order by h.id desc limit 1) as handed_reason, i.id as item_id, i.type, i.title, i.priority, i.subjects,
+            and h.kind = 'handed_off' and h.actor <> 'system'
+            and h.actor not like 'agent:%%' order by h.id desc limit 1) as handed_reason, i.id as item_id, i.type, i.title, i.priority, i.subjects,
            null::bigint as process_id, null as process_key, null::bigint as definition_id, {checklist}
     from work_item i
     where i.closed_at is null and {who} and not exists (select 1 from work_process p where p.item_id = i.id)
@@ -358,9 +415,11 @@ def my_work(conn, person: str, roles: list[str] | None = None, limit: int = 200,
 
 
 def _bulk_labels(conn, rows: list[dict]) -> None:
-    """Each person step's bulk actions (labels from its form), so the inbox knows which rows can be ticked."""
+    """Each person step's bulk actions (labels from its form), so the inbox knows which rows can be ticked, and its
+    error in plain words."""
     labels: dict[tuple, list[str]] = {}
     for r in rows:
+        r["error"] = _retry.plain(r["error"])  # one plain line on My work, never the exception (P5.32a, tour H1)
         key = (r["definition_id"], r["element"])
         if r["kind"] != "user" or r["requires_human"]:
             r["bulk"] = []
@@ -374,8 +433,9 @@ def _bulk_labels(conn, rows: list[dict]) -> None:
 def agent_work(conn, role: str, limit: int = 50, now: datetime | None = None) -> list[dict]:
     """Agent steps waiting for an agent role, claimed or not."""
     now = now or utcnow()
-    return conn.execute(_TASKS.format(checklist=PROGRESS_SQL, who="t.role = %(role)s"),
+    rows = conn.execute(_TASKS.format(checklist=PROGRESS_SQL, who="t.role = %(role)s"),
                         {"role": role, "now": now, "limit": limit, "kinds": ["agent"]}).fetchall()
+    return [{**r, "error": _retry.plain(r["error"])} for r in rows]
 
 def agent_inbox(conn, role: str, limit: int = 50, now: datetime | None = None) -> dict:
     """What an agent role has to do: its agent steps, person steps it claimed or was handed (not
@@ -401,8 +461,8 @@ def task(conn, token_id: int, now: datetime | None = None) -> dict:
         """
         select t.id as task_id, t.element, t.name, t.kind, t.state, t.role, t.assignee, t.requires_human, t.due_at,
                t.escalated_at, t.error, t.created_at, t.finished_at, t.finished_by, t.claimed_by, t.lease_until,
-               t.attempts, t.due_at < %s as overdue, t.process_id, t.item_id, p.process_key, p.definition_id,
-               d.version, p.data
+               t.attempts, t.run_after, t.due_at < %s as overdue, t.process_id, t.item_id, p.process_key,
+               p.definition_id, d.version, p.data
         from work_token t join work_process p on p.id = t.process_id join work_definition d on d.id = p.definition_id
         where t.id = %s
         """, (now, token_id)).fetchone()
@@ -417,8 +477,12 @@ def task(conn, token_id: int, now: datetime | None = None) -> dict:
         "select s.id as fuzer_id, e.kind, l.label from unnest(%s::text[]) with ordinality s(id, n) "
         "left join entity e on e.fuzer_id = s.id left join entity_label l on l.fuzer_id = s.id order by s.n",
         (item["subjects"],)).fetchall()
+    task_ = {k: v for k, v in t.items() if k != "data"}
+    # what failed, in one plain line, and the agent a person can ask again (P5.32a): never the error or the worker
+    task_ |= {"error": _retry.plain(t["error"]), "retry_agent": t["role"] if t["kind"] == "agent" and t["error"]
+              else failed_agent(conn, {**t, "id": token_id})}
     return {
-        "task": {k: v for k, v in t.items() if k != "data"}, "item": item, "data": t["data"],
+        "task": task_, "item": item, "data": t["data"],
         "form": f and {"key": f["key"], "version": f["version"],
                        "schema": f["schema"] and {k: v for k, v in f["schema"].items() if k != "fuzer"}},
         "bulk": ((f or {}).get("schema") or {}).get("fuzer", {}).get("bulk", []),

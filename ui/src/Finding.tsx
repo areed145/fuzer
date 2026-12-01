@@ -22,6 +22,9 @@ function Value({ item }: { item: FindingItem }) {
   return <>{typeof value === "number" ? number(value) : say(String(value))}{unit ? ` ${wordUnit(unit)}` : ""}</>;
 }
 
+/** The findings Fuzer works out when a person asks: Auto-assign and an outage's windows (ops/replan.py). */
+const ASKED = new Set(["replan.auto_assign", "replan.outage_window"]);
+
 const WHO: Record<Finding["origin"], string> = { deterministic: "A rule", agentic: "An agent", external: "Another system" };
 
 /** Who reported an outside finding: the person its items name ("Reported by" on a field report, "From" on a message),
@@ -48,7 +51,9 @@ export function findingSentence(finding: Finding, title: string, openedBy?: stri
   // a follow-up's close-out note is what it asks, so it is said with it (tour G, G20)
   const left = finding.items.find((i) => i.label === "Left to do");
   const todo = left ? ` Left to do: ${say(String(left.value)).replace(/[.\s]+$/, "")}.` : "";
-  return `${who ? `${who} reported` : `${WHO[finding.origin]} found`} this${at}: ${what}${going ? (going.value ? ", still going" : ", now over") : ""}.${todo}${stake}${sure}`;
+  // a plan change a planner asked for was worked out, not found: no "A rule found this" on their own request (tour H15)
+  const asked = ASKED.has(finding.detector);
+  return `${asked ? "Worked out" : who ? `${who} reported this` : `${WHO[finding.origin]} found this`}${asked ? at.replace(/^ on /, " for ") : at}: ${what}${going ? (going.value ? ", still going" : ", now over") : ""}.${todo}${stake}${sure}`;
 }
 
 /** The one evidence component (P1.1): a finding reads the same on the case, the task and the phone. How it was

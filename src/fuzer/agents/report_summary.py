@@ -24,7 +24,7 @@ from datetime import date
 
 from psycopg.types.json import Jsonb
 
-from ..core import llm, metrics, models, reports, settings
+from ..core import llm, metrics, models, reports, settings, wording
 from ..core.jsonsafe import plain
 from ..ops import report_pages
 
@@ -40,8 +40,8 @@ A panel with `unknown: true` has no value because what it is read from isn't loa
 note's words (no bypass register loaded); never read it as zero, none or nothing to report. A panel with
 `previous_unknown: true`, or with no `previous`, has nothing to compare against for the window before (no history yet):
 never say it rose, fell or changed from anything. A cases panel lists the first rows of a longer list, its `shown`
-saying how many of how many ("6 of 41 shown"): say a share of its rows only that way ("6 of 41 shown are overdue"),
-never "all" of the list.
+saying how many of how many ("12 of 117 shown"): never count its rows or say a share of them ("6 of 117 shown are
+overdue", "all six"), since the list and My work count the whole of it; name the cases that need someone now.
 Say numbers exactly as given, with their units; never add, subtract, round or work out a new number. Name entities by
 their labels. Never advise how to operate the plant. If the panels show nothing of note, say so in the headline and give
 one point at most. In the text, name a measure by its panel's title, never by its key. For each point list in `cites`
@@ -67,6 +67,9 @@ NUMBER = re.compile(r"(?<![\w.:-])-?\d[\d,]*(?:\.\d+)?(?![\w:-])")
 REF = re.compile(r"^(fz-[\w-]+|case:\d+)$")
 KEY = re.compile(r"\b[a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+\b")
 DATE = re.compile(r"(\d{4})-(\d{2})-(\d{2})")
+# A share of a list's first rows, which read as the list's count: "6 of 117 shown are overdue" beside My work's 48
+# overdue (tour G/H, G18)
+SHARE = re.compile(r"(?i)\bof (?:the )?[\w,]+ (?:cases )?shown\b")
 
 
 def _series(xs: list) -> list:
@@ -215,10 +218,19 @@ def _labels(pack) -> dict[str, str]:
     return {k: m.label for k, m in metrics.registry(pack).items()}
 
 
-def worded(note: dict, pack) -> dict:
-    """The note in people's words: a measure key said in its text reads as the measure's label."""
+USD = re.compile(r"(?<![\w.$])(-?\d[\d,]*(?:\.\d+)?) ?USD\b")
+
+
+def _money(text: str) -> str:
+    """An amount the model said as the facts give it ("55193.5 USD") as every page says money: "$55,194" (tour H10)."""
+    return USD.sub(lambda m: wording.money(float(m.group(1).replace(",", ""))), text)
+
+
+def worded(note: dict, pack, money: bool = True) -> dict:
+    """The note in people's words: a measure key said in its text reads as the measure's label, and an amount in USD
+    as money. The note is kept with its amounts as the facts give them, which its checks read."""
     labels = _labels(pack)
-    say = lambda t: KEY.sub(lambda m: labels.get(m.group(0), m.group(0)), t)
+    say = lambda t: (_money if money else str)(KEY.sub(lambda m: labels.get(m.group(0), m.group(0)), t))
     return {**note, "headline": say(note.get("headline") or ""),
             "points": [{**p, "text": say(p["text"])} for p in note.get("points") or []],
             "labels": {c: labels[c] for p in note.get("points") or [] for c in p.get("cites") or [] if c in labels}}
@@ -260,6 +272,9 @@ def stale(conn, pack, kept: dict, scope: str | None, window: str, at: date | Non
     if any(p["type"] == "cases" and "shown" not in (p.get("result") or {}) and "cut" not in (p.get("result") or {})
            for p in f["panels"]):
         return ["facts"]
+    # one that counted a list's first rows read "6 of 117 shown are overdue" beside My work's 48 (tour G/H, G18)
+    if any(SHARE.search(t) for t in [kept.get("headline") or "", *(p["text"] for p in kept.get("points") or [])]):
+        return ["facts"]
     changed = []
     for p in said(kept, f):
         r = report_pages.panel_data(conn, pack, kept["report"], p["id"], scope, window, at, history=False)
@@ -299,7 +314,8 @@ def write(conn, pack, key: str, scope: str | None, window: str, at: date, by: st
     note = {"headline": (out.get("headline") or "").strip(),
             "points": [{"text": p["text"].strip(), "cites": [str(c) for c in p.get("cites") or []][:6]}
                        for p in (out.get("points") or [])[:5] if (p.get("text") or "").strip()]}
-    note = {k: v for k, v in worded(note, pack).items() if k != "labels"}  # a key the model wrote reads as its label
+    # a key the model wrote reads as its label; an amount stays as the facts give it, for the checks
+    note = {k: v for k, v in worded(note, pack, money=False).items() if k != "labels"}
     conn.execute(
         "insert into report_summary (report_key, scope, span, at, headline, points, facts, checks, usage, by_user) "
         "values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",

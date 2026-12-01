@@ -1,4 +1,4 @@
-import { kindWord } from "./wording";
+import { dates, kindWord } from "./wording";
 
 // Citations in text a person reads: `OK-J09-04 [fz-well-2526585e8224]` should read as a linked name.
 // This rewrites them into tokens Markdown renders as links. It's only about display: the text the
@@ -21,7 +21,14 @@ const token = (id: string, text: string) => `${OPEN}${id}${MID}${text}${CLOSE}`;
 export const display = (id: string, names?: EntityNames) => {
   const n = names?.[id];
   // An entity with no label (equipment a source never tagged) reads as its description, not its id (#16).
-  return n?.at ? [n.at, n.description].filter(Boolean).join(" ") : n?.label || n?.description || unnamed(id, names);
+  return n?.at ? [n.at, n.description].filter(Boolean).join(" ") : (n?.label && dated(n.label)) || n?.description || unnamed(id, names);
+};
+
+/** A record labelled by its day reads as people say the day (tour H, H9): a production day "2026-11-30" is "Nov 30",
+ * an incident "10-V-2004@2026-11-30" "10-V-2004, Nov 30". */
+const dated = (label: string): string => {
+  const at = /^(.*?)@(\d{4}-\d{2}-\d{2})$/.exec(label);
+  return dates(at ? `${at[1]}, ${at[2]}` : label);
 };
 
 /** Whether the names know what to call it: a label, a description or the tag it is installed at. */

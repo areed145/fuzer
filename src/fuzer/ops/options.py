@@ -21,9 +21,11 @@ Read from what Fuzer already has, never from equipment type:
     the risk of waiting     from the record only: its assets' ABC criticality (with its priority), or a hazard it
                             reports (gas, H2S, fire: messages.HAZARD) or its type carries (safety, HSE), which never reads low. Neither
                             on record: no risk word, and the criticality is named as not known (#1365)
-    when it is done         dispatch now: the operator queue's time to respond (its SLA); the next visit: a field
-                            operator already sent to or on site at the same asset (#1365), else a plan item on its
-                            equipment (its assets or what they are part of, short of the area) under way or starting
+    when it is done         dispatch now: the operator queue's time to respond (its SLA), for a hazard report no
+                            later than its report's hour (messages.deadline); the next visit: a field
+                            operator already sent to or on site at the same asset (#1365), else a planned job on its
+                            equipment (never another case's field look on the plan, tour H, H4; its assets or what
+                            they are part of, short of the area) under way or starting
                             within `options.window_days`; shelve: until the next
                             turnaround or shutdown of the area, at most `exceptions.max_shelve_days`, never for a
                             safety report (gas, a smell, fire, a leak, #1408) or a limit with production behind it
@@ -47,7 +49,8 @@ Read from what Fuzer already has, never from equipment type:
 
 A case with a specialist brief also offers keep on watch (nothing sent; never on a hazard, a safety type, or a limit
 or a leak with production behind it), recommended when the brief proposes keeping it on watch and nothing is deferred,
-as the brief's reader would (tour F, F3).
+as the brief's reader would (tour F, F3). A brief that proposes field work instead ("Restart after checks") is what
+dispatch now asks the field to do, and a dispatch recommended says so (tour H, H4).
 
 The recommendation is a rule, the same on every case, so two people reading one case get one answer: riding along
 when it is ready and does not leave a high risk waiting, where a separate trip (`options.trip_usd`) has to save more
@@ -65,6 +68,7 @@ from psycopg.types.json import Jsonb
 
 from ..core import events, settings, work
 from ..core.exceptions import ExceptionError
+from ..core.wording import plural
 from .messages import INSIDE
 
 KEYS = ("dispatch", "window", "shelve", "escalate", "watch")
@@ -184,15 +188,15 @@ def loss(conn, row: dict, prices: dict) -> tuple[dict | None, dict | None, list[
         # a report of a smell or a drip on a well defers nothing anyone measured: what is behind it, not a loss
         behind = {"oil_bbld": round(rate["oil_bbld"], 1), "gas_mscfd": round(rate["gas_mscfd"], 1),
                   "usd_per_day": round(_usd(rate["oil_bbld"], rate["gas_mscfd"], prices)), "wells": rate["wells"],
-                  "basis": f"the latest test rate of the {rate['wells']} producing well(s) it is on, if they stop"}
+                  "basis": f"the latest test rate of {plural(rate['wells'], 'producing well')} it is on, if they stop"}
         unknown.append("what it defers: nothing measured links it to a loss of production")
     elif rate:
         share = 1.0 if down else prices["share"]
         oil, gas = rate["oil_bbld"] * share, rate["gas_mscfd"] * share
         now = {"oil_bbld": round(oil, 1), "gas_mscfd": round(gas, 1), "usd_per_day": round(_usd(oil, gas, prices)),
                "wells": rate["wells"],
-               "basis": (f"the latest test rate of the {rate['wells']} producing well(s) it is on, stopped"
-                         if down else f"{share:.0%} of the latest test rate of the {rate['wells']} producing well(s) "
+               "basis": (f"the latest test rate of {plural(rate['wells'], 'producing well')} it is on, stopped"
+                         if down else f"{share:.0%} of the latest test rate of {plural(rate['wells'], 'producing well')} "
                          "it is on, while it lasts (the pack's share for an upset still going)")}
     elif subjects:
         tripped = at_risk.trip(conn, subjects[0], hours=24)
@@ -204,7 +208,7 @@ def loss(conn, row: dict, prices: dict) -> tuple[dict | None, dict | None, list[
             n = max(_parallel(conn, u["id"]) for u in tripped["units"])
             oil, gas = oil / n, gas / n
             wells = len(tripped["wells"])
-            said = (f"the {wells} well(s) behind {tripped['item']['label']} on the flow network at their latest test"
+            said = (f"the {plural(wells, 'well')} behind {tripped['item']['label']} on the flow network at their latest test"
                     + (f", its share of {n} trains in parallel" if n > 1 else ""))
             figure = {"oil_bbld": round(oil, 1), "gas_mscfd": round(gas, 1),
                       "usd_per_day": round(_usd(oil, gas, prices)), "wells": wells, "basis": said}
@@ -279,10 +283,12 @@ def _no_shelf(conn, row: dict, now: dict | None, behind: dict | None) -> str | N
     return f"{what} with {said} behind it"
 
 
-def _base(priority: float | None, crit: str | None, hazard: str | None = None) -> dict | None:
+def _base(priority: float | None, crit: str | None, hazard: str | None = None, urgent: bool = False) -> dict | None:
     """The risk of the condition itself, 0 low to 2 high, and the least it can be: its priority (a 0-1 score, or SAP
     1-4 stored as 5 minus it) and its criticality, whichever is higher; a hazard to people is high and never reads
-    low however short the wait. None when nothing on record backs a risk word: no criticality and no hazard (#1365)."""
+    low however short the wait, and a hazard report due within the hour of its report (`urgent`) reads high whatever
+    the wait (tour H13: "Risk medium" on a gas smell due in the hour). None when nothing on record backs a risk word:
+    no criticality and no hazard (#1365)."""
     if not crit and not hazard:
         return None
     p = 0
@@ -295,7 +301,7 @@ def _base(priority: float | None, crit: str | None, hazard: str | None = None) -
         else:  # a value in USD
             p = 2 if priority >= 10000 else 1 if priority >= 1000 else 0
     c = {"A": 2, "B": 1, "C": 0}.get(crit or "", 0)
-    return {"level": 2 if hazard else max(p, c), "floor": 1 if hazard else 0, "hazard": hazard}
+    return {"level": 2 if hazard else max(p, c), "floor": (2 if urgent else 1) if hazard else 0, "hazard": hazard}
 
 
 def _risk(base: dict | None, hours: float, crit: str | None, behind: dict | None) -> dict | None:
@@ -362,7 +368,7 @@ def _visit(conn, row: dict, at: datetime, days: int) -> dict | None:
     well's tags), never a field job that came back done or could not do (#1381). An area can be half a plant (one
     demo field's compression area holds half its tags), so a job elsewhere in it is not a visit to this one (#1358)."""
     from . import exceptions
-    from .plan import ACTIVE
+    from .plan import ACTIVE, LOOK
 
     subjects = list(row["subjects"] or [])
     if not subjects:
@@ -385,6 +391,7 @@ def _visit(conn, row: dict, at: datetime, days: int) -> dict | None:
         from plan_item p, mine
         where p.status = any(%(active)s) and p.status <> 'proposed' and p.end_at > %(at)s
           and p.start_at <= %(until)s and p.exception_id is distinct from %(e)s
+          and p.kind <> %(look)s  -- a field look of another case is a report, not a planned visit (tour H, H4)
           and not exists (select 1 from exception_record v  -- a field job that came back (a note after changes nothing)
                           where v.id = p.exception_id and jsonb_typeof(v.evidence->'field') = 'array'
                           and (select f.r->>'status' from jsonb_array_elements(v.evidence->'field')
@@ -394,7 +401,7 @@ def _visit(conn, row: dict, at: datetime, days: int) -> dict | None:
                                                  and x.rel = 'part_of' and x.dst = any(mine.ids)))
         order by p.start_at, p.id limit 1
         """, {"active": list(ACTIVE), "at": at, "until": at + timedelta(days=days), "e": row["id"],
-              "s": subjects}).fetchone()
+              "s": subjects, "look": LOOK}).fetchone()
     if not r:
         return None
     # who goes on the visit: the person it is booked to, else whoever holds the field job it is (a dispatch's bar)
@@ -536,24 +543,38 @@ def for_exception(conn, exception_id: int, at: datetime | None = None, viewer: l
     crit = _criticality(conn, list(row["subjects"] or []))
     if not crit:
         unknown.append("criticality: not assessed on its assets")
-    base = _base(row["case_priority"] or row["priority"], crit, _hazard(conn, row))
+    from . import messages
+
+    due = messages.deadline(conn, row["id"])  # a hazard report: due an hour from its report, at every step (H3)
+    base = _base(row["case_priority"] or row["priority"], crit, _hazard(conn, row), urgent=due is not None)
     options = []
     days = int(settings.get(conn, "options.window_days"))
     visit = _visit(conn, row, at, days)
 
     # dispatch now
     respond = _hours(conn, "operator", 4.0)
+    basis = f"the operator queue answers within {respond:g} h (its SLA)"
+    done_by = at + timedelta(hours=respond)
+    if due is not None:  # done by the report's hour, not the queue's SLA (tour H13: "Done by 12:04 PM" at 9:04)
+        done_by = max(at, min(done_by, due))
+        respond = round((done_by - at).total_seconds() / 3600, 2)
+        basis = "a hazard to people is due an hour from its report"
     ready = _beside(readiness.check(conn, list(row["subjects"] or []), row["id"],
                                     to=f"role:{readiness.OPERATOR}"), visit)
     clashes = next((c["blockers"] for c in ready["checks"] if c["check"] == "simops"), [])
     notes = [c["note"] for c in ready["checks"] if not c.get("checked") and c.get("note")]
+    # what a specialist brief proposes doing, when it is field work rather than watching: the field is asked to do it,
+    # so the option offers the brief's proposal (tour H, H4: "Restart after checks" was in no option)
+    proposal = _proposal(conn, row["item_id"])
+    act = proposal if proposal and not WATCH.match(proposal) else None
     options.append({
-        "key": "dispatch", "label": "Dispatch now", "detail": "to a field operator",
-        "hours": respond, "by": (at + timedelta(hours=respond)).isoformat(),
+        "key": "dispatch", "label": "Dispatch now",
+        "detail": f"to a field operator: {_sentence(act)}" if act else "to a field operator", "proposal": act,
+        "ask": _ask(conn, row["id"]), "hours": respond, "by": done_by.isoformat(),
         "deferred": _deferred(now, respond, prices), "risk": _risk(base, respond, crit, behind),
         "ready": ready["ready"], "blockers": [b for b in ready["blockers"] if b not in clashes],
         "warnings": ready["warnings"], "unchecked": notes, "unknown": ready["unknown"], "clashes": clashes, "available": True,
-        "basis": f"the operator queue answers within {respond:g} h (its SLA)"})
+        "basis": basis})
 
     # ride along with the next visit
     field = next((c for c in ready["checks"] if c["check"] == "field"), {"blockers": [], "waits_on": []})
@@ -565,9 +586,13 @@ def for_exception(conn, exception_id: int, at: datetime | None = None, viewer: l
         theirs = readiness.spares(conn, readiness.orders(conn, plan_item=visit["id"]) if visit["id"] else [])
         # what the field said it waits on holds a ride along as it holds a dispatch (#1381)
         short = ([f"Field: {b}" for b in field["blockers"]]
-                 + [b for b in parts["blockers"] if not _arrives_by(b, visit["start_at"])]
-                 + [f"The visit waits on parts: {b}" for b in theirs["blockers"]
-                    if b not in parts["blockers"] and not _arrives_by(b, visit["start_at"])])
+                 + [b for b in parts["blockers"] if not _arrives_by(b, visit["start_at"])])
+        # a visit held by its own parts won't go on its day: nothing rides along with it (tour H, H14)
+        held = [b for b in theirs["blockers"] if b not in parts["blockers"] and not _arrives_by(b, visit["start_at"])]
+    if visit and held:
+        options.append({"key": "window", "label": "Ride along with the next visit", "available": False,
+                        "unavailable": f"{visit.get('job') or visit['title']} waits on parts: {held[0]}"})
+    elif visit:
         options.append({
             "key": "window", "label": "Ride along with the next visit",
             "detail": f"{visit['title']}, {visit['start_at']:%a %d %b}", "plan_item": visit["id"],
@@ -624,7 +649,6 @@ def for_exception(conn, exception_id: int, at: datetime | None = None, viewer: l
 
     # keep on watch: what a specialist brief can propose instead of sending anyone (tour F, F3); never for a hazard to
     # people, a safety type, or a limit or a leak with production behind it
-    proposal = _proposal(conn, row["item_id"])
     if proposal is not None and not safety and not held and not (base and base["hazard"]):
         proposed = bool(WATCH.match(proposal))
         options.append({
@@ -653,6 +677,13 @@ def _proposal(conn, item_id: int | None) -> str | None:
                      "where item_id = %s and kind = 'agent_result' and element = 'brief' order by id desc limit 1",
                      (item_id,)).fetchone()
     return (r["d"] or "").strip() or None if r else None
+
+
+def _sentence(text: str) -> str:
+    """A proposal as the rest of a line: "Restart after checks; reliability to review." reads "restart after checks;
+    reliability to review"."""
+    text = text.strip().rstrip(".")
+    return text[:1].lower() + text[1:] if text[1:2].islower() else text
 
 
 def _arrives_by(blocker: str, start: datetime) -> bool:
@@ -710,6 +741,9 @@ def recommend(options: list[dict], now: dict | None, trip_usd: float) -> tuple[s
         if any(level(o) == "High" for o in waiting):
             why.append("waiting leaves the risk high" if why else "Waiting leaves the risk high")
             deciding = deciding or "risk"
+        if d.get("proposal"):  # the brief proposes field work: going now does what it proposes (tour H, H4)
+            why.append(f"{'the' if why else 'The'} specialist brief proposes “{d['proposal'].strip().rstrip('.')}”")
+            deciding = deciding or "brief"
         if not deciding and d.get("risk") is None:  # a risk word shows beside it only when the record backs one
             why.append("The risk of waiting is not known (no criticality on record)")
             deciding = "risk"
@@ -753,10 +787,15 @@ ASK = "Go and have a look, report what you find"  # what a dispatch asks when th
 
 def _ask(conn, exception_id: int) -> str:
     """What the field is asked when the IOC writes nothing: the message the case came from, word for word, so the
-    field reads what was reported (#1381); else ASK."""
+    field reads what was reported (#1381); else what the case's specialist brief proposes doing (tour H, H4); else
+    ASK."""
     from . import messages
 
-    return messages.text_of(conn, exception_id) or ASK
+    if text := messages.text_of(conn, exception_id):
+        return text
+    item = conn.execute("select item_id from exception_record where id = %s", (exception_id,)).fetchone()
+    proposal = _proposal(conn, item and item["item_id"])
+    return proposal if proposal and not WATCH.match(proposal) else ASK
 
 
 def case_text(conn, exception_id: int) -> str:

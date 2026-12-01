@@ -102,6 +102,44 @@ def test_a_missing_brief_says_why(conn, classes):
         settings.reset(conn, "agents.case_cap_usd", by="test")
 
 
+def test_a_brief_the_specialist_could_not_write_is_asked_for_again_until_it_answers(conn, classes):
+    """P5.32a (tour H2): pig run 544 read "No brief: the specialist could not be reached" from 04:24, never asked again
+    after the key worked and with no way to ask. Now it is pending again once its next try is due (sooner at first),
+    a person can ask at once, and the brief that answers replaces it."""
+    from datetime import UTC, datetime, timedelta
+
+    from fuzer.workflow import retry
+
+    def down(q):
+        raise RuntimeError("Error code: 401 - invalid x-api-key")
+
+    t0 = datetime(2026, 12, 1, 4, 24, tzinfo=UTC)
+    case = _case(conn, "machine_trip", "unit-co")
+    first = brief.prepare(conn, case, down, now=t0)
+    assert first["missing"] == brief.UNREACHED and first["tries"] == 1
+    assert case not in brief.pending(conn, now=t0)  # it waits a minute before the next try
+    assert case in brief.pending(conn, now=t0 + retry.wait(1))
+    second = brief.prepare(conn, case, down, now=t0 + timedelta(minutes=1))
+    assert second["tries"] == 2 and second["retry_at"] == (t0 + timedelta(minutes=3)).isoformat()
+    v = brief.view(conn, case)
+    assert v["entry"]["retrying"] and "401" not in str(v)
+
+    # Try again: due at once, kept as the specialist's entry with who asked, and History reads it once
+    asked = brief.retry_now(conn, case, "user:demo", now=t0 + timedelta(minutes=2))
+    assert asked["entry"]["asked_by"] == "user:demo" and case in brief.pending(conn, now=t0 + timedelta(minutes=2))
+    from fuzer.workflow import engine
+    shown = [e for e in engine.item(conn, case)["events"] if e["kind"] == "agent_result"]
+    assert len(shown) == 1 and shown[0]["count"] == 3 and shown[0]["actor"].startswith("agent:")
+
+    ok = brief.prepare(conn, case, lambda q: {"answer": BRIEFED, "usage": {}}, now=t0 + timedelta(minutes=3))
+    assert ok["brief"]["what_happened"] and case not in brief.pending(conn, now=t0 + timedelta(hours=9))
+    with pytest.raises(ValueError):
+        brief.retry_now(conn, case, "user:demo")  # a case with its brief has nothing to try again
+    kept = _case(conn, "machine_trip", "unit-co")  # kept before tries were: asked again at once
+    brief._record(conn, {"id": kept}, "agent:x", {"missing": "the specialist could not be reached"})
+    assert kept in brief.pending(conn, now=t0)
+
+
 def test_a_trip_on_the_pump_at_a_pipelines_origin_station_is_the_pipelines_brief(conn, classes):
     """P4.7a: a pump at the station a pipeline starts from pumps into the line, so its trip is briefed by the
     Pipelines & Commercial hydraulics pack; a pump where a line ends is only a pump, and its trip has no brief."""

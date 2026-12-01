@@ -6,7 +6,7 @@ import { count, money, when, whenDay, whenHour, estimate } from "../format";
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { api, type AtRisk, type Outage, type Outages, type PlanItem, type PlanRule, type ResourceLoad } from "../api";
 import { Badge, Button, Card, Checkbox, Input, PageHeader, Select, Empty, ErrorText, Line, Text, List, Field, Tabs, confirmDialog, promptDialog } from "../ui";
-import { Status, errorMessage, href, useAsync, useAction } from "../lib";
+import { Status, errorMessage, href, useAsync, useAction, usePhone, usePhoneFirst } from "../lib";
 import { AssignPicker, caseHref } from "./workflows/shared";
 import { TurnaroundPanel } from "./Turnaround";
 import { SchedulePage } from "./Schedule";
@@ -47,6 +47,20 @@ function byEquipment(list: PlanItem[]): (PlanItem | PlanItem[])[] {
   }
   return out;
 }
+
+/** An area's rows on Plan: on a phone its first few and Show all (tour H, H16: thirty jobs made Plan 8.8 screens). */
+function AreaRows({ list, open, render }: { list: PlanItem[]; open: number | null;
+  render: (entry: PlanItem | PlanItem[]) => ReactNode }) {
+  const entries = byEquipment(list);
+  const { shown, more } = usePhoneFirst(entries, PHONE_ROWS, "jobs");
+  // a job opened from a link is shown wherever it falls
+  const has = (e: PlanItem | PlanItem[]) => (Array.isArray(e) ? e : [e]).some((i) => i.id === open);
+  const all = open != null && !shown.some(has) && entries.some(has);
+  return <><ul className="plan-rows">{(all ? entries : shown).map(render)}</ul>{!all && more}</>;
+}
+
+/** Rows an area, and jobs a rule's breaks, list on a phone before Show all. */
+const PHONE_ROWS = 4;
 
 /** The axis labels that fit a track `width` px wide: a label is left out where it would run into the one before it or
  * off the track's right end, so no two read as one ("Jan 4, 2027Jan 11, 2027"). The Now or Today mark sits on its own
@@ -230,7 +244,7 @@ function PlanTimeline({ query, person, within }: { query: URLSearchParams; perso
           {/* Each area's timeline carries its own date axis, so a row is read against dates, not a bare track (#1078). */}
           <div className="plan-timeline" style={lines}>
           {axis}
-          <ul className="plan-rows">{byEquipment(list).map((entry) => {
+          <AreaRows list={list} open={open} render={(entry) => {
             if (!Array.isArray(entry)) return row(entry);
             // Field exceptions on one piece of equipment are one row; it opens to each of them.
             const [first] = entry, key = `${area} ${first.subjects[0]}`;
@@ -250,7 +264,7 @@ function PlanTimeline({ query, person, within }: { query: URLSearchParams; perso
                 {entry.map(bar)}
               </div>
             </li>, ...(shown ? entry.map(row) : [])];
-          })}</ul>
+          }} />
           </div>
         </Card>
       ))}
@@ -317,7 +331,7 @@ function Detail({ item, person, onChange }: { item: PlanItem; person: string | n
           : <Badge tone={pre.ready ? "ok" : "warn"}>{pre.ready ? "Ready" : "Not ready"}</Badge>}
         {item.release_reason && <Text as="span" small muted> Why it went anyway: {item.release_reason}</Text>}
         <List plain>{pre.prerequisites.map((p) => <li key={p.kind} className={p.satisfied ? "" : "error"}>
-          {p.satisfied ? "✓" : "✗"} {p.label}{p.detail.length ? `: ${p.detail.join("; ")}` : ""}</li>)}</List>
+          {p.satisfied ? "✓" : "✗"} {p.label}{p.detail.length ? `: ${say(p.detail.join("; "))}` : ""}</li>)}</List>
       </Text>}
       {item.clashes.map((c, n) => <p key={n} className={`small ${c.kind === "bundle" ? "" : "error"}`}>
         {c.kind === "bundle" ? "Bundle: " : c.kind === "simops" ? "Simultaneous operations: " : "Clash: "}{say(c.say)}</p>)}
@@ -333,8 +347,10 @@ function Detail({ item, person, onChange }: { item: PlanItem; person: string | n
       {item.item_id != null ? <Text as="p" small><a href={href(`/cases/${item.item_id}`)}>Open its case</a></Text>
         : item.exception_id != null && <Text as="p" small><a href={href("/list", { q: item.title })}>Open this work in All work</a></Text>}
       {/* where it came from when that is another system ("SAP 10023456"); a job made from a case says so by its link,
-          never as the row it was made from ("Exceptions 1074", tour C8) */}
-      <Text as="p" small muted>{[item.exception_id == null && item.source && `${detectorName(item.source)}${item.source_key ? ` ${item.source_key}` : ""}`,
+          never as the row it was made from ("Exceptions 1074", tour C8), and once: not again when its notes say it
+          ("SAP 50000292 · SAP order 50000292", tour H14) */}
+      <Text as="p" small muted>{[item.exception_id == null && item.source && !(item.source_key && item.notes?.includes(item.source_key))
+        && `${detectorName(item.source)}${item.source_key ? ` ${item.source_key}` : ""}`,
         item.notes, item.deferment_usd != null && `${money(item.deferment_usd)} at risk`].filter(Boolean).join(" · ")}</Text>
       {person ? <Line>
         <Field inline label="Start"><Input type="date" value={start} onChange={(e) => setStart(e.target.value)} /></Field>
@@ -383,6 +399,7 @@ function RulesCard({ person, onChange }: { person: string | null; onChange: () =
   const { busy, error, run } = useAction();
   const put = (x: PlanRule[]) => { rules.put(x); onChange(); };
   const list = Array.isArray(rules.data) ? rules.data : [];
+  const shownBreaks = usePhone() ? PHONE_ROWS : SHOWN_BREAKS;
   return (
     <Card title="Rules" className="plan-area plan-rules">
       <Status of={rules} />
@@ -396,9 +413,9 @@ function RulesCard({ person, onChange }: { person: string | null; onChange: () =
             onClick={() => run("Removing", () => api.planRuleRemove(r.id, person), put)}>Remove</Button>}
         </Line>
         {r.breaks.length > 0 && <List small aria-label={`Breaking ${r.say}`}>
-          {r.breaks.slice(0, SHOWN_BREAKS).map((b) => <li key={b.item_id}>
+          {r.breaks.slice(0, shownBreaks).map((b) => <li key={b.item_id}>
             <a href={href("/plan", { item: String(b.item_id), from: b.start.slice(0, 10) })}>{acronyms(b.title)}</a>: {b.say}</li>)}
-          {r.breaks.length > SHOWN_BREAKS && <li>and {r.breaks.length - SHOWN_BREAKS} more</li>}
+          {r.breaks.length > shownBreaks && <li>and {r.breaks.length - shownBreaks} more</li>}
         </List>}
       </li>)}</List>}
       {person && <form onSubmit={(e) => { e.preventDefault(); run("Reading the rule", () => api.planRuleAdd(person, text), (x) => { put(x); setText(""); }); }}>
@@ -534,8 +551,8 @@ function OutagesCard({ from, person }: { from: string; person: string | null }) 
           <Line wrap><strong>{a.label}</strong>{a.kind && <Text small muted>{kindWord(a.kind)}</Text>}</Line>
           {listed(a.outages)}
         </li>)}</List>}
-        {view === "person" && (d.by_person.length ? <List plain aria-label="By person">{d.by_person.map((p) => <li key={p.who} className="plan-outage">
-          <Line wrap><strong>{p.crew ? p.name : crewName(p.who)}</strong>
+        {view === "person" && (d.by_person.length ? <List plain aria-label="By person">{d.by_person.map((p) => <li key={p.who ?? ""} className="plan-outage">
+          <Line wrap><strong>{p.crew || p.who == null ? p.name : crewName(p.who)}</strong>
             {p.over_capacity.length > 0 && <Badge tone="danger">over capacity</Badge>}</Line>
           {listed(p.outages)}
         </li>)}</List> : <Empty>No crew or person is booked on an outage.</Empty>)}

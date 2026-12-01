@@ -24,7 +24,7 @@ export const hitLine = (h: Pick<SearchHit, "fuzer_id" | "kind" | "label" | "desc
 const SHOWN = 12;
 
 export function MatchRef({ value, onPick, busy, remember: rememberDefault = true, label = "Match", canRemember = true,
-  kinds, multiple = false }: {
+  kinds, multiple = false, current = [] }: {
   value: string; busy?: boolean; remember?: boolean; label?: string;
   /** false where a pick is kept some other way (a message's case, P2.8): no alias is offered. */
   canRemember?: boolean;
@@ -32,6 +32,8 @@ export function MatchRef({ value, onPick, busy, remember: rememberDefault = true
   kinds?: string[];
   /** Several can be picked; `onPick` gets the first, and all of them third. */
   multiple?: boolean;
+  /** What it is already about: picking the same again changes nothing, so Use it waits for another (tour H, H12). */
+  current?: string[];
   onPick: (fuzerId: string, remember: boolean, all: string[]) => void;
 }) {
   const bare = value.includes(":") ? value.slice(value.indexOf(":") + 1) : value;
@@ -54,6 +56,7 @@ export function MatchRef({ value, onPick, busy, remember: rememberDefault = true
   if (!open) return <Button size="sm" variant="link" onClick={() => { setOpen(true); if (q.trim()) void search(); }}
     title={`Pick the entity ${value} meant`}>{label}…</Button>;
   const hits = found?.hits ?? [];
+  const same = picked.length > 0 && picked.length === current.length && picked.every((id) => current.includes(id));
   return (
     <div className="match-ref">
       <Line wrap>
@@ -72,7 +75,7 @@ export function MatchRef({ value, onPick, busy, remember: rememberDefault = true
       </>}
       <Line wrap>
         {canRemember && <Checkbox checked={remember} onChange={setRemember}>remember “{bare}” as a name for it</Checkbox>}
-        <Button variant="primary" disabled={!picked.length || busy} onClick={() => onPick(picked[0], remember, picked)}>
+        <Button variant="primary" disabled={!picked.length || same || busy} onClick={() => onPick(picked[0], remember, picked)}>
           {picked.length > 1 ? `Use these ${picked.length}` : "Use it"}</Button>
       </Line>
       <ErrorText>{error}</ErrorText>

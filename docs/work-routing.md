@@ -166,14 +166,15 @@ by side:
 | Option | What happens | When it is done |
 |---|---|---|
 | **Dispatch now** | Sent to a field operator, or the operator queue, with what to check or do on the job | The operator queue's SLA |
-| **Ride along with the next visit** | A Field check for the field operator already at the same asset, or put on the plan with a job already booked on the same equipment (its assets or what they are part of) and a Field check for its operator; always a Field check, even for a case with no open step | Now, or that visit within `options.window_days` (21) |
+| **Ride along with the next visit** | A Field check for the field operator already at the same asset, or put on the plan with a planned job already booked on the same equipment (its assets or what they are part of; another case's field look is a report, not a visit) and a Field check for its operator; always a Field check, even for a case with no open step; not open while the visit waits on its own parts | Now, or that visit within `options.window_days` (21) |
 | **Shelve** | Off the list until the area's next turnaround or shutdown; not offered for a limit or a leak with production behind it | At most `exceptions.max_shelve_days` (30) |
 | **Escalate** | Sent to the engineer, or past the engineer to the ops lead; to the ops lead for a gas test, permit, isolation or depressurising; never to a role you act as | The engineer queue's SLA, then a dispatch |
 | **Keep on watch** | Only on a case with a specialist brief: nothing is sent and the case stays where it is; never for a hazard, a safety type, or a limit or leak with production behind it | - |
 
 A ride along on a visit that is a work order with nobody named on it goes to the maintenance planner queue, asking to
 add it to that order for its crew before the visit. A brief that proposes keeping it on watch is recommended as **Keep
-on watch** while nothing is deferred. When the field already has a case on the same asset, **Add to that job** joins
+on watch** while nothing is deferred; one that proposes field work ("Restart after checks") is what **Dispatch now** asks
+the field to do, and is said in its recommendation. When the field already has a case on the same asset, **Add to that job** joins
 this one to it.
 
 Each option says the production it defers until then (in bbl and $, from the wells it reaches at their latest test,
@@ -214,7 +215,7 @@ sent it, so it reappears under **Back from the field** with the field's note. A 
 someone chooses **Take it**. The IOC closes it out, saying what it was (a real problem with its failure mode, cause
 and action, a false alarm, a duplicate or a data problem), which closes the case and every exception on it. A real
 problem closed as fixed gets a *did the fix hold?* check 30 days later; one contained or not fixed has no fix yet,
-so its follow-up carries what is left instead.
+so its follow-up carries what is left instead, and one being monitored gets neither.
 Where the work came from another system, the update for that system is drafted for the planner to approve, so the
 SAP notification is completed in SAP and is not raised again.
 

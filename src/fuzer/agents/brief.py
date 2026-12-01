@@ -13,7 +13,9 @@ proposes; a person decides (the gate policy, P5.10, always stops an agent's prop
 
 A brief is kept on the case as an `agent_result` event for the step `brief`, with its ledger (P4.4), so its cost
 counts toward the case's agent spend and it shows in the agent work card. A case that gets no brief records why in
-the same place: no pack owns it, the case's agent spend reached its cap, or the specialist could not be reached.
+the same place: no pack owns it, the case's agent spend reached its cap, or the specialist could not be reached. One
+that could not be reached is asked for again, sooner at first and then every half hour at most, until the specialist
+answers (workflow/retry.py, P5.32a); a person can ask for it again at once (`retry_now`, Try again on the case).
 
 It is due within the case's cadence tier: the cadence of the detector that raises its work type (30 minutes for
 one that runs every 5 or 30 minutes, an hour, 6 hours or a day), 6 hours when no detector raises it. A brief may cost up to `agents.brief_cap_usd`; one that costs
@@ -23,7 +25,9 @@ more is kept and says so.
     due(item)                    when its brief is due
     prepare(conn, item_id, ask)  write the brief, or record why there is none; returns what was recorded
     latest(conn, item_id)        the case's brief, or its reason for having none
-    pending(conn)                open cases with no brief yet, oldest first
+    pending(conn)                open cases with no brief yet, or whose specialist could not be reached and is due a
+                                 try again, oldest first
+    retry_now(conn, item_id, by) Try again: a brief that could not be reached is asked for at once
     next_one(conn, ask)          write the oldest pending brief, one worker per case; None when there is none
     view(conn, item_id)          what the case page shows: whether one is expected, when it is due, the brief or why
                                  there is none, and the person's verdict on it
@@ -44,7 +48,8 @@ from psycopg.types.json import Jsonb
 from ..core import detectors, settings
 from ..graph import lessons as lessons_
 from ..ops import undetermined
-from . import ledger, packs
+from ..workflow import retry
+from . import ledger, on_a_case, packs
 
 STEP = "brief"
 SECTIONS = ("what_happened", "evidence", "analysis", "similar", "proposal", "could_not_check")
@@ -115,7 +120,8 @@ def prompt(item: dict, pack: dict, gaps: list[str] = (), lessons: list[dict] = (
         f"Ask the {pack['owner']} specialist to load the `{pack['path'].rsplit('/', 1)[-1]}` skill and brief the person "
         "who will decide this case, before they open it. Use the skill's checks and cite each record and method used. "
         "Find similar past cases on the same unit or class and what fixed them. Propose a disposition for the person "
-        "to decide; take no action. Say plainly what could not be checked and why.\n" + learned + cannot +
+        "to decide; take no action. Say plainly what could not be checked and why. " + on_a_case() + "\n"
+        + learned + cannot +
         "End with one ```json block with these keys: what_happened (plain words, two or three sentences), "
         "evidence (list of {ref, says}), analysis (list of {method, says}), similar (list of {case, fixed_by}), "
         "proposal ({disposition, confidence between 0 and 1, why}), could_not_check (list of strings).")
@@ -177,7 +183,7 @@ def latest(conn, item_id: int) -> dict | None:
 def prepare(conn, item_id: int, ask=None, now: datetime | None = None) -> dict:
     """Write the case's brief, or record why it has none. `ask(question) -> {answer, usage, ...}` defaults to the
     operations assistant. A case that already has a brief keeps it."""
-    if (had := latest(conn, item_id)) is not None:
+    if (had := latest(conn, item_id)) is not None and not unreached(had):
         return had
     item = dict(conn.execute("select * from work_item where id = %s", (item_id,)).fetchone())
     conn.commit()  # end the read before the model call
@@ -210,7 +216,10 @@ def prepare(conn, item_id: int, ask=None, now: datetime | None = None) -> dict:
         answer = ask(prompt(item, pack, gaps, learned))
     except Exception:  # the case still needs a person; the reason goes on it in plain words (tour G1)
         log.exception("the %s specialist could not brief case %s", pack["owner"], item_id)
-        return _record(conn, item, actor, {"missing": UNREACHED, **when})
+        # and it is asked again, sooner at first, until it answers (P5.32a)
+        tries = int((had or {}).get("tries") or 0) + 1
+        return _record(conn, item, actor, {"missing": UNREACHED, "tries": tries,
+                                           "retry_at": (now + retry.wait(tries)).isoformat(), **when})
     led = ledger.record(pack["owner"], answer)
     # what a tool it called said it can't say (a source not loaded) is kept on the case too (P6.6)
     _undetermined(conn, item, actor, [t["undetermined"] for t in answer.get("tools") or [] if t.get("undetermined")])
@@ -232,17 +241,43 @@ def briefed_types() -> set[str]:
             for t in ((yamlfiles.load(packs.SKILLS / path / packs.MANIFEST) or {}).get("briefs") or ())}
 
 
-def pending(conn, limit: int = 20) -> list[int]:
-    """Open cases of a type some pack briefs, with no brief and no recorded reason for none, oldest first."""
+def unreached(entry: dict | None) -> bool:
+    """A brief that is missing because its specialist could not be reached: it is asked for again (P5.32a)."""
+    return bool(entry) and "brief" not in entry and "could not be reached" in str(entry.get("missing") or "")
+
+
+def pending(conn, limit: int = 20, now: datetime | None = None) -> list[int]:
+    """Open cases of a type some pack briefs with no brief and no recorded reason for none, then those whose
+    specialist could not be reached once their next try is due (one kept before tries were, at once), oldest
+    first."""
     return [r["id"] for r in conn.execute(
-        "select i.id from work_item i where i.state = 'open' and i.type = any(%s) and not exists (select 1 "
-        "from work_event e where e.item_id = i.id and e.kind = 'agent_result' and e.element = %s) "
-        "order by i.created_at, i.id limit %s", (sorted(briefed_types()), STEP, limit))]
+        "select i.id from work_item i left join lateral (select e.data -> 'data' -> %(step)s as entry from work_event e "
+        "where e.item_id = i.id and e.kind = 'agent_result' and e.element = %(step)s order by e.id desc limit 1) b "
+        "on true where i.state = 'open' and i.type = any(%(types)s) and (b.entry is null or (not b.entry ? 'brief' "
+        "and b.entry ->> 'missing' like '%%could not be reached%%' "
+        "and coalesce((b.entry ->> 'retry_at')::timestamptz, '-infinity') <= %(now)s)) "
+        "order by i.created_at, i.id limit %(limit)s",
+        {"step": STEP, "types": sorted(briefed_types()), "now": now or datetime.now().astimezone(), "limit": limit})]
+
+
+def retry_now(conn, item_id: int, by: str, now: datetime | None = None) -> dict:
+    """Try again (P5.32a): a brief whose specialist could not be reached is asked for at the worker's next idle
+    moment. A case with a brief, or with another reason for none, keeps it."""
+    entry = latest(conn, item_id)
+    if not unreached(entry):
+        raise ValueError("this case's brief is not waiting to be tried again")
+    was = conn.execute("select actor from work_event where item_id = %s and kind = 'agent_result' and element = %s "
+                       "order by id desc limit 1", (item_id, STEP)).fetchone()
+    now = now or datetime.now().astimezone()
+    # kept as the specialist's, with who asked: History reads it as the brief still missing, once
+    _record(conn, {"id": item_id}, was["actor"], {**entry, "missing": UNREACHED, "retry_at": now.isoformat(),
+                                                   "asked_by": by})
+    return view(conn, item_id)
 
 
 def next_one(conn, ask=None, now: datetime | None = None) -> dict | None:
     """Write the oldest pending brief; None when no case needs one. A case another worker is briefing is skipped."""
-    for item_id in pending(conn):
+    for item_id in pending(conn, now=now):
         got = conn.execute("select pg_try_advisory_lock(hashtext('agent_brief'), %s::int) as ok", (item_id,)).fetchone()
         conn.commit()
         if not got["ok"]:
@@ -264,12 +299,12 @@ class VerdictRefused(PermissionError):
 
 
 def view(conn, item_id: int) -> dict:
-    item = conn.execute("select id, type, created_at from work_item where id = %s", (item_id,)).fetchone()
+    item = conn.execute("select id, type, state, created_at from work_item where id = %s", (item_id,)).fetchone()
     entry = latest(conn, item_id)
     v = conn.execute("select actor, at, data from work_event where item_id = %s and kind = %s order by id desc limit 1",
                      (item_id, VERDICT)).fetchone()
-    if entry and "could not be reached" in str(entry.get("missing")):  # kept with the error's text before tour G1
-        entry = {**entry, "missing": UNREACHED}
+    if unreached(entry):  # kept with the error's text before tour G1; asked again, which a person can do now
+        entry = {**entry, "missing": UNREACHED, "retrying": item["state"] == "open"}
     return {"expected": item["type"] in briefed_types() or entry is not None, "due": due(dict(item)).isoformat(),
             "entry": entry, "verdict": {"by": v["actor"], "at": v["at"].isoformat(), **v["data"]} if v else None}
 

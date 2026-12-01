@@ -1,6 +1,8 @@
 /** Words for people (#1072): the browser half of the display layer in `src/fuzer/core/wording.py`. Alarm kinds,
  * unit symbols, queue names and plurals read the same on every page, whatever spelling the record carries. */
 
+import { when, whenDay } from "./format";
+
 const LIMIT: Record<string, string> = { hihi: "high-high", hi: "high", lo: "low", lolo: "low-low" };
 const BASIS: Record<string, string> = { alarm: "alarm", iow: "IOW limit", learned: "learned normal range" };
 const KEYS: Record<string, string> = {
@@ -91,8 +93,9 @@ export const workKind = (type: string): string => workKinds[type] ?? cap(type.re
 
 // Sources whose key is not a word (#1383): "ptw" read "Ptw"; the demo's sample crew, the synthetic field operators a
 // demonstration facility runs (ops/sample_crew.py), read as a source name in lower case beside the kind.
-// The data steward's jobs raise work as "stewardship" (tour G, C8).
-const SOURCE_WORDS: Record<string, string> = { ptw: "Permit to work", "sample crew": "Demo crew", stewardship: "Data steward checks" };
+// The data steward's jobs raise work as "stewardship" (tour G, C8), and the SRE's upsets are Fuzer's own (tour H9).
+const SOURCE_WORDS: Record<string, string> = { ptw: "Permit to work", "sample crew": "Demo crew", stewardship: "Data steward checks",
+  sre: "Fuzer" };
 
 /** What raised an event, as words (#16): "alarm_performance" reads "Alarm performance", "agent:opportunity_scan" the
  * "Opportunity scan agent", and a person who raised it ("user:demo") by their name. Every row and finding that says
@@ -110,7 +113,9 @@ export function detectorName(source: string): string {
 /** Who did something, as a name: the demo sign-in reads "Demo account", the system "Fuzer". */
 export function person(who: string | null | undefined): string {
   if (!who) return "";
-  if (who === "system") return "Fuzer";
+  // the SRE is Fuzer's own loop watching the process data, not someone people deal with: "started by SRE agent" and
+  // "Reported 3 times by SRE" named an internal part (tour H9)
+  if (who === "system" || who === "agent:sre") return "Fuzer";
   // a machine actor reads as what it is (red team #16): "agent:opportunity_scan" is the "Opportunity scan agent", and
   // "agent:maintenance-integrity" the "Maintenance integrity agent" (its hyphen kept it raw, tour C8)
   const machine = /^(agent|detector):([a-z0-9_-]+)$/.exec(who);
@@ -118,13 +123,22 @@ export function person(who: string | null | undefined): string {
   return who.replace(DEMO_ACTOR, "Demo account").replace(ACCOUNT_ACTOR, accountName);
 }
 
-/** Text a record carries, in people's words: alarm keys, queue roles and unit spellings. Text with none comes back
- * unchanged. */
+// A date or a plant time written into text ("tripped 2026-11-27 04:45", "due 2026-12-14"), never one inside an id,
+// a path or a record's key ("10-V-2004@2026-11-30"), nor an instant with an offset (tour H, H9)
+const ISO_DATE = /(?<![\w@/=.:-])(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2})(?::\d{2})?)?(?!\w|[:.-]\d|\+\d)/g;
+
+/** A date written into text as the app shows dates: "2026-11-27 04:45" reads "Nov 27, 4:45 AM", "2026-12-14"
+ * "Dec 14", with the year only when it is not this year. */
+export const dates = (text: string): string =>
+  text.replace(ISO_DATE, (_, day: string, time?: string) => (time ? when(`${day}T${time}`).replace(/ plant time$/, "") : whenDay(day)));
+
+/** Text a record carries, in people's words: alarm keys, queue roles, unit spellings and written dates. Text with
+ * none comes back unchanged. */
 export function say(text: string): string;
 export function say(text: string | null | undefined): string | null | undefined;
 export function say(text: string | null | undefined) {
   if (!text) return text;
-  return units(text
+  return units(dates(text)
     .replace(KEY, (_, k: string) => lowerFirst(alarm(k)))
     .replace(ROLE, (_, r: string, q?: string) => (q ? queue(r) : queue(r).replace(/ queue$/, "")))
     .replace(SNAKE_QUEUE, (_, r: string) => queue(r))

@@ -196,7 +196,7 @@ export function CasePage({ id, demo = false, closing = false }: { id: number; de
       </div>
       {/* a steward's question shows the message it asks about, once, with its own picker (tour G, G16): its case's
           event is the question, not a message case, so Change the entity here could only fail */}
-      {message && !(asks && !demo) && <CaseMessage m={message} matched={matchedBy(it.sources, it.subjects)} person={person}
+      {message && !(asks && !demo) && <CaseMessage m={message} matched={matchedBy(it.sources, it.subjects)} subjects={it.subjects} person={person}
         exceptionId={!closed && !demo && typeof raised.exception_id === "number" ? raised.exception_id : null}
         onChanged={(now) => { if (now) setAbout(now.subjects.join(",")); showNow(now); }} />}
       {/* The decision first (#1071): who has it, what it waits on, how late, and the one next action, above the
@@ -247,8 +247,8 @@ const matchedBy = (sources: CaseSource[] | undefined, subjects: string[]): React
 
 /** The message a case was opened from, first on the case (P5.26a): "Radio call · GGCP CRO · Nov 23, 6:52 AM", then
  * everything it said. The title above it is a short summary. */
-function CaseMessage({ m, matched, person, exceptionId, onChanged }: {
-  m: MessageSaid; matched: ReactNode; person: string;
+function CaseMessage({ m, matched, person, exceptionId, onChanged, subjects }: {
+  m: MessageSaid; matched: ReactNode; person: string; subjects: string[];
   /** The open message case's event, where its entities can be changed (a wrong match, #1382); null when they can't. */
   exceptionId: number | null; onChanged: (now: CaseNow | null) => void;
 }) {
@@ -261,7 +261,7 @@ function CaseMessage({ m, matched, person, exceptionId, onChanged }: {
     <p>{say(m.text)}</p>
     {matched && <Text as="p" small muted>{matched}</Text>}
     {exceptionId != null && operate && person && <MatchRef key={changes} value="" label="Change the entity"
-      canRemember={false} kinds={["work"]} multiple busy={!!a.busy} onPick={(_, __, all) => a.run("Changing the entity…",
+      canRemember={false} kinds={["work"]} multiple current={subjects} busy={!!a.busy} onPick={(_, __, all) => a.run("Changing the entity…",
         () => api.changeMessageEntities(exceptionId, person, all),
         (r) => { setChanges((n) => n + 1); onChanged(r.item); })} />}
     <ActionStatus busy={a.busy} error={a.error} />

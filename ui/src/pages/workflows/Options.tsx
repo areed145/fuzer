@@ -1,7 +1,7 @@
 /** Options with consequences (P5.20, #1251): the realistic choices for a piece of field work side by side, each with
  * when it would be done, the production deferred until then, the risk of waiting and whether it is ready, one of them
  * recommended with its reason. The recommended one is one tap; any choice takes an optional why, kept on the case. */
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api, type CaseNow, type CaseOption, type CaseOptions } from "../../api";
 import { estimate, money, twoFigures, when } from "../../format";
 import { Status, notifyChanged, useAction, useAsync } from "../../lib";
@@ -156,10 +156,11 @@ function Option({ opt, d, readOnly, busy, open, anyOpen, onOpen, onChoose, statu
       {rec && d.reason && <div className="case-option-why">{say(d.reason)}</div>}
       {!readOnly && <div className="case-option-act">
         {/* while Choose who is open, the one tap would send past the person picked in it (tour G5): only the form sends */}
-        {oneTap
-          ? !open && <Button variant={anyOpen ? "secondary" : "primary"} disabled={busy} onClick={() => onChoose({})}>{VERB[opt.key]}</Button>
-          : <Button variant="secondary" disabled={busy} aria-expanded={open} onClick={onOpen}>{VERB[opt.key]}…</Button>}
-        {oneTap && opt.key === "dispatch" && <Button variant="ghost" disabled={busy} aria-expanded={open} onClick={onOpen}>Choose who…</Button>}
+        {oneTap && !open && <Button variant={anyOpen ? "secondary" : "primary"} disabled={busy} onClick={() => onChoose({})}>{VERB[opt.key]}</Button>}
+        {/* a dispatch's form is Choose who… on every case, recommended or not (tour H13: "Dispatch now…" on some) */}
+        {opt.key === "dispatch"
+          ? <Button variant={oneTap ? "ghost" : "secondary"} disabled={busy} aria-expanded={open} onClick={onOpen}>Choose who…</Button>
+          : !oneTap && <Button variant="secondary" disabled={busy} aria-expanded={open} onClick={onOpen}>{VERB[opt.key]}…</Button>}
       </div>}
       {open && !readOnly && <ChoiceForm opt={opt} busy={busy} onChoose={onChoose} />}
       {status}
@@ -175,13 +176,17 @@ function ChoiceForm({ opt, busy, onChoose }: {
 }) {
   const people = useAsync(() => opt.key === "dispatch" ? api.workPeople() : Promise.resolve([]), [opt.key]);
   const [to, setTo] = useState("");
-  const [ask, setAsk] = useState("");
+  // what the field will be asked if nothing is written, there to edit (tour H13: it started empty)
+  const [ask, setAsk] = useState(opt.ask ?? "");
   const [due, setDue] = useState("");
   const [priority, setPriority] = useState("");
   const [reason, setReason] = useState("");
   const field = (people.data ?? []).filter((p) => onTheTeam(p) && p.roles.includes("operator"));
+  // opened, it is brought into view down to its button: on a desk that sat below the fold (tour H13)
+  const form = useRef<HTMLDivElement>(null);
+  useEffect(() => { form.current?.scrollIntoView?.({ block: "nearest" }); }, []);
   return (
-    <div className="case-option-form">
+    <div className="case-option-form" ref={form}>
       {opt.key === "dispatch" && <>
         <Field label="Send to" width="full"><Select width="full" value={to} onChange={(e) => setTo(e.target.value)}>
           <option value="">{queue("operator")}, whoever is free</option>

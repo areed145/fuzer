@@ -216,7 +216,7 @@ def test_an_upset_on_producing_wells_is_valued_by_the_production_it_defers(conn,
     p = s["components"]["production"]
     assert p["status"] == "ok" and p["days"] == cfg["days"] and s["value_usd"] > 0
     assert p["oil_bbld"] == round(rate["oil_bbld"] * cfg["rate_at_risk_share"], 1)
-    assert "producing well(s) it reaches" in p["sources"]["oil_bbld"]
+    assert "producing well" in p["sources"]["oil_bbld"]
 
     recovered = {**up, "end": datetime(2024, 11, 5, 9)}
     monkeypatch.setattr(sre_handoff, "repeats", lambda c, u: 1)  # once: no rate at stake, as before

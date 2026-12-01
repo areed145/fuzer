@@ -67,7 +67,8 @@ def test_a_note_is_written_from_the_panels_and_kept_for_its_period(okan_db):
     lists = [p for p in facts["panels"] if p["type"] == "cases"]
     assert lists and all(re.fullmatch(r"\d+ of \d+ shown", p["result"]["shown"]) for p in lists), lists
     assert all("total" not in p["result"] for p in lists)
-    assert "6 of 41 shown" in rs.SYSTEM
+    # its rows are never counted (tour G/H, G18): "6 of 117 shown are overdue" read beside My work's 48 overdue
+    assert "never count its rows" in rs.SYSTEM
     fake = FakeNote()
     assert rs.latest(conn, "work", None, "7d", DAY) is None
     out = rs.write(conn, pack, "work", None, "7d", DAY, "user:test", client=fake)
@@ -124,6 +125,25 @@ def test_a_measure_key_reads_as_its_label():
     label = rs.metrics.registry()["work.backlog"].label
     assert out["headline"] == f"{label} is high" and "work.backlog" not in out["points"][0]["text"]
     assert "e.g." in out["points"][0]["text"] and out["labels"] == {"work.backlog": label}
+
+
+def test_an_amount_in_the_note_reads_as_money_and_is_kept_as_the_facts_give_it():
+    """P5.32a, tour H10: "planned cost of 55193.5 USD (previously 50463.0 USD)" reads as every page says money; the
+    checks still read the number the facts give."""
+    from fuzer.core.pack import load_pack
+
+    note = {"headline": "Planned cost up", "points": [
+        {"text": "A planned cost of 55193.5 USD (previously 50,463.0 USD), -12.5 USD on the PM.", "cites": ["case:3"]}]}
+    out = rs.worded(note, load_pack("okan"))
+    assert out["points"][0]["text"] == "A planned cost of $55,194 (previously $50,463), -$12.50 on the PM."
+    assert rs.worded(note, load_pack("okan"), money=False)["points"][0]["text"] == note["points"][0]["text"]
+
+
+def test_a_note_that_counts_a_lists_first_rows_is_stale():
+    """Tour G/H, G18: the daily report's note said "6 of 117 shown are overdue" while My work said 48 overdue: the
+    list's first rows counted as if they were the list. A kept note that does is written again, never shown."""
+    assert rs.SHARE.search("6 of 117 shown are overdue") and rs.SHARE.search("all of the twelve shown")
+    assert not rs.SHARE.search("Oil produced was 46,997 bbl, shown against 46,985 bbl")
 
 
 def test_the_note_talks_about_the_stats_it_cites_or_whose_value_it_says():

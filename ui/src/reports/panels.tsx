@@ -7,7 +7,7 @@ import { Sparkline, onTarget, show } from "../analytics/Metric";
 import { PlotlyChart } from "../analytics/PlotlyChart";
 import { count, quantity, whenDay } from "../format";
 import { usePerson } from "../identityStore";
-import { Status, useAsync } from "../lib";
+import { Status, useAsync, usePhoneFirst } from "../lib";
 import { BoardCard } from "../pages/WorkList";
 import { TrendChart, isCompact } from "../trends/TrendChart";
 import { Card, Empty, ErrorText, Table, Text } from "../ui";
@@ -21,6 +21,9 @@ import type {
 
 /** A link the server gives as an app path ("/list?stage=dispatch") as the page's own link. */
 export const appLink = (path: string) => `#${path}`;
+
+/** Rows a table or cases panel shows on a phone before Show all (tour H, H16: the daily report was 10.3 screens). */
+const PHONE_ROWS = 3;
 
 /** One panel's result for the report's scope, window and day. */
 export function usePanel<T extends PanelResult>({ report, panel, scope, window, at, draft }: PanelProps) {
@@ -94,16 +97,18 @@ function TablePanel(props: PanelProps) {
   const d = r.data;
   // the column heading names the measure, so a cell is the number alone
   const cell = (v: string | number | null) => (v == null ? "–" : typeof v === "number" ? quantity(v) : v);
+  const { shown, more } = usePhoneFirst(d?.rows ?? [], PHONE_ROWS, "rows");
   return <PanelFrame title={props.panel.title ?? d?.title ?? ""} result={d} loading={r}>
     {d && (d.rows.length ? <Table density="compact" aria-label={props.panel.title ?? d.title}>
       <thead><tr>{d.columns.map((c) => <th key={c.key} className={c.align === "end" ? "num" : undefined}>{c.label}</th>)}</tr></thead>
-      <tbody>{d.rows.map((row) => <tr key={row.key}>{d.columns.map((c, i) => {
+      <tbody>{shown.map((row) => <tr key={row.key}>{d.columns.map((c, i) => {
         const v = cell(row.cells[c.key]);
         return <td key={c.key} className={c.align === "end" ? "num" : undefined}>
           {i === 0 && row.href ? <a href={appLink(row.href)}>{v}</a> : v}</td>;
       })}</tr>)}</tbody>
     </Table> : !d.unknown && <Empty>Nothing to show for this scope and window.</Empty>)}
-    {d && d.total > d.rows.length && <Text as="div" small muted>{d.rows.length} of {count(d.total)}</Text>}
+    {more}
+    {d && !more && d.total > d.rows.length && <Text as="div" small muted>{d.rows.length} of {count(d.total)}</Text>}
   </PanelFrame>;
 }
 
@@ -111,7 +116,8 @@ function CasesPanel(props: PanelProps) {
   const r = usePanel<CasesResult>(props);
   const [person] = usePerson();
   const d = r.data;
-  const rows = (d?.cases ?? []) as unknown as WorkListRow[];
+  const all = (d?.cases ?? []) as unknown as WorkListRow[];
+  const { shown: rows, more } = usePhoneFirst(all, PHONE_ROWS, "cases");
   const list = d?.href ? appLink(d.href) : null;
   // the count is for the report's scope, not the whole of Work: said with it so it isn't read as Work's number
   return <PanelFrame title={props.panel.title ?? d?.title ?? ""} result={d} loading={r}
@@ -121,7 +127,7 @@ function CasesPanel(props: PanelProps) {
       ? <div className="report-case-cards">{rows.map((row) => <BoardCard key={row.uid} r={row} person={person || null}
         onChange={r.reload} />)}</div>
       : <Empty>None.</Empty>)}
-    {d && list && d.total > rows.length && <a href={list}>All {count(d.total)} in Work</a>}
+    {d && list && d.total > rows.length ? <a href={list}>All {count(d.total)} in Work</a> : more}
   </PanelFrame>;
 }
 

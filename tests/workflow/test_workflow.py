@@ -1,6 +1,7 @@
 """Work engine (#97): the BPMN subset, behaviour against SpiffWorkflow, guardrails, the worker, timers,
 messages, publish checks, the API and listing speed."""
 
+import json
 import os
 import tempfile
 import time
@@ -544,7 +545,7 @@ def test_failing_agent_retries_then_goes_to_a_person(conn):
     engine.complete(conn, task(conn, out["item_id"], "assess")["id"], "alice", {"score": 1, "kind": "x"})
 
     def broken(call):
-        raise RuntimeError("model overloaded")
+        raise KeyError("draft")
 
     now = engine.utcnow()
     for attempt in range(3):
@@ -552,12 +553,97 @@ def test_failing_agent_retries_then_goes_to_a_person(conn):
         res = worker.run_once(conn, {"troubleshooter": broken}, "w", now=now)
         assert res["task_id"]
     t = task(conn, out["item_id"], "low")
-    assert t["kind"] == "user" and t["role"] == "engineer" and "model overloaded" in t["error"]
+    # the step keeps one plain line; the error is the server log's (P5.32a)
+    assert t["kind"] == "user" and t["role"] == "engineer" and t["error"] == "the agent could not finish it"
     assert len(events(conn, out["item_id"], "agent_failed")) == 2
-    assert "failed 3 times" in events(conn, out["item_id"], "handed_off")[-1]["data"]["reason"]
+    assert events(conn, out["item_id"], "handed_off")[-1]["data"]["reason"] == "the agent failed 3 times"
     assert worker.run_once(conn, {"troubleshooter": broken}, "w", now=now + timedelta(hours=1)) is None
     engine.complete(conn, t["id"], "alice", {"done_by_hand": True})
     assert engine.item(conn, out["item_id"])["outcome"] == "end_low"
+
+
+class _Unauthorized(Exception):
+    """What a provider's SDK raises for a refused key: a status code on the error (anthropic.AuthenticationError)."""
+    status_code = 401
+
+
+def test_an_agent_step_the_model_could_not_reach_retries_until_it_answers_and_a_person_can_try_again(conn):
+    """P5.32a (tour H1): the daily report's draft failed three times on a bad key, went to the ops lead with the raw
+    401, and was never tried again once the key worked. Now it stays with its agent, waits longer each time (at most
+    30 min), reads plain, and runs again now on Try again."""
+    from fuzer.workflow import retry
+
+    quiet(conn)
+    publish_file(conn, (BPMN_DIR / "exclusive.bpmn").read_text())
+    out = engine.start(conn, "t_exclusive", {}, "alice")
+    item = out["item_id"]
+    engine.complete(conn, task(conn, item, "assess")["id"], "alice", {"score": 1, "kind": "x"})
+
+    def refused(call):
+        raise _Unauthorized("Error code: 401 - {'type': 'error', 'error': {'type': 'authentication_error', "
+                            "'message': 'invalid x-api-key'}, 'request_id': 'req_011Cha'}")
+
+    now = engine.utcnow()
+    waits = []
+    for _ in range(8):
+        now += timedelta(hours=1)
+        res = worker.run_once(conn, {"troubleshooter": refused}, "srv-dbmklh:1806", now=now)
+        waits.append(res["retry_at"] - now)
+    assert waits[0] == timedelta(minutes=1) and waits[-1] == retry.CAP  # 1, 2, 4 ... min, then every 30 min
+    t = task(conn, item, "low")
+    assert t["kind"] == "agent" and t["error"] == retry.UNREACHED  # never given up on, never the raw error
+    shown = engine.item(conn, item)
+    text = str(shown["events"]) + str([s["error"] for p in shown["processes"] for s in p["open"]])
+    for raw in ("401", "x-api-key", "req_011", "srv-dbmklh", "AuthenticationError", "'worker'"):
+        assert raw not in text, raw
+    view = engine.task(conn, t["id"])["task"]
+    assert view["error"] == retry.UNREACHED and view["retry_agent"] == "troubleshooter" and view["run_after"] > now
+
+    # Try again runs it at once, and with the key working it finishes
+    engine.retry_agent(conn, t["id"], "alice", now=now)
+    assert events(conn, item, "retried")[-1]["actor"] == "alice"
+    assert worker.run_once(conn, {"troubleshooter": lambda call: {"low": {"answer": "ok"}}}, "w", now=now)["task_id"]
+    assert engine.item(conn, item)["outcome"] == "end_low"
+
+
+def test_a_step_given_to_a_person_while_the_model_was_unreachable_goes_back_to_its_agent(conn):
+    """P5.32a: a step handed to a person before this rule, with the 401 kept on it, goes back to its agent on the
+    worker's sweep and reads plain meanwhile; one a person has taken, or that failed for another reason, stays."""
+    quiet(conn)
+    publish_file(conn, (BPMN_DIR / "exclusive.bpmn").read_text())
+    starts = []
+    for _ in range(3):
+        out = engine.start(conn, "t_exclusive", {}, "alice")
+        engine.complete(conn, task(conn, out["item_id"], "assess")["id"], "alice", {"score": 1, "kind": "x"})
+        starts.append(out["item_id"])
+    raw = ("AuthenticationError: Error code: 401 - {'type': 'error', 'error': {'type': 'authentication_error', "
+           "'message': 'invalid x-api-key'}, 'request_id': 'req_011ChaaWkXyNDq7Z7wnMNEWA'}")
+    old, taken, other = (task(conn, i, "low") for i in starts)
+    for t, error in ((old, raw), (taken, raw), (other, "KeyError: 'draft'")):
+        with conn.transaction():  # as the engine kept it before: a person's step with the error and its reason
+            conn.execute("update work_token set kind = 'user', role = 'engineer', error = %s where id = %s",
+                         (error, t["id"]))
+            conn.execute("insert into work_event (item_id, process_id, token_id, kind, actor, element, data) values "
+                         "(%s, %s, %s, 'handed_off', 'agent:troubleshooter', 'low', %s)",
+                         (t["item_id"], t["process_id"], t["id"],
+                          json.dumps({"from": "agent:troubleshooter", "to": "role:engineer",
+                                      "reason": f"agent troubleshooter failed 3 times; last error: {error}"})))
+    engine.claim(conn, taken["id"], "bob")
+    shown = engine.item(conn, starts[0])
+    reason = [e for e in shown["events"] if e["kind"] == "handed_off"][-1]["data"]["reason"]
+    assert reason == "the agent failed 3 times"
+    assert engine.task(conn, old["id"])["task"]["error"] == "the model could not be reached"
+    assert engine.task(conn, other["id"])["task"]["error"] == "the agent could not finish it"
+    assert "401" not in str(engine.my_work(conn, "carol", roles=["engineer"]))
+
+    assert engine.requeue_unreached(conn) == 1
+    assert task(conn, starts[0], "low")["kind"] == "agent" and task(conn, starts[0], "low")["error"] is None
+    assert task(conn, starts[1], "low")["assignee"] == "bob" and task(conn, starts[2], "low")["kind"] == "user"
+    # a person's step that failed for another reason can still be given back to its agent by Try again
+    engine.retry_agent(conn, other["id"], "carol")
+    assert task(conn, starts[2], "low")["kind"] == "agent"
+    with pytest.raises(engine.WorkError):
+        engine.retry_agent(conn, taken["id"], "carol")
 
 
 def test_agent_step_with_no_worker_goes_to_a_person_with_the_reason(conn):

@@ -852,7 +852,7 @@ def watch(conn, until: str | None = None, by: str = "agent:rotating_screen", wat
             items=(fact("Status", {"act": "needs action", "watch": "to watch"}[m["status"]]),
                    fact("Flagged for", ", ".join(words)), fact("Recommended first", (recs or [None])[0]),
                    fact("Also recommended", "; ".join(recs[1:])), at("Screened at", s["at"]),
-                   fact("Not checked", ", ".join(m["unknown"])), fact("Remaining life", life.get("remaining_life")),
+                   fact("Not checked", ", ".join(c.replace("_", " ") for c in m["unknown"])), fact("Remaining life", life.get("remaining_life")),
                    fact("Next window", life.get("next_window")), fact("Makes the window", life.get("makes_the_window"))))
         try:
             r = raise_exception(conn, HEALTH_TYPE, m["machine"], title, by, source="rotating_screen", refs=[m["id"]],

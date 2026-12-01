@@ -340,6 +340,29 @@ def test_auto_assign_with_nothing_to_assign_says_so_and_makes_no_case(c):
     assert replan.ASSIGN_DAYS == 84
 
 
+def test_auto_assign_with_no_crew_for_the_job_left_says_so_and_makes_no_case(c):
+    """Tour H, H6: with every crewable job booked, Auto-assign made case 1755 "Crews for 0 of 1 field job". A field job
+    no crew can take is not something to assign: it says so, with why, and makes no case."""
+    from fuzer.core import work
+
+    work.add_person(c, "pat", ["maintenance_planner"], "test")
+    c.execute("insert into plan_item (kind, title, source, start_at, end_at, status, created_by, updated_by) values "
+              "('painting', 'Paint the flare stack', 'manual', '2020-03-02', '2020-03-03', 'scheduled', 'test', 'test')")
+    c.commit()
+    before = c.execute("select count(*) as n from plan_change").fetchone()["n"]
+    try:
+        with pytest.raises(PlanError, match="^Nothing to assign: no crew can take the field jobs left with none from "
+                                            "Mon 02 Mar to Wed 04 Mar \\(Paint the flare stack: no crew's work center "
+                                            "or work matches: pick one\\)$"):
+            replan.auto_assign(c, "pat", "2020-03-02", "2020-03-04")
+        c.rollback()
+        assert c.execute("select count(*) as n from plan_change").fetchone()["n"] == before
+    finally:
+        c.rollback()
+        c.execute("delete from plan_item where title = 'Paint the flare stack'")
+        c.commit()
+
+
 def _the_agent_change_lists_its_steps_and_what_it_changed_and_revert_puts_it_back(c, p, was):
     """P5.23c: the auto-assign plan change lists each thing done to it, when and by whom (Fuzer proposing, the
     planner's picks, the approval), and what approving changed: each booking and each job's status. Revert puts those
@@ -369,6 +392,8 @@ def _the_agent_change_lists_its_steps_and_what_it_changed_and_revert_puts_it_bac
     # the case's header says it was reverted, not "approved … booked" (tour G, G11), and names no account id
     outcome = c.execute("select outcome from work_item where id = %s", (r["case"],)).fetchone()["outcome"]
     assert outcome == f"reverted: {len(p['changed'])} changes put back"
+    # and so does its Close-out card, not "approved: N jobs booked" (tour H, G11)
+    assert disposition.get(c, r["case"])["note"] == outcome
     assert not c.execute("select 1 from plan_demand where item_id = any(%s)", (list(was),)).fetchone()
     assert {r["id"]: r["status"] for r in c.execute("select id, status from plan_item where id = any(%s)",
                                                     (list(was),))} == was

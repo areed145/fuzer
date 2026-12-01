@@ -260,11 +260,25 @@ def gas_lift(conn, well: str, breakeven: float = 0.09, min_gain: float = 6.0, un
 # ---- equipment against its OEM curve --------------------------------------------------------------
 
 def window_of(conn, days: int, until: str | None = None) -> tuple[datetime, datetime]:
-    """The `days` up to `until`, else to the end of the data's today (operations.as_of)."""
+    """The `days` up to `until`, else to the end of the data's today (operations.as_of). Detectors read the whole
+    day; what is shown to a person or an agent as evidence stops at now (`until_now`, via signals.window)."""
     from ..graph import operations
 
     end = datetime.fromisoformat(until) if until else datetime.fromisoformat(operations.as_of(conn)) + timedelta(days=1)
     return end - timedelta(days=days), end
+
+
+def until_now(conn, end: datetime) -> datetime:
+    """A window's end, no later than now on the plant's clock while the data's today is the plant's today: a
+    synthetic historian has values for tomorrow, and a diagnosis read a valve "at 0% since" the next morning (tour H,
+    H11). Data whose today is another day (history, a replay rolled past the clock) keeps its own time."""
+    from ..core import clock
+    from ..graph import operations
+
+    if operations.as_of(conn) != clock.today().isoformat():
+        return end
+    now = clock.now()
+    return min(end, clock.aware(now) if end.tzinfo else now)
 
 
 def read(points: dict[str, dict], start: datetime, end: datetime, step: int, src=None) -> dict[str, dict[str, float]]:

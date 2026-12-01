@@ -14,7 +14,8 @@ const load = (file, require) => {
   runInNewContext(code, { exports: out, require });
   return out;
 };
-const wording = load("wording.ts");
+const format = load("format.ts");
+const wording = load("wording.ts", () => format);
 const exportsObject = load("entityRefs.ts", () => wording);
 const { linkCitations, idsIn, display, commonName, TOKEN } = exportsObject;
 
@@ -61,11 +62,11 @@ test("a name must be whole words", () => {
 });
 
 test("with no name in front, a citation becomes a short labeled link", () => {
-  assert.equal(link(`7,619 Sm3 [${DAY}]`), `7,619 Sm3 ([Daily report 2025-12-30](${DAY}))`);
+  assert.equal(link(`7,619 Sm3 [${DAY}]`), `7,619 Sm3 ([Daily report Dec 30, 2025](${DAY}))`);
 });
 
 test("several ids in one bracket each keep a link", () => {
-  assert.equal(link(`down 46 Sm3 [${DAY}, ${WELL}]`), `down 46 Sm3 ([Daily report 2025-12-30](${DAY}), [OK-J09-04](${WELL}))`);
+  assert.equal(link(`down 46 Sm3 [${DAY}, ${WELL}]`), `down 46 Sm3 ([Daily report Dec 30, 2025](${DAY}), [OK-J09-04](${WELL}))`);
 });
 
 test("a citation of nothing we know stays visible", () => {
@@ -110,4 +111,11 @@ test("a common name is the description, without a source code in front, unless i
   assert.equal(commonName("OK-J01-05", "Well OK-J01-05 (GL oil producer)"), null);
   assert.equal(commonName("X", null), null);
   assert.equal(commonName("X", "a".repeat(60)), null);
+});
+
+test("a record labelled by its day reads as people say the day (tour H, H9)", () => {
+  const INC = "fz-incident-0123456789ab", PD = "fz-production_day-0123456789ab";
+  const known = { [INC]: { label: "10-V-2004@2025-11-30", description: null }, [PD]: { label: "2025-11-30", description: null } };
+  assert.equal(display(INC, known), "10-V-2004, Nov 30, 2025");
+  assert.equal(display(PD, known), "Nov 30, 2025");
 });

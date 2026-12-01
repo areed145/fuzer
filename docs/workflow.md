@@ -239,8 +239,8 @@ role's queue with the role's SLA and escalation (#509); the rest wait for the IO
   a high risk; escalate when it should go now and can't, or nothing when that escalation would come back to the
   reader (the reason says to clear the blocker, then dispatch). A message case that only says what happened and that
   it is over ("closed again at 09:10") has no options: close it out. What is not known is named. The recommended option is one
-  tap (a dispatch goes to the operator queue, or **Choose who…** for a person, what to do, when it is wanted back and a
-  priority; while that form is open its own Dispatch now is the only one, and a person picked there is not logged
+  tap (a dispatch goes to the operator queue, or **Choose who…**, on every case, for a person, what to do (it starts with
+  what the field will be asked), when it is wanted back and a priority; while that form is open its own Dispatch now is the only one, and a person picked there is not logged
   "as recommended"); any choice takes one optional why, and nothing holds the button back, a dispatch that is not ready included
   (`POST /exceptions/{id}/options/choose`). Once the field reports it done the options go and the case leads with Close out. The dispatch carries what to check or do
   to the field job (when the IOC writes nothing, the message a message case came from, word for word, else "Go and
@@ -252,9 +252,12 @@ role's queue with the role's SLA and escalation (#509); the rest wait for the IO
   shows how often the recommendation was taken (`GET /options/acceptance`).
 - **Dispatch.** The IOC sends an exception to a person, with what to check or do. Its case (or the case's open
   person step) goes to them, and the instruction travels with it. A message reporting a hazard to people (gas, H2S,
-  fire, smoke) opens High priority and due within the hour, and sent to the field it stays due within the hour, so
-  nobody taking it escalates it. Until it is sent it leads the IOC's My work, above even an escalated row
-  (`waiting_on_you.safety` on `GET /work/counts`), as well as counting under To dispatch. A report added with **Add to that job** is part of what the field is asked
+  fire, smoke) opens High priority and due an hour from its report, and every later step keeps that hour: the
+  dispatch, the take and the IOC's close once the field is back (`messages.hold_hour`; the work tick holds every open
+  one to it, `messages.hold_hours`, so one reported earlier is held too). Past the hour its step is overdue and
+  escalates, staying in its own queue, and it leads the ops lead's My work wherever it waits. The field's queue marks
+  it High, and its Options say it is done by the hour with a high risk of waiting. Until it is sent it leads the IOC's
+  My work, ahead of every other case waiting to be dispatched (`waiting_on_you.first` on `GET /work/counts`). A report added with **Add to that job** is part of what the field is asked
   ("Also reported: …").
 - **Someone else holds it.** A case whose step another person holds says so with **Take it over**, and Close out
   waits until it is taken; Send to someone else says under its Send why it can't.
@@ -326,6 +329,15 @@ role's queue with the role's SLA and escalation (#509); the rest wait for the IO
   If nobody takes it over and no worker picks it up within `work.agent_fallback_minutes` (30 by default), the
   work tick hands it to the step's `fuzer:fallbackRole` queue (or the process owner's) with the reason on the case
   history, so it never waits silently. The case says when that will happen. Set the minutes to 0 to wait forever.
+- **Agent work that failed retries on its own** (P5.32a, `workflow/retry.py`). An agent step that fails because the
+  model could not be reached (a bad or expired key, an outage, a rate limit) stays with its agent and is tried again,
+  after 1 minute and then doubling to every 30 minutes at most, until the model answers. A step that fails for any
+  other reason is tried three times and then goes to a person. Every few minutes the agent worker puts back with its
+  agent any step that was given to a person because the model could not be reached and that nobody has taken, so
+  work that failed while a key was bad recovers once it works. The case says "Draft report failed, retrying" with
+  **Try again**, which runs it now (or gives a person's step back to the agent that failed it); a specialist brief
+  that could not be written says "Brief failed, retrying" with the same button. A page never shows the error, its
+  status code or request id, which worker ran the step or which try it was: those are in the server log.
 - **SAP notifications done in the field** close with their case and are held, not raised again, while SAP shows the
   status they had when the field closed them.
 - **Close-out goes back to the source** (#466, `ops/closeout.py`). When the field reports *done* or *could not do*

@@ -1,4 +1,4 @@
-import { getCsrf, getProject, switchProject } from "../authState";
+import { getCsrf, getProject, sessionChecked, switchProject } from "../authState";
 import { scheduleRequest } from "../requestQueue";
 import { lost, reached } from "../signal";
 import { inPack, keepAnswer, keptAnswer } from "../fieldPack";
@@ -79,10 +79,12 @@ export async function request<T>(method: string, path: string, params?: Params, 
   const deadline = readOnly ? (inPack(url) ? KEPT_READ_DEADLINE_MS : READ_DEADLINE_MS)
     : carriesClientId(body) ? KEPT_WRITE_DEADLINE_MS : undefined;
   const run = async (): Promise<T> => {
+    if (!readOnly) await sessionChecked();
+    const token = readOnly ? csrf : getCsrf();
     const send = () => reach(url, {
       method,
       headers: { ...(body ? { "Content-Type": "application/json" } : {}),
-        ...(csrf ? { "X-Fuzer-CSRF": csrf } : {}),
+        ...(token ? { "X-Fuzer-CSRF": token } : {}),
         ...(project ? { "X-Fuzer-Project": project } : {}) },
       body: body ? JSON.stringify(body) : undefined,
     }, deadline);

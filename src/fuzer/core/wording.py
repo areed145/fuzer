@@ -8,8 +8,9 @@ failure code reads the same everywhere.
 - `plural(n, word)`: "1 detection", "7 detections".
 - `money(v)`: an amount the one way it is shown, `5540400` "$5,540,400", `12.5` "$12.50"; never "k" or "M".
 - `failure_mode(code)`: an ISO 14224 failure-mode code as its word, `VIB` "Vibration".
+- `dates(text)`: dates written into text as the pages show them, "2026-11-27 04:45" "Nov 27, 4:45 AM".
 - `say(text)`: all of the above on text already written, for titles stored before this layer existed: it rewrites
-  alarm keys, units and queue roles, and the old upset and incident title shapes.
+  alarm keys, units, queue roles and written dates, and the old upset and incident title shapes.
 """
 
 import re
@@ -103,7 +104,8 @@ def escalation(step: str, sla: str | None, due_utc: str, holder: str, to_role: s
 
 # Sources whose key is not a word (#1383), as `detectorName` in ui/src/wording.ts reads them: "ptw" read "Ptw", and the
 # demo's sample crew (ops/sample_crew.py) reads by its glossary name.
-_SOURCE_WORDS = {"ptw": "Permit to work", "sample crew": "Demo crew", "stewardship": "Data steward checks"}
+_SOURCE_WORDS = {"ptw": "Permit to work", "sample crew": "Demo crew", "stewardship": "Data steward checks",
+                 "sre": "Fuzer"}  # the SRE's upsets are Fuzer's own: "Reported 3 times by SRE" (tour H9)
 
 
 def source(name: str | None) -> str:
@@ -183,6 +185,38 @@ _SAMPLE_CREW = re.compile(r"\bfrom sample crew\b")
 _KEYS_FROM = re.compile(r"\((?P<kind>[a-z][a-z ]*) from (?P<src>[a-z0-9]+(?:_[a-z0-9]+)*), (?P<state>[a-z ]+)\)")
 
 
+# A date or a plant time written into text ("tripped 2026-11-27 04:45", "due 2026-12-14"), never one inside an id, a
+# path or a record's key ("10-V-2004@2026-11-30"), nor an instant with an offset (tour H, H9); as `dates` in
+# ui/src/wording.ts reads it
+_ISO_DATE = re.compile(r"(?<![\w@/=.:-])(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::\d{2})?)?"
+                       r"(?!\w|[:.-]\d|\+\d)")
+
+
+def dates(text: str) -> str:
+    """Dates written into text as the app shows them (`when` in ui/src/format.ts): "2026-11-27 04:45" reads "Nov 27,
+    4:45 AM", "2026-12-14" "Dec 14", with the year only when it is not this year. Times stay as written: they are the
+    plant's clock."""
+    from datetime import date
+
+    from .clock import today
+
+    this = today().year
+
+    def sub(m):
+        try:
+            d = date(int(m[1]), int(m[2]), int(m[3]))
+        except ValueError:
+            return m[0]
+        out = f"{d:%b} {d.day}" + (f", {d.year}" if d.year != this else "")
+        if m[4] is None:
+            return out
+        h, minute = int(m[4]), m[5]
+        if h > 23 or int(minute) > 59:
+            return m[0]
+        return f"{out}, {h % 12 or 12}:{minute} {'AM' if h < 12 else 'PM'}"
+    return _ISO_DATE.sub(sub, text)
+
+
 def clip(text: str, n: int = 120) -> str:
     """Text on one line, cut at a word to `n` characters with an ellipsis: a list row or a handover line names the
     thing, and its case has the whole of it."""
@@ -207,4 +241,4 @@ def say(text: str | None) -> str | None:
     text = _SAMPLE_CREW.sub("from Demo crew", text)
     text = _KEYS_FROM.sub(lambda m: f"({m['kind'][:1].upper()}{m['kind'][1:]} from {source(m['src'])}, {m['state']})",
                           text)
-    return units(text)
+    return units(dates(text))

@@ -18,7 +18,7 @@ around it agree, whatever the asset type. `units` are the units the case's subje
 so the case page can draw their trend over the same window (P5.13c).
 
 An event planned ahead of now (an outage on the plan, P5.22d) has no values yet: its window runs from as long before
-now as the event lasts to the event's end, its units are the areas its subjects are in, and its trend opens on their
+now as the event lasts to as long after, at most to the event's end (one a month ahead is not a month of empty chart), its units are the areas its subjects are in, and its trend opens on their
 flow and pressure (`LINE`, by role) with the event shaded ahead of the values.
 """
 
@@ -68,8 +68,10 @@ def window(conn, item_id: int) -> tuple[datetime, datetime, list[str]] | None:
         if end and a.date() > datetime.fromisoformat(end[:10]).date():
             a = datetime.fromisoformat(end[:10])
             b = a + timedelta(days=1)
-    if a > clock.now():  # planned ahead: no values yet, so as long before now as it lasts, then on to its end
-        return clock.now() - (b - a), b, list(dict.fromkeys(s for r in rows for s in r["subjects"] or []))
+    if a > clock.now():  # planned ahead: no values yet, so as long before now as it lasts, and as long after, at most
+        # to its end: an outage a month ahead drew a month of empty chart (tour G/H, G13)
+        now, span = clock.now(), b - a
+        return now - span, min(b, now + span), list(dict.fromkeys(s for r in rows for s in r["subjects"] or []))
     before = settings.get(conn, "exceptions.around_before_hours")
     after = settings.get(conn, "exceptions.around_after_hours")
     # widened after, but never past now on the plant's clock: an event this hour has no hours after it yet (#1350)
@@ -143,8 +145,12 @@ def context(conn, item_id: int, src=None) -> dict:
         return {"window": None, "units": [], "alarms": [], "log": [], "basis": "This case works no exception, so it has no event."}
     a, b, subjects = w
     mine = anchors(conn, subjects)
+    # what sounded and what was written has happened: never past now, though a planned event's window runs on (tour H,
+    # H11: an alarm "Dec 1, 3:58 PM to 5:23 PM" read at 9 AM)
+    now = min(b, clock.now())
     return {"window": {"start": a.isoformat(timespec="minutes"), "end": b.isoformat(timespec="minutes")},
-            "units": units(conn, _places(conn, subjects) if b > clock.now() else subjects), "alarms": alarms(conn, mine, a, b, src), "log": log(conn, mine, a, b),
+            "units": units(conn, _places(conn, subjects) if b > clock.now() else subjects),
+            "alarms": alarms(conn, mine, a, now, src) if a < now else [], "log": log(conn, mine, a, now) if a < now else [],
             "basis": "Alarms on points of the assets this event is on, and operator log entries that mention them, "
                      "from the earliest finding on the case to the latest, widened by "
                      f"{settings.get(conn, 'exceptions.around_before_hours')} h before and "
@@ -168,8 +174,9 @@ def trend(conn, item_id: int, src=None) -> dict | None:
     a, b, subjects = w
     if b > clock.now():  # planned ahead: the line's flow and pressure on each place, the event shaded where it falls
         start = min(_t(r["s"]) for r in rows if r["s"] and "T" in r["s"])
+        end = max([_t(r["e"]) for r in rows if r["e"] and "T" in r["e"]] or [b])  # the event's end, past the window's
         return {"focus": list(LINE), "marks": [{"kind": "window", "start": start.isoformat(timespec="minutes"),
-                                                 "end": b.isoformat(timespec="minutes"), "label": _what(rows[0]["title"].rsplit(": ", 1)[0]),
+                                                 "end": end.isoformat(timespec="minutes"), "label": _what(rows[0]["title"].rsplit(": ", 1)[0]),
                                                  "tone": "accent"}]}
     kinds = {r["fuzer_id"]: r["kind"] for r in conn.execute(
         "select fuzer_id, kind from entity where fuzer_id = any(%s)", (subjects,))}
