@@ -949,7 +949,8 @@ export interface Outage {
 export interface Outages {
   start: string; end: string; days: number; contracts: number; basis: string; outages: Outage[];
   by_asset: { id: string; label: string; kind: string | null; outages: string[] }[];
-  by_person: { who: string; name: string; crew: boolean; outages: string[]; over_capacity: Outage["over_capacity"] }[];
+  /** who is null on the row of outages no one is booked on */
+  by_person: { who: string | null; name: string; crew: boolean; outages: string[]; over_capacity: Outage["over_capacity"] }[];
   by_customer: { customer: string; customer_type: string | null; contracts: string[]; outages: string[]; times: number;
     flagged: boolean; volume_bbl: number | null; usd: number | null;
     /** What each outage alone takes from this customer, by outage key: the volume its notice for that outage says. */

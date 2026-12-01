@@ -292,7 +292,8 @@ def test_a_follow_up_to_an_operator_is_a_field_check_with_the_note_as_its_ask(co
                          "and state in ('ready', 'waiting')", (after,)).fetchall()
     assert [(s["element"], s["assignee"]) for s in steps] == [("field_check", "sam")], steps
     job = next(j for j in ops_exceptions.field_jobs(conn, "sam") if j["item_id"] == after)
-    assert job["sent"]["reason"] == "Re-torque the flange bolts", job["sent"]
+    assert job["sent"]["reason"] == (f"Follow up case {case}, closed contained: Re-torque the flange bolts. Check it "
+                                     "and do what is left."), job["sent"]
     assert disposition.follow_up(conn, case) == after
     conn.commit()
 
@@ -340,6 +341,29 @@ def test_only_a_fix_is_rechecked_and_a_field_follow_up_says_who_asked_and_what_i
                          (after,)).fetchone()["i"]
     said = {i["label"]: i["value"] for i in found}
     assert said["Reported by"] == "user:demo" and said["Left to do"] == "Change the bonnet gasket at the next shutdown"
+    conn.commit()
+
+
+def test_being_monitored_is_not_rechecked_and_the_field_is_asked_what_is_left(conn):
+    """Tour H (G20): a Being monitored close still scheduled "did the fix hold?", and a field follow-up asked the bare
+    close note ("Drain valve seat cleaned and closed, drip stopped"), which reads as already done."""
+    from fuzer.workflow import engine
+
+    engine.set_person(conn, "sam", ["operator"])
+    watched = work.open_case(conn, "manual", "Vibration up on the booster pump", by="ioc-ann")["id"]
+    assert disposition.record(conn, PACK, watched, "riley", "real", outcome="monitoring")["recheck_at"] is None
+    drip = work.open_case(conn, "manual", "Drip at the drain valve on the choke", by="ioc-ann")["id"]
+    conn.commit()
+    after = disposition.record(conn, PACK, drip, "user:demo", "real", outcome="contained",
+                               note="Drain valve seat cleaned and closed, drip stopped.", follow_up_to="sam")["follow_up"]
+    assert after
+    asked = conn.execute("select payload from event_outbox where topic = 'exception.dispatched' order by id desc limit 1"
+                         ).fetchone()
+    want = (f"Follow up case {drip}, closed contained: Drain valve seat cleaned and closed, drip stopped. Check it and "
+            "do what is left.")
+    assert disposition.field_ask({"id": drip, "title": "x"}, "Drain valve seat cleaned and closed, drip stopped.",
+                                 "contained") == want
+    assert asked["payload"]["reason"] == want
     conn.commit()
 
 

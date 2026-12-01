@@ -30,6 +30,7 @@ from ..core.exceptions import ExceptionError, exception_type, raise_exception
 from ..core.findings import DETERMINISTIC, Finding, asset, at, fact
 from ..core.jsonsafe import plain as _plain
 from ..core.wording import alarm as describe
+from ..core.wording import plural
 
 # Defaults; the values in effect are settings (#131): sre.handoff.min_detections, .max_diagnoses, .max_usd
 UPSET = exception_type("upset", "Process upset", process="upset", audience=("ioc", "field"), suppress=True,
@@ -79,9 +80,9 @@ def priority(conn, pack, upset: dict, today: str | None = None) -> dict:
                    f"so about {times / REPEAT_DAYS * horizon:,.0f} times in {horizon} d")
         if oil * days > (t.get("oil_bbld") or 0) * horizon * (chance or 0):  # more than its unit's downtime history
             t["oil_bbld"], t["gas_mscfd"], duration, chance = oil, gas, days, 1.0
-            src["oil_bbld"] = (f"{share:.0%} of the latest tested rate of the {rate['wells']} producing well(s) it "
+            src["oil_bbld"] = (f"{share:.0%} of the latest tested rate of the {plural(rate['wells'], 'producing well')} it "
                                f"reaches ({rate['oil_bbld']:,.0f} bbl/d oil, {rate['gas_mscfd']:,.0f} Mscf/d gas), {how}")
-            src["chance"] = "still going" if ongoing else f"came back {times - 1} time(s) in {REPEAT_DAYS} d"
+            src["chance"] = "still going" if ongoing else f"came back {plural(times - 1, 'time')} in {REPEAT_DAYS} d"
             notes = notes[:1] + ([] if ongoing else [f"recovered: {times} times in {REPEAT_DAYS} d"])
             if not ongoing:
                 ttc = REPEAT_DAYS / times

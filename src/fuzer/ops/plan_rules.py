@@ -67,7 +67,7 @@ def read(conn, text: str) -> dict:
     if m := re.fullmatch(r"no (?:overlap|overlapping jobs|two jobs at once) on (.+)", t, re.IGNORECASE):
         codes, names = _on(conn, m[1])
         return {"text": t, "form": "overlap", "resources": codes, "say": f"no two jobs on {names} at the same time"}
-    if m := re.fullmatch(r"(.+?) (?:before|ahead of|then) (.+)", t, re.IGNORECASE):
+    if m := re.fullmatch(r"(.+?) (?:(?:is |are |must be )?(?:done |finished |completed? )?before|ahead of|then) (.+)", t, re.IGNORECASE):
         first, then = named(conn, m[1]), named(conn, m[2])
         return {"text": t, "form": "sequence", "first": first["ref"], "then": then["ref"],
                 "first_label": first["label"], "say": f"{then['label']} starts once {first['label']} is done"}

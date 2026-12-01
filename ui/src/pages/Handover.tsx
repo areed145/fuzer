@@ -7,7 +7,7 @@ import { useState } from "react";
 import { when } from "../format";
 import { api, type Handover } from "../api";
 import { Badge, Button, Card, PageHeader, Table, Empty, Textarea, ErrorText, Line, Text, List, Heading } from "../ui";
-import { Status, entityHref, href, useAsync, useAction, usePhoneFirst } from "../lib";
+import { Status, entityHref, href, useAsync, useAction, usePhone, usePhoneFirst } from "../lib";
 import { usePerson } from "../work";
 import { caseHref } from "./workflows/shared";
 import { workHref } from "../pageTabs";
@@ -83,6 +83,8 @@ function HandoverView({ h, person, canAct, reload }: { h: Handover; person: stri
   const acked = h.status === "acknowledged";
   // acknowledged, or replaced by a later shift's handover: read as it was, nothing to add (E12)
   const fixed = acked || !!h.read_only;
+  // a past shift on a phone is each section's first line, the rest a tap away (tour H, H16: it was 8.6 screens)
+  const first = usePhone() && fixed ? 1 : FIRST;
   // The outgoing lead's draft of the shift still running: it goes to the incoming lead at the shift change, so it
   // can't be acknowledged yet.
   const running = h.status === "in progress";
@@ -128,7 +130,7 @@ function HandoverView({ h, person, canAct, reload }: { h: Handover; person: stri
         const more = h.facts.more?.[name] ?? 0;
         const total = lines.length + more;
         const open = shown.has(name);
-        const visible = open ? lines : lines.slice(0, FIRST);
+        const visible = open ? lines : lines.slice(0, first);
         // the rest in the List filtered to them where it can show them, else a tap away here
         const list = h.facts.links?.[name];
         return <div key={name} id={`handover-${slug(name)}`} className="handover-section">
@@ -144,10 +146,10 @@ function HandoverView({ h, person, canAct, reload }: { h: Handover; person: stri
             })}
             {open && more > 0 && <li className="muted">and {more} more</li>}
           </List>
-          {total > FIRST && list && <a className="small" href={href(list)}>{total - FIRST} more in All work</a>}
-          {lines.length > FIRST && !list && <Button size="sm" variant="ghost" aria-expanded={open}
+          {total > first && list && <a className="small" href={href(list)}>{total - first} more in All work</a>}
+          {lines.length > first && !list && <Button size="sm" variant="ghost" aria-expanded={open}
             onClick={() => setShown((s) => { const n = new Set(s); if (open) n.delete(name); else n.add(name); return n; })}>
-            {open ? "Show fewer" : `${total - FIRST} more`}</Button>}
+            {open ? "Show fewer" : `${total - first} more`}</Button>}
         </div>;
       })}
       {(quiet.length > 0 || Object.keys(unknown).length > 0) && <Text as="p" small muted>

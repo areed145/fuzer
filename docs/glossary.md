@@ -181,7 +181,7 @@ Not "proposal" (that is an agent's suggested change).
 plant down is one outage, any other shutdown job is one on its own. It **hits** the contracts whose delivery point it
 takes down or leaves with no feed, each losing its daily volume for the hours it is hit, at its rate. The card reads
 one set of outages **by customer** (a customer hit at more than one time is flagged), **by asset** (the areas its jobs
-are in and the units it takes down) and **by person** (each crew and person booked, over capacity flagged). See
+are in and the units it takes down) and **by person** (each crew and person booked, over capacity flagged, and the outages no one is booked on). See
 [the planner's guide](guides/planner.md). **Propose windows** on an outage asks Fuzer for three **windows** for
 it, each with its reasons and what it costs the customers it hits, as a plan change; the planner picks one (another
 than the recommended one with a reason) and approves it.

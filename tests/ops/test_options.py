@@ -874,7 +874,8 @@ def test_an_operator_holding_several_looks_is_no_clash_and_one_case_never_clashe
 
 def test_a_visit_waiting_on_parts_is_not_ready_and_its_ride_alongs_are_one_trip(conn, report_type):
     """Tour G, G14: the crude cooler PM was "Not ready: spares due 14 Dec" on Plan, yet a ride-along onto it read
-    ready; and three ride-alongs onto it drew "3 with a clash" against each other, while readiness said no clash."""
+    ready; and three ride-alongs onto it drew "3 with a clash" against each other, while readiness said no clash.
+    Tour H, H14: ride-alongs were still accepted onto it: a visit waiting on its parts takes nothing along."""
     from psycopg.types.json import Jsonb
 
     po = conn.execute("select fuzer_id from entity_label where label = '4500000010'").fetchone()["fuzer_id"]
@@ -889,10 +890,21 @@ def test_a_visit_waiting_on_parts_is_not_ready_and_its_ride_alongs_are_one_trip(
     try:
         one = raise_report(conn, "cooler a", "10-E-3001 bolt missing on the channel cover", ["tag:10-E-3001"])
         two = raise_report(conn, "cooler b", "10-E-3001 paint blistered on the shell", ["tag:10-E-3001"])
+        # tour H, H14: a visit held by its own parts won't go on its day, so nothing is taken along with it
+        w = by_key(options.for_exception(conn, one["id"]))["window"]
+        assert not w["available"], w
+        assert w["unavailable"].startswith("Preventive maintenance crude cooler waits on parts: Bearing set, Kelvion "
+                                           "KEL-600"), w
+        with pytest.raises(options.OptionsError, match="Ride along with the next visit is not open: Preventive"):
+            options.choose(conn, one["id"], "riley", "window")
+        conn.rollback()
+        # the parts come before the visit: it goes, and what rides along with it is one trip
+        soon = (datetime.now(UTC) + timedelta(days=1)).date().isoformat()
+        conn.execute("update golden set value = to_jsonb(%s::text) where fuzer_id = %s and field = 'delivery_date'",
+                     (soon, po))
+        conn.commit()
         w = by_key(options.for_exception(conn, one["id"]))["window"]
         assert w["available"] and w["plan_item"] == v["id"], w
-        assert not w["ready"], w
-        assert [b for b in w["blockers"] if b.startswith("The visit waits on parts: Bearing set, Kelvion KEL-600")], w
         for e in (one, two):
             options.choose(conn, e["id"], "riley", "window")
             conn.commit()

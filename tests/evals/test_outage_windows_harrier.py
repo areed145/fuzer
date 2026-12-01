@@ -197,3 +197,35 @@ def test_a_customer_notice_says_the_windows_own_time_and_volume(c):
     finally:
         replan.revert(c, pc["exception_id"], "pat")
         c.commit()
+
+
+def test_an_outage_ending_as_a_contract_starts_still_tells_its_customer(c):
+    """Tour H, H7: tank A's seal inspection moved to the days before the marine loading contract starts costs no
+    customer anything, and no notice was drafted, so Northgate heard nothing of an outage that ends as its contract
+    starts. The window says why it costs nothing, Northgate gets a notice all the same, and Outages by person lists the
+    outages no one is booked on rather than nothing."""
+    tank = next(o["key"] for o in outages.outages(c)["outages"] if o["title"].startswith("Floating roof"))
+    pc = replan.outage_windows(c, tank, "pat")
+    c.commit()
+    # tour H, H15: its similar past work is the tank's, not the mainline shutdown every window case listed
+    assert "HRDT-0001" not in {x["key"] for x in pc["proposal"]["past"]}
+    [w] = [x for x in pc["proposal"]["windows"] if x["next_to"]][:1]
+    assert w["usd"] == 0 and not w["hits"]
+    if w["n"]:
+        replan.pick_window(c, pc["exception_id"], w["n"], "pat", "before the marine loading starts")
+        c.commit()
+    [near] = w["next_to"]
+    assert near["contract"] == "HR-TML-201" and near["customer"] == "Northgate Crude Marketing" and near["starts"]
+    assert any(r.startswith("HR-TML-201 not running then, but starts ") and r.endswith(
+        "just after: Northgate Crude Marketing is told") for r in w["reasons"])
+    got = replan.approve(c, pc["exception_id"], "pat")
+    c.commit()
+    try:
+        [notice] = [n for n in got["notices"] if n["audience"] == "customer"]
+        assert notice["name"] == "Northgate Crude Marketing"
+        assert "HR-TML-201 (" in notice["text"] and "lose nothing if it keeps to these times" in notice["text"]
+        nobody = [p for p in outages.outages(c)["by_person"] if p["who"] is None]
+        assert nobody and nobody[0]["name"] == "No one booked" and tank in nobody[0]["outages"]
+    finally:
+        replan.revert(c, pc["exception_id"], "pat")
+        c.commit()

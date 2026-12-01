@@ -12895,8 +12895,9 @@ for (const [size, viewport] of PHONE_DESK) {
     const card = page.locator(".replan");
     const list = card.getByRole("list", { name: "Windows" });
     const first = list.locator("li.replan-window").first();
-    // "What was found" gives the outage's planned window in the same plant time as the card (one hour on the page)
-    await page.getByText(/found this on Dec 30, 12:00 AM plant time to Dec 31, 12:00 AM plant time/).waitFor();
+    // "What was found" gives the outage's planned window in the same plant time as the card (one hour on the page),
+    // worked out for the planner who asked, not found by a rule (tour H, H15)
+    await page.getByText(/^Worked out for Dec 30, 12:00 AM plant time to Dec 31, 12:00 AM plant time/).waitFor();
     assert.equal(await page.getByText(/Dec 30, 6:00 AM/).count(), 0);
     // the window on the plant's clock, the same midnight its notice says
     await first.getByText("Window 1: Dec 19, 12:00 AM plant time to Dec 20, 12:00 AM plant time").waitFor();
@@ -13415,5 +13416,104 @@ for (const [size, viewport] of PHONE_DESK) {
     assert.deepEqual(await page.locator("main .work-title").allInnerTexts(), ["Check separator level 1"]);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     assert.deepEqual(errors, []);
+  });
+}
+
+// P5.32d (#1448, tour H): Plan on a phone lists an area's first jobs and Show all, and says a job's SAP order once (H14,
+// H16); Outages by person lists the outages no one is booked on (H7); a report's tables and case lists show their first
+// rows on a phone (H16); a planner's own request reads "Worked out", not "A rule found this" (H15).
+for (const [size, viewport] of PHONE_DESK) {
+  const phone = size === "phone";
+  test(`P5.32d Plan on a phone lists an area's first jobs and Show all, and names a job's order once (${size})`, async () => {
+    await page.setViewportSize(viewport);
+    await page.addInitScript(() => localStorage.setItem("fuzer.reviewer", "pat"));
+    const at = (h) => new Date(Date.now() + h * 3_600_000).toISOString();
+    const base = { source: "sap", subjects: [], area_id: "fz-area-0123456789ab", area_label: "North", crew: null, crew_hours: null,
+      deferment_usd: null, exception_id: null, item_id: null, notes: null, assets: [], status: "scheduled", needs_shutdown: false,
+      clashes: [], kind: "maintenance", place: "field", stage: "scheduled" };
+    const items = Array.from({ length: 7 }, (_, i) => ({ ...base, id: i + 1, title: `Job ${i + 1}`, source_key: `5000029${i}`,
+      start_at: at(i + 1), end_at: at(i + 3) }));
+    items[0] = { ...items[0], title: "Preventive maintenance crude cooler", source_key: "50000292",
+      notes: "SAP order 50000292 · Rides along: cladding loose at the inlet flange" };
+    await page.route("**/plan?*", (route) => route.fulfill({ json: items }));
+    const o = outagesFixture();
+    o.by_person.push({ who: null, name: "No one booked", crew: false, outages: ["item:8"], over_capacity: [] });
+    await page.route("**/plan/outages?*", (route) => route.fulfill({ json: o }));
+    await page.goto(`${url}/#/plan`);
+    const area = page.locator(".plan-area", { has: page.getByRole("heading", { name: "North", exact: true }) });
+    await area.locator("li.plan-row").first().waitFor();
+    assert.equal(await area.locator("li.plan-row").count(), phone ? 4 : 7);
+    const more = area.getByRole("button", { name: "Show all 7 jobs" });
+    assert.equal(await more.count(), phone ? 1 : 0);
+    if (phone) {
+      await more.click();
+      await page.waitForFunction(() => document.querySelectorAll(".plan-area li.plan-row").length === 7);
+    }
+    await page.getByRole("button", { name: /Preventive maintenance crude cooler/ }).click();
+    const said = area.getByText(/SAP order 50000292 · Rides along/);
+    await said.waitFor();
+    assert.doesNotMatch(await said.innerText(), /SAP 50000292/, "the order is said once");
+    const card = page.locator(".plan-outages");
+    await card.getByRole("button", { name: "By person" }).click();
+    const nobody = card.getByRole("list", { name: "By person" }).locator("li.plan-outage", { hasText: "No one booked" });
+    await nobody.getByText("Relief valve bench test").waitFor();
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    assert.deepEqual(errors, []);
+  });
+
+  test(`P5.32d a report's table shows its first rows on a phone and Show all (${size})`, async () => {
+    await routePlan([]);
+    const { answer } = planReport();
+    await page.route("**/reports/plan/panels/plan-lines*", (route) => route.fulfill({ json: { ...answer("plan-lines"), total: 8,
+      rows: Array.from({ length: 8 }, (_, i) => ({ key: `r${i}`, cells: { program: `Line ${i + 1}`, hours: 10 + i } })) } }));
+    await page.setViewportSize(viewport);
+    await page.goto(`${url}/#/reports/plan`);
+    await page.getByText("458.5 h").first().waitFor();
+    await scrollToFoot();
+    const table = page.getByRole("table", { name: "Plan lines" });
+    await table.waitFor();
+    assert.equal(await table.locator("tbody tr").count(), phone ? 3 : 8);
+    const more = page.getByRole("button", { name: "Show all 8 rows" });
+    assert.equal(await more.count(), phone ? 1 : 0);
+    if (phone) {
+      await more.click();
+      await page.waitForFunction(() => document.querySelectorAll('table[aria-label="Plan lines"] tbody tr').length === 8);
+    }
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    assert.deepEqual(errors, []);
+  });
+
+  test(`P5.32d a past handover on a phone is each section's first line (${size})`, async () => {
+    await page.setViewportSize(viewport);
+    const row = { id: 30, shift_start: "2026-11-29T18:00:00Z", shift_end: "2026-11-30T06:00:00Z", state: "draft",
+      status: "not acknowledged", acknowledged_by: null, acknowledged_at: null, item_id: 45, lines: 30, notes_by: null };
+    await page.route("**/handovers", (route) => route.fulfill({ json: [row] }));
+    const many = (word, n) => Array.from({ length: n }, (_, i) => ({ text: `${word} ${i + 1}`, cites: [`case:${i + 1}`] }));
+    await page.route("**/handovers/30", (route) => route.fulfill({ json: { ...row, read_only: true, drafted_at: "2026-11-30T06:02:00Z",
+      notes: null, acknowledged_note: null, facts: { sections: { "Escalated or overdue": many("Escalated", 14), Closed: many("Closed", 6) } } } }));
+    await page.goto(`${url}/#/handover?id=30`);
+    await page.getByText("Escalated 1", { exact: true }).waitFor();
+    assert.equal(await page.locator("main li", { hasText: /^Escalated \d+$/ }).count(), phone ? 1 : 3);
+    await page.getByRole("button", { name: phone ? "13 more" : "11 more" }).click();
+    assert.equal(await page.locator("main li", { hasText: /^Escalated \d+$/ }).count(), 14);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  });
+
+  test(`P5.32d a planner's own plan change reads worked out, not found by a rule (${size})`, async () => {
+    await page.setViewportSize(viewport);
+    await page.addInitScript(() => localStorage.setItem("fuzer.reviewer", "pat"));
+    await page.route("**/work/items/1760", (route) => route.fulfill({ json: { id: 1760, type: "task", state: "open",
+      title: "Floating roof seal inspection, crude tank A: 3 windows to choose", closed_at: null, subjects: [], created_by: "pat",
+      created_at: "2026-12-01T09:00:00Z", events: [], processes: [], payload: {},
+      sources: [{ id: 70, type: "task", key: "outage_window:item:5", title: "Floating roof seal inspection, crude tank A: 3 windows to choose",
+        source: "plan", state: "open", first_seen: "2026-12-01T09:00:00Z", last_seen: "2026-12-01T09:00:00Z", joined_to: null,
+        subjects: [], label: "Plan change", finding: finding("deterministic", "its jobs moved as one", [],
+          { detector: "replan.outage_window", start: "2027-02-04T00:00", end: "2027-02-05T00:00" }) }] } }));
+    await page.goto(`${url}/#/cases/1760`);
+    const sentence = page.locator(".finding-sentence");
+    await sentence.waitFor();
+    assert.match(await sentence.innerText(), /^Worked out for /);
+    assert.doesNotMatch(await sentence.innerText(), /A rule found this/);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   });
 }

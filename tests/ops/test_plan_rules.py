@@ -123,3 +123,20 @@ def test_a_job_is_named_in_plain_words_as_plan_shows_it(c):
     from fuzer.ops import replan
     k = replan.read(c, "keep Preventive maintenance crude cooler on 13 Apr", pm["start_at"])
     assert k["form"] == "keep" and k["item_ids"] == [pm["id"]]
+
+
+def test_a_job_is_named_loosely_and_turnaround_activities_count(c):
+    """Tour H, H5: "Retube the 20-E-2350A bundle before Box up ..." was refused although Plan lists the activity (it
+    sits under its SAP order), and "the crude cooler PM" matched nothing. Words like "the" are skipped, initials stand
+    for the words they start, and "must be done before" reads as before."""
+    pm = c.execute("select * from plan_item where source = 'sap' and title = 'Preventive maintenance crude cooler'"
+                   ).fetchone()
+    s = plan_rules.read(c, "Retube the 20-E-2350A bundle before Box up, align and couple 20-K-2200B")
+    assert s["form"] == "sequence" and (s["first"], s["then"]) == ("A0210", "A0130")
+    assert s["say"] == "Box up, align and couple 20-K-2200B starts once Retube the 20-E-2350A bundle is done"
+    m = plan_rules.read(c, "the 20-E-2350A retube must be done before A0130")
+    assert (m["first"], m["then"]) == ("A0210", "A0130")
+    day = (pm["end_at"] - timedelta(days=2)).strftime("%d %b")
+    d = plan_rules.read(c, f"the crude cooler PM must be done by {day}")
+    assert d["form"] == "deadline" and d["ref"] == pm["source_key"]
+    assert d["say"].startswith("Preventive maintenance crude cooler done by ")

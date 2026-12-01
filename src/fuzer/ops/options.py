@@ -65,6 +65,7 @@ from psycopg.types.json import Jsonb
 
 from ..core import events, settings, work
 from ..core.exceptions import ExceptionError
+from ..core.wording import plural
 from .messages import INSIDE
 
 KEYS = ("dispatch", "window", "shelve", "escalate", "watch")
@@ -184,15 +185,15 @@ def loss(conn, row: dict, prices: dict) -> tuple[dict | None, dict | None, list[
         # a report of a smell or a drip on a well defers nothing anyone measured: what is behind it, not a loss
         behind = {"oil_bbld": round(rate["oil_bbld"], 1), "gas_mscfd": round(rate["gas_mscfd"], 1),
                   "usd_per_day": round(_usd(rate["oil_bbld"], rate["gas_mscfd"], prices)), "wells": rate["wells"],
-                  "basis": f"the latest test rate of the {rate['wells']} producing well(s) it is on, if they stop"}
+                  "basis": f"the latest test rate of {plural(rate['wells'], 'producing well')} it is on, if they stop"}
         unknown.append("what it defers: nothing measured links it to a loss of production")
     elif rate:
         share = 1.0 if down else prices["share"]
         oil, gas = rate["oil_bbld"] * share, rate["gas_mscfd"] * share
         now = {"oil_bbld": round(oil, 1), "gas_mscfd": round(gas, 1), "usd_per_day": round(_usd(oil, gas, prices)),
                "wells": rate["wells"],
-               "basis": (f"the latest test rate of the {rate['wells']} producing well(s) it is on, stopped"
-                         if down else f"{share:.0%} of the latest test rate of the {rate['wells']} producing well(s) "
+               "basis": (f"the latest test rate of {plural(rate['wells'], 'producing well')} it is on, stopped"
+                         if down else f"{share:.0%} of the latest test rate of {plural(rate['wells'], 'producing well')} "
                          "it is on, while it lasts (the pack's share for an upset still going)")}
     elif subjects:
         tripped = at_risk.trip(conn, subjects[0], hours=24)
@@ -204,7 +205,7 @@ def loss(conn, row: dict, prices: dict) -> tuple[dict | None, dict | None, list[
             n = max(_parallel(conn, u["id"]) for u in tripped["units"])
             oil, gas = oil / n, gas / n
             wells = len(tripped["wells"])
-            said = (f"the {wells} well(s) behind {tripped['item']['label']} on the flow network at their latest test"
+            said = (f"the {plural(wells, 'well')} behind {tripped['item']['label']} on the flow network at their latest test"
                     + (f", its share of {n} trains in parallel" if n > 1 else ""))
             figure = {"oil_bbld": round(oil, 1), "gas_mscfd": round(gas, 1),
                       "usd_per_day": round(_usd(oil, gas, prices)), "wells": wells, "basis": said}
@@ -565,9 +566,13 @@ def for_exception(conn, exception_id: int, at: datetime | None = None, viewer: l
         theirs = readiness.spares(conn, readiness.orders(conn, plan_item=visit["id"]) if visit["id"] else [])
         # what the field said it waits on holds a ride along as it holds a dispatch (#1381)
         short = ([f"Field: {b}" for b in field["blockers"]]
-                 + [b for b in parts["blockers"] if not _arrives_by(b, visit["start_at"])]
-                 + [f"The visit waits on parts: {b}" for b in theirs["blockers"]
-                    if b not in parts["blockers"] and not _arrives_by(b, visit["start_at"])])
+                 + [b for b in parts["blockers"] if not _arrives_by(b, visit["start_at"])])
+        # a visit held by its own parts won't go on its day: nothing rides along with it (tour H, H14)
+        held = [b for b in theirs["blockers"] if b not in parts["blockers"] and not _arrives_by(b, visit["start_at"])]
+    if visit and held:
+        options.append({"key": "window", "label": "Ride along with the next visit", "available": False,
+                        "unavailable": f"{visit.get('job') or visit['title']} waits on parts: {held[0]}"})
+    elif visit:
         options.append({
             "key": "window", "label": "Ride along with the next visit",
             "detail": f"{visit['title']}, {visit['start_at']:%a %d %b}", "plan_item": visit["id"],

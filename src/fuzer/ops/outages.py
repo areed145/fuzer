@@ -8,7 +8,8 @@ planners, not a nomination or a commitment.
                                  it hits, the volume and dollars each loses, the crews and people on it, the
                                  overloads it is in and the planner's rules its jobs break; and the same outages by
                                  asset (the areas its jobs are in and the units it takes down), by person (each crew
-                                 and person booked) and by customer, a customer hit by more than one outage flagged
+                                 and person booked, and those no one is booked on) and by customer, a customer hit by
+                                 more than one outage flagged
     maintenance(conn, o)         the maintenance history of what an outage's jobs work on (P5.22d): each tag or piece
                                  of equipment, its SAP notifications with their work orders and its downtime
 
@@ -217,9 +218,13 @@ def outages(conn, start=None, days: int = HORIZON_DAYS) -> dict:
         for who in o["people"]:
             people.setdefault(who, {"who": who, "name": who, "crew": False, "outages": [], "over_capacity": []}
                               )["outages"].append(o["key"])
+    # an outage no crew or person is booked on is listed too: who does it is still to settle (tour H, H7)
+    nobody = [o["key"] for o in out if not o["crews"] and not o["people"]]
     return {"start": t0, "end": t1, "days": days, "contracts": len(book), "outages": out,
             "by_asset": sorted(assets.values(), key=lambda a: (a["kind"] != "area", a["label"])),
-            "by_person": sorted(people.values(), key=lambda p: (not p["crew"], p["name"])),
+            "by_person": sorted(people.values(), key=lambda p: (not p["crew"], p["name"])) + (
+                [{"who": None, "name": "No one booked", "crew": False, "outages": nobody, "over_capacity": []}]
+                if nobody else []),
             "by_customer": by_customer(out, book), "basis": BASIS}
 
 
@@ -239,7 +244,8 @@ def impact(conn, key: str, spans: list[tuple[datetime, datetime]], start=None, d
     """What moving outage `key` to each of `spans` costs the customers over the horizon: the contracts it hits there,
     and against the plan without it, the dollars and barrels it adds (hours it shares with another outage hitting the
     same contract are lost once), each customer it hits, how many separate times and what this window alone takes from
-    it (the volume its notice says), and the other outages it shares hours with."""
+    it (the volume its notice says), the other outages it shares hours with, and the contracts it reaches that don't run
+    then but start just after it or ended just before (`next_to`, whose customers are told all the same)."""
     t0 = _when(start) if start else datetime.now(UTC)
     t1 = t0 + timedelta(days=days)
     book = contracts(conn)
@@ -263,19 +269,31 @@ def impact(conn, key: str, spans: list[tuple[datetime, datetime]], start=None, d
                     "customers": [{**{k: r[k] for k in ("customer", "times", "flagged")}, **r["lost"][key]}
                                   for r in rows if key in r["outages"]],
                     "alongside": shared,
-                    "not_running": sorted(c["key"] for c in book if c["point"] in g["reach"] and c["key"] not in hit)})
+                    "not_running": sorted(c["key"] for c in book if c["point"] in g["reach"] and c["key"] not in hit),
+                    "next_to": [{"contract": c["key"], "customer": c["customer"], "service": c["service"],
+                                 "point": c["point_label"], "starts": c["start"] if c["start"] and c["start"] >= b else None,
+                                 "ended": c["end"] + timedelta(days=1) if c["end"] and c["end"] + timedelta(days=1) <= a else None}
+                                for c in book if c["point"] in g["reach"] and c["key"] not in hit and _next_to(c, a, b)]})
     return out
+
+
+def _next_to(c: dict, a: datetime, b: datetime) -> bool:
+    """Whether a contract the outage reaches but doesn't hit starts within a day of its end, or ended within a day of
+    its start: its customer is told, as a late finish or an early start would hit it (tour H, H7)."""
+    day = timedelta(days=1)
+    return bool((c["start"] and b <= c["start"] <= b + day) or (c["end"] and a - day <= c["end"] + day <= a))
 
 
 def past(conn, o: dict) -> list[dict]:
     """Similar past work: planned downtime (reason category planned) on the plant the outage takes down, the areas its
-    jobs are in or what they are part of, newest first, with how long each took."""
+    jobs are in or anything in them, newest first, with how long each took. Not what they are part of: on a pipeline
+    every outage is part of the same line, and each window case listed the same shutdown (tour H, H15)."""
     ids = [x["id"] for x in o["units"] + o["areas"]]
     rows = conn.execute(
         """
         with recursive up (id, depth) as (
             select unnest(%(ids)s::text[]), 0
-            union select e.dst, up.depth + 1 from up join edge e on e.src = up.id and e.rel = 'part_of' where up.depth < 3)
+            union select e.src, up.depth + 1 from up join edge e on e.dst = up.id and e.rel = 'part_of' where up.depth < 3)
         select d.fuzer_id as id, (select min(k.key) from entity_key k where k.fuzer_id = d.fuzer_id) as key,
                (select jsonb_object_agg(g.field, g.value) from golden g where g.fuzer_id = d.fuzer_id) as f
         from entity d where d.kind = 'downtime' and d.retired_at is null

@@ -13,9 +13,9 @@ what was done, in the ISO 14224 terms of `standards/iso14224.yaml`, so the close
 The form is pre-filled from an agent's suggestion on the case (`payload.closeout_suggestion`), else from the case's
 own words: the failure-mode keywords of the taxonomy and pack, and the action words below. The person confirms it.
 
-Re-check and repeats (P6.1b, #656): a real problem's close-out sets a re-check `closeout.recheck_days` later. When it
-is due, whoever closed it gets a "did the fix hold?" case; a no reopens the first case as a repeat. A new case on the
-same asset with the same failure mode inside the window does the same: the first case reopens, linked to the new one,
+Re-check and repeats (P6.1b, #656): a real problem's close-out sets a re-check `closeout.recheck_days` later, unless
+it was contained, not fixed or is being monitored: nothing was fixed to hold. When it is due, whoever closed it gets
+a "did the fix hold?" case; a no reopens the first case as a repeat. A new case on the same asset with the same failure mode inside the window does the same: the first case reopens, linked to the new one,
 and the new one is closed into it instead of starting fresh. `sweep` does both, every minute.
 """
 
@@ -233,8 +233,9 @@ def record(conn, pack: Pack, item_id: int, by: str, disposition: str, *, failure
               "duplicate_of": duplicate_of, "suggested": Jsonb(suggested or {}), "by": by,
               "days": int(settings.get(conn, "closeout.recheck_days")),
               # a fix that held is asked after; contained or not fixed has no fix yet, and its follow-up carries it
-              # (tour G, G20: a Not fixed close scheduled "Re-check: did the fix hold?")
-              "recheck": disposition == "real" and outcome not in FOLLOWS}).fetchone()
+              # (tour G, G20: a Not fixed close scheduled "Re-check: did the fix hold?"); being monitored is watched,
+              # not fixed (tour H)
+              "recheck": disposition == "real" and outcome not in (*FOLLOWS, "monitoring")}).fetchone()
     from . import watch  # a case raised from the watch's proposal: the verdict counts for or against it (P3.11d)
 
     watch.on_closeout(conn, item_id, disposition, by)
@@ -250,7 +251,7 @@ def record(conn, pack: Pack, item_id: int, by: str, disposition: str, *, failure
     else:
         work.comment(conn, item_id, by, f"Close-out: {said}")
     offer_feedback(conn, item_id, row, by)
-    return {**row, "follow_up": (_send_follow_up(conn, item, by, follow_up_to, row["note"]) if follow_up_to
+    return {**row, "follow_up": (_send_follow_up(conn, item, by, follow_up_to, row["note"], row["outcome"]) if follow_up_to
                                  else follow_up(conn, item_id))}
 
 
@@ -307,7 +308,7 @@ FIELD_FOLLOW_UP = exception_type(
     description="What a close-out left to do, sent to a field operator or the operator queue: a field job.").name
 
 
-def _send_follow_up(conn, item: dict, by: str, to: str, note: str | None = None) -> int:
+def _send_follow_up(conn, item: dict, by: str, to: str, note: str | None = None, outcome: str | None = None) -> int:
     """The follow-up a contained close-out planned, as a case for `to`: one per case, linked both ways on the
     history. The close-out's note is what it asks (#1390): it says what is left to do."""
     if have := follow_up(conn, item["id"]):
@@ -316,7 +317,7 @@ def _send_follow_up(conn, item: dict, by: str, to: str, note: str | None = None)
     from . import exceptions
 
     if to == f"role:{exceptions.OPERATOR_ROLE}" or (not queue and to in exceptions.operators(conn)):
-        return _send_to_field(conn, item, by, to, note)
+        return _send_to_field(conn, item, by, to, note, outcome)
     # a person's follow-up runs in a queue of theirs with its step handed to them, so they have a step open (#1400)
     lane = to if queue else next((f"role:{r}" for r in work.roles_of(conn, to) if r in work.person_roles(conn)), None)
     subjects = conn.execute("select subjects from work_item where id = %s", (item["id"],)).fetchone()["subjects"]
@@ -331,7 +332,16 @@ def _send_follow_up(conn, item: dict, by: str, to: str, note: str | None = None)
     return case["id"]
 
 
-def _send_to_field(conn, item: dict, by: str, to: str, note: str | None) -> int:
+def field_ask(item: dict, note: str | None, outcome: str | None) -> str:
+    """What a field follow-up asks: the close-out's note said as what was left, not alone, where it read as done
+    ("Drain valve seat cleaned and closed, drip stopped", tour H, G20)."""
+    if not note:
+        return f"Follow up case {item['id']}: {item['title']}"
+    closed = {"contained": "contained", "not_fixed": "not fixed"}.get(outcome or "", "with work left to do")
+    return f"Follow up case {item['id']}, closed {closed}: {note.rstrip('. ')}. Check it and do what is left."
+
+
+def _send_to_field(conn, item: dict, by: str, to: str, note: str | None, outcome: str | None = None) -> int:
     """A follow-up for a field operator or the operator queue (tour F, F16): a field job, sent as the IOC sends one, so
     it reaches them as a Field check that asks the close-out's note, never a desk task due in four hours."""
     from . import exceptions
@@ -343,7 +353,7 @@ def _send_to_field(conn, item: dict, by: str, to: str, note: str | None) -> int:
                           # to do: ...", never "Another system found this" without the close-out's note (tour G, G20)
                           finding=findings.external(by, {"Reported by": by, "follows up": f"case {item['id']}",
                                                          **({"left to do": note} if note else {})}))
-    row = exceptions.dispatch(conn, e["id"], by, to, note or f"Follow up case {item['id']}: {item['title']}")
+    row = exceptions.dispatch(conn, e["id"], by, to, field_ask(item, note, outcome))
     conn.execute("update work_item set payload = coalesce(payload, '{}'::jsonb) || %s where id = %s",
                  (Jsonb({FOLLOW_UP: item["id"]}), row["item_id"]))
     work.comment(conn, item["id"], by, f"Follow-up sent to {to.removeprefix('role:').replace('_', ' ')}"
