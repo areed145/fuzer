@@ -1,9 +1,9 @@
 {
  "follow_up": {
-  "ask": "Fit a new gasket at the next opportunity (loop eval).",
+  "ask": "Follow up case 30, closed contained: Fit a new gasket at the next opportunity (loop eval). Check it and do what is left.",
   "assets": [
    {
-    "fuzer_id": "fz-tag-d8d63477e425",
+    "fuzer_id": "fz-tag-528681633e4e",
     "kind": "tag",
     "label": "A1-F-1007",
     "lat": 47.62,
@@ -16,27 +16,34 @@
   "case_state": "open",
   "checklist": [],
   "closed_at": null,
-  "due": "2026-11-26T23:35:04.701372+00:00",
+  "due": "2026-12-01T21:54:47.428358+00:00",
+  "escalated_at": null,
   "evidence": {
+   "Reported by": "loop-ioc",
+   "close-out note": "Fit a new gasket at the next opportunity (loop eval).",
    "finding": {
     "detector": "loop-ioc",
     "items": [
      {
       "kind": "text",
-      "label": "Follows up",
-      "value": "case 32"
+      "label": "Reported by",
+      "value": "loop-ioc"
      },
      {
       "kind": "text",
-      "label": "Left to do",
+      "label": "Follows up",
+      "value": "case 30"
+     },
+     {
+      "kind": "text",
+      "label": "Close-out note",
       "value": "Fit a new gasket at the next opportunity (loop eval)."
      }
     ],
     "origin": "external",
     "v": 1
    },
-   "follows up": "case 32",
-   "left to do": "Fit a new gasket at the next opportunity (loop eval)."
+   "follows up": "case 30"
   },
   "field": [],
   "finding": {
@@ -47,12 +54,17 @@
    "items": [
     {
      "kind": "text",
-     "label": "Follows up",
-     "value": "case 32"
+     "label": "Reported by",
+     "value": "loop-ioc"
     },
     {
      "kind": "text",
-     "label": "Left to do",
+     "label": "Follows up",
+     "value": "case 30"
+    },
+    {
+     "kind": "text",
+     "label": "Close-out note",
      "value": "Fit a new gasket at the next opportunity (loop eval)."
     }
    ],
@@ -62,26 +74,26 @@
    "standard": null,
    "start": null,
    "subjects": [
-    "fz-tag-d8d63477e425"
+    "fz-tag-528681633e4e"
    ],
    "value_usd": null
   },
-  "first_seen": "2026-11-26T15:35:04.688662+00:00",
+  "first_seen": "2026-12-01T13:54:47.418680+00:00",
   "handover": null,
   "history": [
    {
-    "first_seen": "2026-11-26T15:34:59.930297+00:00",
-    "id": 20,
+    "first_seen": "2026-12-01T13:54:42.852431+00:00",
+    "id": 19,
     "state": "closed",
     "title": "Loop eval: Datasheet curve to confirm"
    }
   ],
-  "id": 32,
-  "item_id": 33,
+  "id": 30,
+  "item_id": 31,
   "joined_to": null,
-  "key": "follow-up:32",
+  "key": "follow-up:30",
   "label": "Follow-up",
-  "last_seen": "2026-11-26T15:35:04.688662+00:00",
+  "last_seen": "2026-12-01T13:54:47.418680+00:00",
   "moved_because": null,
   "need": "condition",
   "own_step": true,
@@ -103,8 +115,8 @@
     "state": "issued",
     "type": "cold work",
     "valid": true,
-    "valid_from": "2026-11-25 06:00",
-    "valid_to": "2026-11-27 18:00",
+    "valid_from": "2026-11-30 06:00",
+    "valid_to": "2026-12-02 18:00",
     "why_not": null,
     "work": "Change over and clean suction strainer"
    }
@@ -115,9 +127,9 @@
   "reports": 1,
   "role": "operator",
   "sent": {
-   "at": "2026-11-26T15:35:04.701372+00:00",
+   "at": "2026-12-01T13:54:47.428358+00:00",
    "by": "loop-ioc",
-   "reason": "Fit a new gasket at the next opportunity (loop eval)."
+   "reason": "Follow up case 30, closed contained: Fit a new gasket at the next opportunity (loop eval). Check it and do what is left."
   },
   "shelved_by": null,
   "shelved_reason": null,
@@ -127,15 +139,15 @@
   "sources": [],
   "state": "open",
   "subjects": [
-   "fz-tag-d8d63477e425"
+   "fz-tag-528681633e4e"
   ],
-  "task_id": 64,
+  "task_id": 62,
   "task_name": "Field check",
   "task_role": "operator",
   "title": "Follow-up: Loop eval: weep on A1-F-1007, clamped",
   "type": "follow_up",
   "unmatched": [],
-  "updated_at": "2026-11-26T15:35:04.708310+00:00",
+  "updated_at": "2026-12-01T13:54:47.433620+00:00",
   "value_usd": null,
   "warnings": []
  },
@@ -143,7 +155,7 @@
   "ask": null,
   "assets": [
    {
-    "fuzer_id": "fz-timeseries-bb479fac93a3",
+    "fuzer_id": "fz-timeseries-053cc7c4c3cb",
     "kind": "timeseries",
     "label": "HRPT:E1.PT5003.PV",
     "lat": null,
@@ -152,7 +164,7 @@
     "site": null
    },
    {
-    "fuzer_id": "fz-tag-73a14fb0a56c",
+    "fuzer_id": "fz-tag-a79377494f32",
     "kind": "tag",
     "label": "E1-T-5001A",
     "lat": 47.311,
@@ -165,22 +177,23 @@
   "case_state": "open",
   "checklist": [],
   "closed_at": null,
-  "due": "2026-11-26T19:35:04.881860+00:00",
+  "due": "2026-12-01T17:54:47.628518+00:00",
+  "escalated_at": null,
   "evidence": {
    "allowed_minutes": 60.0,
    "breaches": 1,
    "excursions": [
     {
-     "end": "2026-11-25T06:30:00",
-     "id": 10,
+     "end": "2026-11-30T06:30:00",
+     "id": 7,
      "minutes_outside": 200.0,
-     "peak": 7.3855,
-     "start": "2026-11-25T03:10:00"
+     "peak": 7.3674,
+     "start": "2026-11-30T03:10:00"
     }
    ],
    "finding": {
     "detector": "limits.iow",
-    "end": "2026-11-25T06:30",
+    "end": "2026-11-30T06:30",
     "items": [
      {
       "kind": "text",
@@ -190,12 +203,12 @@
      {
       "kind": "asset",
       "label": "Measured on",
-      "value": "fz-timeseries-bb479fac93a3"
+      "value": "fz-timeseries-053cc7c4c3cb"
      },
      {
       "kind": "asset",
       "label": "Unit",
-      "value": "fz-tag-73a14fb0a56c"
+      "value": "fz-tag-a79377494f32"
      },
      {
       "kind": "text",
@@ -217,7 +230,7 @@
       "kind": "number",
       "label": "Peak",
       "unit": "inH2O",
-      "value": 7.3855
+      "value": 7.3674
      },
      {
       "kind": "number",
@@ -239,7 +252,7 @@
      {
       "kind": "time",
       "label": "First outside",
-      "value": "2026-11-25T03:10"
+      "value": "2026-11-30T03:10"
      },
      {
       "kind": "text",
@@ -250,7 +263,7 @@
     "method": "Time outside an integrity operating window, past its allowed time",
     "origin": "deterministic",
     "standard": "API RP 584",
-    "start": "2026-11-25T03:10",
+    "start": "2026-11-30T03:10",
     "v": 1
    },
    "hours_outside": 3.3,
@@ -258,19 +271,19 @@
    "level": "standard",
    "limit": 6.0,
    "note": "IOW-HR-003 rev A, Tank vapour header pressure: Floating roof seal and vent overpressure, vapour release. Response: Start the VRU or line up the thermal oxidiser",
-   "peak": 7.3855,
+   "peak": 7.3674,
    "point": "HRPT:E1.PT5003.PV",
-   "point_id": "fz-timeseries-bb479fac93a3",
+   "point_id": "fz-timeseries-053cc7c4c3cb",
    "record": "iow:window:IOW-HR-003>A",
    "side": "hi",
-   "unit_id": "fz-tag-73a14fb0a56c"
+   "unit_id": "fz-tag-a79377494f32"
   },
   "field": [],
   "finding": {
    "checks": [],
    "confidence": null,
    "detector": "limits.iow",
-   "end": "2026-11-25T06:30",
+   "end": "2026-11-30T06:30",
    "items": [
     {
      "kind": "text",
@@ -281,13 +294,13 @@
      "kind": "asset",
      "label": "Measured on",
      "text": "HRPT:E1.PT5003.PV",
-     "value": "fz-timeseries-bb479fac93a3"
+     "value": "fz-timeseries-053cc7c4c3cb"
     },
     {
      "kind": "asset",
      "label": "Unit",
      "text": "E1-T-5001A",
-     "value": "fz-tag-73a14fb0a56c"
+     "value": "fz-tag-a79377494f32"
     },
     {
      "kind": "text",
@@ -309,7 +322,7 @@
      "kind": "number",
      "label": "Peak",
      "unit": "inH2O",
-     "value": 7.3855
+     "value": 7.3674
     },
     {
      "kind": "number",
@@ -331,7 +344,7 @@
     {
      "kind": "time",
      "label": "First outside",
-     "value": "2026-11-25T03:10"
+     "value": "2026-11-30T03:10"
     },
     {
      "kind": "text",
@@ -343,35 +356,29 @@
    "origin": "deterministic",
    "origin_label": "Rule",
    "standard": "API RP 584",
-   "start": "2026-11-25T03:10",
+   "start": "2026-11-30T03:10",
    "subjects": [
-    "fz-timeseries-bb479fac93a3",
-    "fz-tag-73a14fb0a56c"
+    "fz-timeseries-053cc7c4c3cb",
+    "fz-tag-a79377494f32"
    ],
    "value_usd": null
   },
-  "first_seen": "2026-11-26T15:35:04.781008+00:00",
+  "first_seen": "2026-12-01T13:54:47.510660+00:00",
   "handover": null,
   "history": [
    {
-    "first_seen": "2026-11-26T15:35:03.234600+00:00",
-    "id": 28,
+    "first_seen": "2026-12-01T13:54:42.786643+00:00",
+    "id": 18,
     "state": "closed",
-    "title": "Loop eval: steps on HRPT:E1.LT5001A.PV"
-   },
-   {
-    "first_seen": "2026-11-26T15:34:59.867820+00:00",
-    "id": 19,
-    "state": "closed",
-    "title": "Crude tank A high-high level shutdown on E1-T-5001A still bypassed, 15.6 h past its expiry"
+    "title": "Crude tank A high-high level shutdown on E1-T-5001A still bypassed, 13.9 h past its expiry"
    }
   ],
-  "id": 34,
-  "item_id": 35,
+  "id": 32,
+  "item_id": 33,
   "joined_to": null,
   "key": "IOW-HR-003",
   "label": "IOW breach",
-  "last_seen": "2026-11-26T15:35:04.781008+00:00",
+  "last_seen": "2026-12-01T13:54:47.510660+00:00",
   "moved_because": null,
   "need": "condition",
   "own_step": false,
@@ -387,7 +394,7 @@
   "reports": 1,
   "role": "engineer",
   "sent": {
-   "at": "2026-11-26T15:35:04.895206+00:00",
+   "at": "2026-12-01T13:54:47.644202+00:00",
    "by": "loop-ioc",
    "reason": "Loop eval: check it on site"
   },
@@ -399,16 +406,16 @@
   "sources": [],
   "state": "open",
   "subjects": [
-   "fz-timeseries-bb479fac93a3",
-   "fz-tag-73a14fb0a56c"
+   "fz-timeseries-053cc7c4c3cb",
+   "fz-tag-a79377494f32"
   ],
-  "task_id": 73,
+  "task_id": 71,
   "task_name": "Review IOW breach",
   "task_role": "engineer",
   "title": "IOW IOW-HR-003 standard breach on HRPT:E1.PT5003.PV: above 6, 1 time past the allowed 1 h",
   "type": "iow_breach",
   "unmatched": [],
-  "updated_at": "2026-11-26T15:35:04.781008+00:00",
+  "updated_at": "2026-12-01T13:54:47.510660+00:00",
   "value_usd": null,
   "warnings": []
  },
@@ -416,7 +423,7 @@
   "ask": "Loop eval: check it on site",
   "assets": [
    {
-    "fuzer_id": "fz-tag-1e240dc6c973",
+    "fuzer_id": "fz-tag-7ad135522177",
     "kind": "tag",
     "label": "G1-K-7001",
     "lat": 47.312,
@@ -429,7 +436,8 @@
   "case_state": "open",
   "checklist": [],
   "closed_at": null,
-  "due": "2026-11-26T23:35:05.589418+00:00",
+  "due": "2026-12-01T21:54:48.343494+00:00",
+  "escalated_at": null,
   "evidence": {
    "at": null,
    "finding": {
@@ -453,7 +461,7 @@
      {
       "kind": "text",
       "label": "Not checked",
-      "value": "rod_load, engine_cylinders, reliability, failure_trend, peers"
+      "value": "rod load, engine cylinders, reliability, failure trend, peers"
      }
     ],
     "method": "rotating_health",
@@ -491,7 +499,7 @@
     {
      "kind": "text",
      "label": "Not checked",
-     "value": "rod_load, engine_cylinders, reliability, failure_trend, peers"
+     "value": "rod load, engine cylinders, reliability, failure trend, peers"
     }
    ],
    "method": "Rotating machine health summary",
@@ -500,32 +508,44 @@
    "standard": "ISO 14224 (rotating classes); each check that applies cites its own standard",
    "start": null,
    "subjects": [
-    "fz-tag-1e240dc6c973"
+    "fz-tag-7ad135522177"
    ],
    "value_usd": null
   },
-  "first_seen": "2026-11-26T15:35:05.120526+00:00",
+  "first_seen": "2026-12-01T13:54:47.832317+00:00",
   "handover": null,
   "history": [
    {
-    "first_seen": "2026-11-26T15:35:03.220180+00:00",
-    "id": 24,
+    "first_seen": "2026-12-01T13:54:46.026365+00:00",
+    "id": 27,
     "state": "closed",
     "title": "Loop eval: steps on HRPT:G1.TT7021.PV"
    },
    {
-    "first_seen": "2026-11-26T15:35:03.205655+00:00",
-    "id": 21,
+    "first_seen": "2026-12-01T13:54:46.021510+00:00",
+    "id": 26,
     "state": "closed",
     "title": "Loop eval: steps on HRPT:G1.PT7010.PV"
+   },
+   {
+    "first_seen": "2026-12-01T13:54:46.001646+00:00",
+    "id": 22,
+    "state": "closed",
+    "title": "Loop eval: steps on HRPT:G1.VT7007.PV"
+   },
+   {
+    "first_seen": "2026-12-01T13:54:45.997274+00:00",
+    "id": 21,
+    "state": "closed",
+    "title": "Loop eval: steps on HRPT:G1.VT7007.PV"
    }
   ],
-  "id": 36,
-  "item_id": 37,
+  "id": 34,
+  "item_id": 35,
   "joined_to": null,
   "key": "G1-K-7001",
   "label": "Machine health",
-  "last_seen": "2026-11-26T15:35:05.120526+00:00",
+  "last_seen": "2026-12-01T13:54:47.832317+00:00",
   "moved_because": null,
   "need": "condition",
   "own_step": true,
@@ -541,7 +561,7 @@
   "reports": 1,
   "role": "operator",
   "sent": {
-   "at": "2026-11-26T15:35:05.589418+00:00",
+   "at": "2026-12-01T13:54:48.343494+00:00",
    "by": "loop-ioc",
    "reason": "Loop eval: check it on site"
   },
@@ -553,15 +573,15 @@
   "sources": [],
   "state": "open",
   "subjects": [
-   "fz-tag-1e240dc6c973"
+   "fz-tag-7ad135522177"
   ],
-  "task_id": 83,
+  "task_id": 81,
   "task_name": "Field check",
   "task_role": "operator",
   "title": "G1-K-7001 to watch: a leaking cylinder valve",
   "type": "machine_health",
   "unmatched": [],
-  "updated_at": "2026-11-26T15:35:05.120526+00:00",
+  "updated_at": "2026-12-01T13:54:47.832317+00:00",
   "value_usd": null,
   "warnings": []
  },
@@ -569,7 +589,7 @@
   "ask": "Loop eval: check it on site",
   "assets": [
    {
-    "fuzer_id": "fz-tag-1e240dc6c973",
+    "fuzer_id": "fz-tag-7ad135522177",
     "kind": "tag",
     "label": "G1-K-7001",
     "lat": 47.312,
@@ -584,24 +604,25 @@
    "Check the after-cooler before this stage: outlet temperature against its clean baseline, fans or cooling water.",
    "Check the anti-surge (recycle) valve: open recycle heats the suction.",
    "Restart only when the cooler is fixed or the load is cut; the trip will repeat on the next hot afternoon otherwise.",
-   "Trip 2 on this train in 45 days (last 2026-10-16, no precursor): ask reliability to review it."
+   "Trip 2 on this train in 45 days (last 2026-10-21, no precursor): ask reliability to review it."
   ],
   "closed_at": null,
-  "due": "2026-11-26T23:35:05.774798+00:00",
+  "due": "2026-12-01T21:54:48.550814+00:00",
+  "escalated_at": null,
   "evidence": {
    "finding": {
     "checks": [
      "Check the after-cooler before this stage: outlet temperature against its clean baseline, fans or cooling water.",
      "Check the anti-surge (recycle) valve: open recycle heats the suction.",
      "Restart only when the cooler is fixed or the load is cut; the trip will repeat on the next hot afternoon otherwise.",
-     "Trip 2 on this train in 45 days (last 2026-10-16, no precursor): ask reliability to review it."
+     "Trip 2 on this train in 45 days (last 2026-10-21, no precursor): ask reliability to review it."
     ],
     "detector": "trips.diagnosis",
     "items": [
      {
       "kind": "time",
       "label": "Tripped",
-      "value": "2026-11-25T02:45"
+      "value": "2026-11-30T02:45"
      },
      {
       "kind": "text",
@@ -611,7 +632,7 @@
      {
       "kind": "asset",
       "label": "Likely source",
-      "value": "fz-tag-1e240dc6c973"
+      "value": "fz-tag-7ad135522177"
      },
      {
       "kind": "text",
@@ -637,7 +658,7 @@
       "kind": "number",
       "label": "First out led the trip by",
       "unit": "min",
-      "value": 25
+      "value": 30
      },
      {
       "kind": "number",
@@ -647,26 +668,26 @@
     ],
     "method": "compressor_trip",
     "origin": "deterministic",
-    "start": "2026-11-25T02:45",
+    "start": "2026-11-30T02:45",
     "v": 1
    },
    "sequence": [
     {
-     "at": "2026-11-25T02:20",
+     "at": "2026-11-30T02:15",
      "direction": "up",
      "family": "discharge_temperature",
-     "from": 148.007,
-     "id": "fz-timeseries-7a85a00951c5",
-     "lead_minutes": 25,
+     "from": 146.903,
+     "id": "fz-timeseries-64219136a7a0",
+     "lead_minutes": 30,
      "measures": "Vapour Recovery Compressor Discharge Temperature",
      "point": "HRPT:G1.TT7006.PV",
-     "to": 204.714,
+     "to": 202.827,
      "unit": "G1-K-7001",
-     "unit_id": "fz-tag-1e240dc6c973",
+     "unit_id": "fz-tag-7ad135522177",
      "unit_of_measure": "degF"
     }
    ],
-   "tripped_at": "2026-11-25T02:45",
+   "tripped_at": "2026-11-30T02:45",
    "verdict": "review"
   },
   "field": [],
@@ -675,7 +696,7 @@
     "Check the after-cooler before this stage: outlet temperature against its clean baseline, fans or cooling water.",
     "Check the anti-surge (recycle) valve: open recycle heats the suction.",
     "Restart only when the cooler is fixed or the load is cut; the trip will repeat on the next hot afternoon otherwise.",
-    "Trip 2 on this train in 45 days (last 2026-10-16, no precursor): ask reliability to review it."
+    "Trip 2 on this train in 45 days (last 2026-10-21, no precursor): ask reliability to review it."
    ],
    "confidence": null,
    "detector": "trips.diagnosis",
@@ -684,7 +705,7 @@
     {
      "kind": "time",
      "label": "Tripped",
-     "value": "2026-11-25T02:45"
+     "value": "2026-11-30T02:45"
     },
     {
      "kind": "text",
@@ -695,7 +716,7 @@
      "kind": "asset",
      "label": "Likely source",
      "text": "G1-K-7001",
-     "value": "fz-tag-1e240dc6c973"
+     "value": "fz-tag-7ad135522177"
     },
     {
      "kind": "text",
@@ -721,7 +742,7 @@
      "kind": "number",
      "label": "First out led the trip by",
      "unit": "min",
-     "value": 25
+     "value": 30
     },
     {
      "kind": "number",
@@ -733,40 +754,52 @@
    "origin": "deterministic",
    "origin_label": "Rule",
    "standard": "ISO 13379-1 (symptom to cause)",
-   "start": "2026-11-25T02:45",
+   "start": "2026-11-30T02:45",
    "subjects": [
-    "fz-tag-1e240dc6c973"
+    "fz-tag-7ad135522177"
    ],
    "value_usd": null
   },
-  "first_seen": "2026-11-26T15:35:05.626507+00:00",
+  "first_seen": "2026-12-01T13:54:48.383996+00:00",
   "handover": null,
   "history": [
    {
-    "first_seen": "2026-11-26T15:35:05.120526+00:00",
-    "id": 36,
+    "first_seen": "2026-12-01T13:54:47.832317+00:00",
+    "id": 34,
     "state": "closed",
     "title": "G1-K-7001 to watch: a leaking cylinder valve"
    },
    {
-    "first_seen": "2026-11-26T15:35:03.220180+00:00",
-    "id": 24,
+    "first_seen": "2026-12-01T13:54:46.026365+00:00",
+    "id": 27,
     "state": "closed",
     "title": "Loop eval: steps on HRPT:G1.TT7021.PV"
    },
    {
-    "first_seen": "2026-11-26T15:35:03.205655+00:00",
-    "id": 21,
+    "first_seen": "2026-12-01T13:54:46.021510+00:00",
+    "id": 26,
     "state": "closed",
     "title": "Loop eval: steps on HRPT:G1.PT7010.PV"
+   },
+   {
+    "first_seen": "2026-12-01T13:54:46.001646+00:00",
+    "id": 22,
+    "state": "closed",
+    "title": "Loop eval: steps on HRPT:G1.VT7007.PV"
+   },
+   {
+    "first_seen": "2026-12-01T13:54:45.997274+00:00",
+    "id": 21,
+    "state": "closed",
+    "title": "Loop eval: steps on HRPT:G1.VT7007.PV"
    }
   ],
-  "id": 37,
-  "item_id": 38,
+  "id": 35,
+  "item_id": 36,
   "joined_to": null,
-  "key": "HRPT-G1:G1-V-7002@2026-11-25T02:45",
+  "key": "HRPT-G1:G1-V-7002@2026-11-30T02:45",
   "label": "Compressor trip",
-  "last_seen": "2026-11-26T15:35:05.626507+00:00",
+  "last_seen": "2026-12-01T13:54:48.383996+00:00",
   "moved_because": null,
   "need": "condition",
   "own_step": true,
@@ -782,7 +815,7 @@
   "reports": 1,
   "role": "operator",
   "sent": {
-   "at": "2026-11-26T15:35:05.774798+00:00",
+   "at": "2026-12-01T13:54:48.550814+00:00",
    "by": "loop-ioc",
    "reason": "Loop eval: check it on site"
   },
@@ -794,15 +827,15 @@
   "sources": [],
   "state": "open",
   "subjects": [
-   "fz-tag-1e240dc6c973"
+   "fz-tag-7ad135522177"
   ],
-  "task_id": 90,
+  "task_id": 88,
   "task_name": "Field check",
   "task_role": "operator",
-  "title": "Train from G1-V-7002 (HRPT-G1) tripped 2026-11-25 02:45: high discharge temperature on G1-K-7001, HRPT:G1.TT7006.PV moved 25 min before. Restart after checks; reliability to review",
+  "title": "Train from G1-V-7002 (HRPT-G1) tripped 2026-11-30 02:45: high discharge temperature on G1-K-7001, HRPT:G1.TT7006.PV moved 30 min before. Restart after checks; reliability to review",
   "type": "machine_trip",
   "unmatched": [],
-  "updated_at": "2026-11-26T15:35:05.626507+00:00",
+  "updated_at": "2026-12-01T13:54:48.383996+00:00",
   "value_usd": null,
   "warnings": []
  },
@@ -810,7 +843,7 @@
   "ask": "Loop eval: check it on site",
   "assets": [
    {
-    "fuzer_id": "fz-tag-0102f4de68b5",
+    "fuzer_id": "fz-tag-3791c3f67e69",
     "kind": "tag",
     "label": "H1-G-8004",
     "lat": 47.309,
@@ -819,7 +852,7 @@
     "site": "Area H1 utilities and thermal oxidiser"
    },
    {
-    "fuzer_id": "fz-isolation-cee926dd6764",
+    "fuzer_id": "fz-isolation-e9e983ed2550",
     "kind": "isolation",
     "label": "ISO-31105-1",
     "lat": null,
@@ -828,7 +861,7 @@
     "site": null
    },
    {
-    "fuzer_id": "fz-permit-df651d98e679",
+    "fuzer_id": "fz-permit-124dcc662866",
     "kind": "permit",
     "label": "PTW-31105",
     "lat": null,
@@ -841,7 +874,8 @@
   "case_state": "open",
   "checklist": [],
   "closed_at": null,
-  "due": "2026-11-26T23:35:05.829673+00:00",
+  "due": "2026-12-01T21:54:48.608650+00:00",
+  "escalated_at": null,
   "evidence": {
    "finding": {
     "detector": "permits.permit_lapsed",
@@ -874,7 +908,7 @@
      {
       "kind": "time",
       "label": "Valid to",
-      "value": "2026-11-17 18:00"
+      "value": "2026-11-22 18:00"
      },
      {
       "kind": "text",
@@ -884,7 +918,7 @@
     ],
     "method": "Permit to work register: permits past their valid-to time and not closed, read with the state of each isolation they hold",
     "origin": "deterministic",
-    "start": "2026-11-17 18:00",
+    "start": "2026-11-22 18:00",
     "v": 1
    },
    "isolations": [
@@ -928,7 +962,7 @@
     {
      "kind": "time",
      "label": "Valid to",
-     "value": "2026-11-17 18:00"
+     "value": "2026-11-22 18:00"
     },
     {
      "kind": "text",
@@ -940,23 +974,23 @@
    "origin": "deterministic",
    "origin_label": "Rule",
    "standard": null,
-   "start": "2026-11-17 18:00",
+   "start": "2026-11-22 18:00",
    "subjects": [
-    "fz-tag-0102f4de68b5",
-    "fz-isolation-cee926dd6764",
-    "fz-permit-df651d98e679"
+    "fz-tag-3791c3f67e69",
+    "fz-isolation-e9e983ed2550",
+    "fz-permit-124dcc662866"
    ],
    "value_usd": null
   },
-  "first_seen": "2026-11-26T15:35:05.816460+00:00",
+  "first_seen": "2026-12-01T13:54:48.595225+00:00",
   "handover": null,
   "history": [],
-  "id": 38,
-  "item_id": 39,
+  "id": 36,
+  "item_id": 37,
   "joined_to": null,
   "key": "PTW-31105",
   "label": "Permit lapsed with plant still isolated",
-  "last_seen": "2026-11-26T15:35:05.816460+00:00",
+  "last_seen": "2026-12-01T13:54:48.595225+00:00",
   "moved_because": null,
   "need": "condition",
   "own_step": true,
@@ -978,8 +1012,8 @@
     "state": "expired",
     "type": "electrical",
     "valid": false,
-    "valid_from": "2026-11-16 06:00",
-    "valid_to": "2026-11-17 18:00",
+    "valid_from": "2026-11-21 06:00",
+    "valid_to": "2026-11-22 18:00",
     "why_not": "expired",
     "work": "Standby generator load test"
    }
@@ -990,7 +1024,7 @@
   "reports": 1,
   "role": "operator",
   "sent": {
-   "at": "2026-11-26T15:35:05.829673+00:00",
+   "at": "2026-12-01T13:54:48.608650+00:00",
    "by": "loop-ioc",
    "reason": "Loop eval: check it on site"
   },
@@ -1002,17 +1036,17 @@
   "sources": [],
   "state": "open",
   "subjects": [
-   "fz-tag-0102f4de68b5",
-   "fz-isolation-cee926dd6764",
-   "fz-permit-df651d98e679"
+   "fz-tag-3791c3f67e69",
+   "fz-isolation-e9e983ed2550",
+   "fz-permit-124dcc662866"
   ],
-  "task_id": 99,
+  "task_id": 97,
   "task_name": "Field check",
   "task_role": "operator",
   "title": "Permit PTW-31105 lapsed with 1 isolation still in place on H1-G-8004",
   "type": "permit_lapsed",
   "unmatched": [],
-  "updated_at": "2026-11-26T15:35:05.816460+00:00",
+  "updated_at": "2026-12-01T13:54:48.595225+00:00",
   "value_usd": null,
   "warnings": []
  },
@@ -1020,7 +1054,7 @@
   "ask": "Loop eval: check it on site",
   "assets": [
    {
-    "fuzer_id": "fz-tag-1e240dc6c973",
+    "fuzer_id": "fz-tag-7ad135522177",
     "kind": "tag",
     "label": "G1-K-7001",
     "lat": 47.312,
@@ -1033,7 +1067,8 @@
   "case_state": "open",
   "checklist": [],
   "closed_at": null,
-  "due": "2026-11-26T23:35:13.338253+00:00",
+  "due": "2026-12-01T21:54:54.258594+00:00",
+  "escalated_at": null,
   "evidence": {
    "finding": {
     "detector": "rounds.reading",
@@ -1077,17 +1112,17 @@
      {
       "kind": "time",
       "label": "Taken",
-      "value": "2026-11-26T15:35+00:00"
+      "value": "2026-12-01T13:54+00:00"
      },
      {
       "kind": "asset",
       "label": "On",
-      "value": "fz-tag-1e240dc6c973"
+      "value": "fz-tag-7ad135522177"
      }
     ],
     "method": "A round reading outside its limits",
     "origin": "deterministic",
-    "start": "2026-11-26T15:35+00:00",
+    "start": "2026-12-01T13:54+00:00",
     "v": 1
    },
    "point": "R-G1-02",
@@ -1140,65 +1175,65 @@
     {
      "kind": "time",
      "label": "Taken",
-     "value": "2026-11-26T15:35+00:00"
+     "value": "2026-12-01T13:54+00:00"
     },
     {
      "kind": "asset",
      "label": "On",
      "text": "G1-K-7001",
-     "value": "fz-tag-1e240dc6c973"
+     "value": "fz-tag-7ad135522177"
     }
    ],
    "method": "A round reading outside its limits",
    "origin": "deterministic",
    "origin_label": "Rule",
    "standard": null,
-   "start": "2026-11-26T15:35+00:00",
+   "start": "2026-12-01T13:54+00:00",
    "subjects": [
-    "fz-tag-1e240dc6c973"
+    "fz-tag-7ad135522177"
    ],
    "value_usd": null
   },
-  "first_seen": "2026-11-26T15:35:13.312966+00:00",
+  "first_seen": "2026-12-01T13:54:54.230250+00:00",
   "handover": null,
   "history": [
    {
-    "first_seen": "2026-11-26T15:35:13.057445+00:00",
-    "id": 128,
+    "first_seen": "2026-12-01T13:54:53.942998+00:00",
+    "id": 127,
     "state": "cleared",
     "title": "Does A1-T-1001 pipe to G1-K-7001 on HRPT-A1-PID-001?"
    },
    {
-    "first_seen": "2026-11-26T15:35:12.542176+00:00",
-    "id": 115,
+    "first_seen": "2026-12-01T13:54:53.405896+00:00",
+    "id": 114,
     "state": "cleared",
     "title": "Does A1-T-1001 pipe to G1-K-7001 on HRPT-A1-PID-001?"
    },
    {
-    "first_seen": "2026-11-26T15:35:12.107161+00:00",
-    "id": 107,
+    "first_seen": "2026-12-01T13:54:53.059740+00:00",
+    "id": 106,
     "state": "cleared",
     "title": "Does A1-T-1001 pipe to G1-K-7001 on HRPT-A1-PID-001?"
    },
    {
-    "first_seen": "2026-11-26T15:35:11.778292+00:00",
-    "id": 94,
+    "first_seen": "2026-12-01T13:54:52.714955+00:00",
+    "id": 93,
     "state": "cleared",
     "title": "Does A1-T-1001 pipe to G1-K-7001 on HRPT-A1-PID-001?"
    },
    {
-    "first_seen": "2026-11-26T15:35:11.275246+00:00",
-    "id": 81,
+    "first_seen": "2026-12-01T13:54:51.900473+00:00",
+    "id": 80,
     "state": "cleared",
     "title": "Does A1-T-1001 pipe to G1-K-7001 on HRPT-A1-PID-001?"
    }
   ],
-  "id": 139,
-  "item_id": 143,
+  "id": 138,
+  "item_id": 142,
   "joined_to": null,
   "key": "R-G1-02",
   "label": "Round finding",
-  "last_seen": "2026-11-26T15:35:13.312966+00:00",
+  "last_seen": "2026-12-01T13:54:54.230250+00:00",
   "moved_because": null,
   "need": "condition",
   "own_step": true,
@@ -1214,7 +1249,7 @@
   "reports": 1,
   "role": "operator",
   "sent": {
-   "at": "2026-11-26T15:35:13.338253+00:00",
+   "at": "2026-12-01T13:54:54.258594+00:00",
    "by": "loop-ioc",
    "reason": "Loop eval: check it on site"
   },
@@ -1226,7 +1261,7 @@
   "sources": [],
   "state": "open",
   "subjects": [
-   "fz-tag-1e240dc6c973"
+   "fz-tag-7ad135522177"
   ],
   "task_id": 357,
   "task_name": "Field check",
@@ -1234,7 +1269,7 @@
   "title": "Frame vibration on G1-K-7001: 0.36 in/s, limits 0 to 0.28 in/s",
   "type": "round_finding",
   "unmatched": [],
-  "updated_at": "2026-11-26T15:35:13.312966+00:00",
+  "updated_at": "2026-12-01T13:54:54.230250+00:00",
   "value_usd": null,
   "warnings": []
  },
@@ -1242,47 +1277,48 @@
   "ask": "Loop eval: check it on site",
   "assets": [
    {
-    "fuzer_id": "fz-equipment-2f94b612ff03",
+    "fuzer_id": "fz-equipment-d3cbbb96f16b",
     "kind": "equipment",
-    "label": "G1-K-7001 Vapour Recovery Compressor",
+    "label": "A1-P-1003B Mainline Pump B",
     "lat": null,
     "lon": null,
     "offshore": false,
     "site": null
    },
    {
-    "fuzer_id": "fz-tag-1e240dc6c973",
+    "fuzer_id": "fz-tag-a0d3a53551f9",
     "kind": "tag",
-    "label": "G1-K-7001",
-    "lat": 47.312,
-    "lon": -110.952,
+    "label": "A1-P-1003B",
+    "lat": 47.62,
+    "lon": -112.4,
     "offshore": false,
-    "site": "Area G1 vapour recovery"
+    "site": "Area A1 origin pump station"
    }
   ],
   "assignee": "loop-field",
   "case_state": "open",
   "checklist": [],
   "closed_at": null,
-  "due": "2026-11-29T15:35:06.037682+00:00",
+  "due": "2026-12-15T13:54:48.848027+00:00",
+  "escalated_at": null,
   "evidence": {
-   "cause_code": "CA-FAN",
-   "created": "2026-11-25",
-   "damage_code": "DM-OHT",
+   "cause_code": "CA-WEAR",
+   "created": "2026-11-11",
+   "damage_code": "DM-PDE",
    "failure_mechanism": "2.4",
-   "failure_mode": "OHE",
+   "failure_mode": "PDE",
    "finding": {
     "detector": "sap.notification",
     "items": [
      {
       "kind": "text",
       "label": "Notification",
-      "value": "10007001"
+      "value": "10007006"
      },
      {
       "kind": "text",
       "label": "Notification type",
-      "value": "malfunction report (M2)"
+      "value": "maintenance request (M1)"
      },
      {
       "kind": "text",
@@ -1292,17 +1328,17 @@
      {
       "kind": "text",
       "label": "Created in SAP",
-      "value": "2026-11-25"
+      "value": "2026-11-11"
      },
      {
       "kind": "text",
       "label": "SAP priority",
-      "value": "2"
+      "value": "3"
      },
      {
       "kind": "text",
       "label": "Failure mode",
-      "value": "Overheating (OHE)"
+      "value": "Parameter deviation (PDE)"
      },
      {
       "kind": "text",
@@ -1312,12 +1348,12 @@
     ],
     "method": "An open notification with no work order",
     "origin": "external",
-    "start": "2026-11-25",
+    "start": "2026-11-11",
     "v": 1
    },
-   "notif_type": "M2",
-   "notification": "10007001",
-   "priority": "2",
+   "notif_type": "M1",
+   "notification": "10007006",
+   "priority": "3",
    "status": "OSNO"
   },
   "field": [],
@@ -1330,12 +1366,12 @@
     {
      "kind": "text",
      "label": "Notification",
-     "value": "10007001"
+     "value": "10007006"
     },
     {
      "kind": "text",
      "label": "Notification type",
-     "value": "malfunction report (M2)"
+     "value": "maintenance request (M1)"
     },
     {
      "kind": "text",
@@ -1345,17 +1381,17 @@
     {
      "kind": "text",
      "label": "Created in SAP",
-     "value": "2026-11-25"
+     "value": "2026-11-11"
     },
     {
      "kind": "text",
      "label": "SAP priority",
-     "value": "2"
+     "value": "3"
     },
     {
      "kind": "text",
      "label": "Failure mode",
-     "value": "Overheating (OHE)"
+     "value": "Parameter deviation (PDE)"
     },
     {
      "kind": "text",
@@ -1367,53 +1403,29 @@
    "origin": "external",
    "origin_label": "Reported by",
    "standard": null,
-   "start": "2026-11-25",
+   "start": "2026-11-11",
    "subjects": [
-    "fz-equipment-2f94b612ff03",
-    "fz-tag-1e240dc6c973"
+    "fz-equipment-d3cbbb96f16b",
+    "fz-tag-a0d3a53551f9"
    ],
    "value_usd": null
   },
-  "first_seen": "2026-11-26T15:35:06.037682+00:00",
+  "first_seen": "2026-12-01T13:54:48.848027+00:00",
   "handover": null,
   "history": [
    {
-    "first_seen": "2026-11-26T15:35:06.011019+00:00",
-    "id": 50,
+    "first_seen": "2026-12-01T13:54:48.776579+00:00",
+    "id": 47,
     "state": "closed",
-    "title": "VRU compressor high discharge temperature trip on G1-K-7001 demanded 2 times in 365 days, designed for 0.1"
-   },
-   {
-    "first_seen": "2026-11-26T15:35:05.950683+00:00",
-    "id": 45,
-    "state": "cleared",
-    "title": "4000-hour service, VRU compressor (due 12 Mar)"
-   },
-   {
-    "first_seen": "2026-11-26T15:35:05.626507+00:00",
-    "id": 37,
-    "state": "closed",
-    "title": "Train from G1-V-7002 (HRPT-G1) tripped 2026-11-25 02:45: high discharge temperature on G1-K-7001, HRPT:G1.TT7006.PV moved 25 min before. Restart after checks; reliability to review"
-   },
-   {
-    "first_seen": "2026-11-26T15:35:05.120526+00:00",
-    "id": 36,
-    "state": "closed",
-    "title": "G1-K-7001 to watch: a leaking cylinder valve"
-   },
-   {
-    "first_seen": "2026-11-26T15:35:03.220180+00:00",
-    "id": 24,
-    "state": "closed",
-    "title": "Loop eval: steps on HRPT:G1.TT7021.PV"
+    "title": "Annual vibration and alignment check, mainline pump B (due 05 May)"
    }
   ],
-  "id": 53,
-  "item_id": 54,
+  "id": 51,
+  "item_id": 52,
   "joined_to": null,
-  "key": "10007001",
+  "key": "10007006",
   "label": "SAP notification",
-  "last_seen": "2026-11-26T15:35:06.037682+00:00",
+  "last_seen": "2026-12-01T13:54:48.848027+00:00",
   "moved_because": null,
   "need": "condition",
   "own_step": true,
@@ -1423,13 +1435,13 @@
    "needed": false,
    "permit": null
   },
-  "priority": 3.0,
+  "priority": 2.0,
   "queued": false,
   "raised_count": 1,
-  "reports": 2,
+  "reports": 1,
   "role": "operator",
   "sent": {
-   "at": "2026-11-26T15:35:06.051915+00:00",
+   "at": "2026-12-01T13:54:48.862861+00:00",
    "by": "loop-ioc",
    "reason": "Loop eval: check it on site"
   },
@@ -1438,160 +1450,19 @@
   "shelved_until": null,
   "signal": null,
   "source": "sap",
-  "sources": [
-   {
-    "finding": {
-     "checks": [],
-     "confidence": null,
-     "detector": "sap.notification",
-     "end": null,
-     "items": [
-      {
-       "kind": "text",
-       "label": "Notification",
-       "value": "10007001"
-      },
-      {
-       "kind": "text",
-       "label": "Notification type",
-       "value": "malfunction report (M2)"
-      },
-      {
-       "kind": "text",
-       "label": "Status",
-       "value": "outstanding (OSNO)"
-      },
-      {
-       "kind": "text",
-       "label": "Created in SAP",
-       "value": "2026-11-25"
-      },
-      {
-       "kind": "text",
-       "label": "SAP priority",
-       "value": "2"
-      },
-      {
-       "kind": "text",
-       "label": "Failure mode",
-       "value": "Overheating (OHE)"
-      },
-      {
-       "kind": "text",
-       "label": "Failure mechanism",
-       "value": "Wear (2.4)"
-      }
-     ],
-     "method": "An open notification with no work order",
-     "origin": "external",
-     "origin_label": "Reported by",
-     "standard": null,
-     "start": "2026-11-25",
-     "subjects": [
-      "fz-equipment-2f94b612ff03",
-      "fz-tag-1e240dc6c973"
-     ],
-     "value_usd": null
-    },
-    "first_seen": "2026-11-26T15:35:06.037682+00:00",
-    "id": 53,
-    "joined_to": null,
-    "key": "10007001",
-    "label": "SAP notification",
-    "last_seen": "2026-11-26T15:35:06.037682+00:00",
-    "source": "sap",
-    "state": "open",
-    "subjects": [
-     "fz-equipment-2f94b612ff03",
-     "fz-tag-1e240dc6c973"
-    ],
-    "title": "VRU compressor tripped on high discharge temperature (notification 10007001)",
-    "type": "sap_notification",
-    "value_usd": null
-   },
-   {
-    "finding": {
-     "checks": [],
-     "confidence": null,
-     "detector": "sap.notification",
-     "end": null,
-     "items": [
-      {
-       "kind": "text",
-       "label": "Notification",
-       "value": "10007002"
-      },
-      {
-       "kind": "text",
-       "label": "Notification type",
-       "value": "maintenance request (M1)"
-      },
-      {
-       "kind": "text",
-       "label": "Status",
-       "value": "outstanding (OSNO)"
-      },
-      {
-       "kind": "text",
-       "label": "Created in SAP",
-       "value": "2026-11-21"
-      },
-      {
-       "kind": "text",
-       "label": "SAP priority",
-       "value": "3"
-      },
-      {
-       "kind": "text",
-       "label": "Failure mode",
-       "value": "Overheating (OHE)"
-      },
-      {
-       "kind": "text",
-       "label": "Failure mechanism",
-       "value": "Wear (2.4)"
-      }
-     ],
-     "method": "An open notification with no work order",
-     "origin": "external",
-     "origin_label": "Reported by",
-     "standard": null,
-     "start": "2026-11-21",
-     "subjects": [
-      "fz-equipment-2f94b612ff03",
-      "fz-tag-1e240dc6c973"
-     ],
-     "value_usd": null
-    },
-    "first_seen": "2026-11-26T15:35:06.034163+00:00",
-    "id": 52,
-    "joined_to": 53,
-    "key": "10007002",
-    "label": "SAP notification",
-    "last_seen": "2026-11-26T15:35:06.034163+00:00",
-    "source": "sap",
-    "state": "open",
-    "subjects": [
-     "fz-equipment-2f94b612ff03",
-     "fz-tag-1e240dc6c973"
-    ],
-    "title": "Cylinder 2 discharge running hot; check 2nd stage valves (notification 10007002)",
-    "type": "sap_notification",
-    "value_usd": null
-   }
-  ],
+  "sources": [],
   "state": "open",
   "subjects": [
-   "fz-equipment-2f94b612ff03",
-   "fz-tag-1e240dc6c973"
+   "fz-equipment-d3cbbb96f16b",
+   "fz-tag-a0d3a53551f9"
   ],
-  "task_id": 140,
+  "task_id": 138,
   "task_name": "Field check",
   "task_role": "operator",
-  "title": "VRU compressor tripped on high discharge temperature (notification 10007001)",
+  "title": "Mainline pump B below its curve; plan an impeller check (notification 10007006)",
   "type": "sap_notification",
   "unmatched": [],
-  "updated_at": "2026-11-26T15:35:06.059252+00:00",
+  "updated_at": "2026-12-01T13:54:48.869695+00:00",
   "value_usd": null,
   "warnings": []
  },
@@ -1599,18 +1470,18 @@
   "ask": "Loop eval: check it on site",
   "assets": [
    {
-    "fuzer_id": "fz-tag-1e240dc6c973",
+    "fuzer_id": "fz-tag-a79377494f32",
     "kind": "tag",
-    "label": "G1-K-7001",
-    "lat": 47.312,
-    "lon": -110.952,
+    "label": "E1-T-5001A",
+    "lat": 47.311,
+    "lon": -110.951,
     "offshore": false,
-    "site": "Area G1 vapour recovery"
+    "site": "Area E1 terminal tank farm"
    },
    {
-    "fuzer_id": "fz-timeseries-76a3c85b56ca",
+    "fuzer_id": "fz-timeseries-053cc7c4c3cb",
     "kind": "timeseries",
-    "label": "HRPT:G1.TT7021.PV",
+    "label": "HRPT:E1.PT5003.PV",
     "lat": null,
     "lon": null,
     "offshore": false,
@@ -1621,26 +1492,27 @@
   "case_state": "open",
   "checklist": [],
   "closed_at": null,
-  "due": "2026-11-26T23:35:09.154696+00:00",
+  "due": "2026-12-01T21:54:49.888500+00:00",
+  "escalated_at": null,
   "evidence": {
-   "detections": 12,
+   "detections": 10,
    "finding": {
     "detector": "sre.excursions",
     "items": [
      {
       "kind": "asset",
       "label": "First seen on",
-      "value": "fz-timeseries-76a3c85b56ca"
+      "value": "fz-timeseries-053cc7c4c3cb"
      },
      {
       "kind": "asset",
       "label": "Started at",
-      "value": "fz-tag-1e240dc6c973"
+      "value": "fz-tag-a79377494f32"
      },
      {
       "kind": "time",
       "label": "Started",
-      "value": "2026-11-25T00:00"
+      "value": "2026-11-30T02:10"
      },
      {
       "kind": "flag",
@@ -1650,8 +1522,8 @@
      {
       "kind": "number",
       "label": "Peak",
-      "unit": "degF",
-      "value": 614.509
+      "unit": "inH2O",
+      "value": 7.1484
      },
      {
       "kind": "number",
@@ -1661,22 +1533,22 @@
      {
       "kind": "number",
       "label": "Detections",
-      "value": 12
+      "value": 10
      },
      {
       "kind": "text",
       "label": "Why this value",
-      "value": "High alarm on G1-K-7001: risk extreme (A-critical, 1 failures/yr; $24,658). Worth $24,658, due now."
+      "value": "High alarm on E1-PT-5003: nothing at stake found. Worth $0, due now."
      }
     ],
     "method": "Detections grouped into one upset by time and plant topology",
     "origin": "deterministic",
-    "start": "2026-11-25T00:00",
+    "start": "2026-11-30T02:10",
     "v": 1
    },
    "first_detection": "excursions:alarm:hi",
-   "first_point": "HRPT:G1.TT7021.PV",
-   "first_unit": "G1-K-7001",
+   "first_point": "HRPT:E1.PT5003.PV",
+   "first_unit": "E1-T-5001A",
    "incident_id": "upset:6",
    "ongoing": true,
    "priority": {
@@ -1698,14 +1570,14 @@
        "oil_bbl": 75.0
       },
       "sources": {
-       "oil_bbld": "EC downtime caused by the tag since 2025-11-26, per day",
+       "oil_bbld": "EC downtime caused by the tag since 2025-12-01, per day",
        "prices": "built-in defaults"
       },
       "status": "ok",
       "value_usd": 0
      },
      "risk": {
-      "band": "extreme",
+      "band": "low",
       "consequence": {
        "asset": 4,
        "environment": 3,
@@ -1714,19 +1586,19 @@
       },
       "consequence_level": 4,
       "criticality": "A",
-      "failures_per_year": 1.0,
-      "likelihood_level": 4,
-      "matrix_cell": 16,
+      "failures_per_year": 0.0,
+      "likelihood_level": 1,
+      "matrix_cell": 4,
       "sources": {
        "criticality": "SAP functional location ABC indicator",
-       "failures_per_year": "SAP notifications 2024-11-27 to 2026-11-27",
+       "failures_per_year": "SAP notifications 2024-12-02 to 2026-12-02",
        "matrix": "built-in defaults"
       },
       "status": "ok",
-      "value_usd": 24658
+      "value_usd": 0
      }
     },
-    "reason": "High alarm on G1-K-7001: risk extreme (A-critical, 1 failures/yr; $24,658). Worth $24,658, due now.",
+    "reason": "High alarm on E1-PT-5003: nothing at stake found. Worth $0, due now.",
     "unknown": [
      "effort"
     ],
@@ -1738,9 +1610,9 @@
      },
      "status": "ok"
     },
-    "value_usd": 24658
+    "value_usd": 0
    },
-   "start": "2026-11-25T00:00",
+   "start": "2026-11-30T02:10",
    "units": 4,
    "upset_id": 6
   },
@@ -1754,19 +1626,19 @@
     {
      "kind": "asset",
      "label": "First seen on",
-     "text": "HRPT:G1.TT7021.PV",
-     "value": "fz-timeseries-76a3c85b56ca"
+     "text": "HRPT:E1.PT5003.PV",
+     "value": "fz-timeseries-053cc7c4c3cb"
     },
     {
      "kind": "asset",
      "label": "Started at",
-     "text": "G1-K-7001",
-     "value": "fz-tag-1e240dc6c973"
+     "text": "E1-T-5001A",
+     "value": "fz-tag-a79377494f32"
     },
     {
      "kind": "time",
      "label": "Started",
-     "value": "2026-11-25T00:00"
+     "value": "2026-11-30T02:10"
     },
     {
      "kind": "flag",
@@ -1776,8 +1648,8 @@
     {
      "kind": "number",
      "label": "Peak",
-     "unit": "degF",
-     "value": 614.509
+     "unit": "inH2O",
+     "value": 7.1484
     },
     {
      "kind": "number",
@@ -1787,65 +1659,53 @@
     {
      "kind": "number",
      "label": "Detections",
-     "value": 12
+     "value": 10
     },
     {
      "kind": "text",
      "label": "Why this value",
-     "value": "High alarm on G1-K-7001: risk extreme (A-critical, 1 failures/yr; $24,658). Worth $24,658, due now."
+     "value": "High alarm on E1-PT-5003: nothing at stake found. Worth $0, due now."
     }
    ],
    "method": "Detections grouped into one upset by time and plant topology",
    "origin": "deterministic",
    "origin_label": "Rule",
    "standard": null,
-   "start": "2026-11-25T00:00",
+   "start": "2026-11-30T02:10",
    "subjects": [
-    "fz-tag-1e240dc6c973",
-    "fz-timeseries-76a3c85b56ca"
+    "fz-tag-a79377494f32",
+    "fz-timeseries-053cc7c4c3cb"
    ],
-   "value_usd": 24658.0
+   "value_usd": 0.0
   },
-  "first_seen": "2026-11-26T15:35:09.125309+00:00",
+  "first_seen": "2026-12-01T13:54:49.872535+00:00",
   "handover": null,
   "history": [
    {
-    "first_seen": "2026-11-26T15:35:06.037682+00:00",
-    "id": 53,
-    "state": "closed",
-    "title": "VRU compressor tripped on high discharge temperature (notification 10007001)"
-   },
-   {
-    "first_seen": "2026-11-26T15:35:06.034163+00:00",
-    "id": 52,
-    "state": "closed",
-    "title": "Cylinder 2 discharge running hot; check 2nd stage valves (notification 10007002)"
-   },
-   {
-    "first_seen": "2026-11-26T15:35:06.011019+00:00",
-    "id": 50,
-    "state": "closed",
-    "title": "VRU compressor high discharge temperature trip on G1-K-7001 demanded 2 times in 365 days, designed for 0.1"
-   },
-   {
-    "first_seen": "2026-11-26T15:35:05.950683+00:00",
-    "id": 45,
+    "first_seen": "2026-12-01T13:54:48.770819+00:00",
+    "id": 46,
     "state": "cleared",
-    "title": "4000-hour service, VRU compressor (due 12 Mar)"
+    "title": "Floating roof seal inspection, crude tank A (due 04 Feb)"
    },
    {
-    "first_seen": "2026-11-26T15:35:05.626507+00:00",
-    "id": 37,
+    "first_seen": "2026-12-01T13:54:47.510660+00:00",
+    "id": 32,
     "state": "closed",
-    "title": "Train from G1-V-7002 (HRPT-G1) tripped 2026-11-25 02:45: high discharge temperature on G1-K-7001, HRPT:G1.TT7006.PV moved 25 min before. Restart after checks; reliability to review"
+    "title": "IOW IOW-HR-003 standard breach on HRPT:E1.PT5003.PV: above 6, 1 time past the allowed 1 h"
+   },
+   {
+    "first_seen": "2026-12-01T13:54:42.786643+00:00",
+    "id": 18,
+    "state": "closed",
+    "title": "Crude tank A high-high level shutdown on E1-T-5001A still bypassed, 13.9 h past its expiry"
    }
   ],
-  "id": 55,
-  "item_id": 59,
+  "id": 54,
+  "item_id": 58,
   "joined_to": null,
   "key": "upset:6",
   "label": "Process upset",
-  "last_seen": "2026-11-26T15:35:09.125309+00:00",
+  "last_seen": "2026-12-01T13:54:49.872535+00:00",
   "moved_because": null,
   "need": "condition",
   "own_step": true,
@@ -1855,13 +1715,13 @@
    "needed": false,
    "permit": null
   },
-  "priority": 24658.0,
+  "priority": 0.0,
   "queued": false,
   "raised_count": 1,
   "reports": 1,
   "role": "operator",
   "sent": {
-   "at": "2026-11-26T15:35:09.154696+00:00",
+   "at": "2026-12-01T13:54:49.888500+00:00",
    "by": "loop-ioc",
    "reason": "Loop eval: check it on site"
   },
@@ -1873,17 +1733,17 @@
   "sources": [],
   "state": "open",
   "subjects": [
-   "fz-tag-1e240dc6c973",
-   "fz-timeseries-76a3c85b56ca"
+   "fz-tag-a79377494f32",
+   "fz-timeseries-053cc7c4c3cb"
   ],
   "task_id": 159,
   "task_name": "Field check",
   "task_role": "operator",
-  "title": "High alarm on G1-K-7001 (peak 614.5 degF) from 2026-11-25 00:00, across 4 assets",
+  "title": "High alarm on E1-PT-5003 (peak 7.148 inH2O) from 2026-11-30 02:10, across 4 assets",
   "type": "upset",
   "unmatched": [],
-  "updated_at": "2026-11-26T15:35:09.125309+00:00",
-  "value_usd": 24658.0,
+  "updated_at": "2026-12-01T13:54:49.872535+00:00",
+  "value_usd": 0.0,
   "warnings": []
  }
 }
