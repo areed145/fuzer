@@ -262,13 +262,25 @@ def _reported(conn, item: dict) -> str:
     return (messages.text_of(conn, x["id"]) if x else None) or item["title"] or ""
 
 
+_WORD = re.compile(r"[a-z]{3,}")
+_SMALL = frozenset(("the", "and", "for", "with", "from", "near", "still", "there", "again", "its", "not", "out", "off",
+                    "are", "was", "has", "been", "this", "that", "one", "into", "over"))
+
+
+def _words(title: str | None) -> set[str]:
+    """A title's words, for telling which case says the same thing: no tags, numbers or small words, no plural s."""
+    return {w[:-1] if len(w) > 4 and w.endswith("s") else w for w in _WORD.findall((title or "").lower())} - _SMALL
+
+
 def duplicate_candidate(conn, item_id: int) -> dict | None:
     """The case a case most likely duplicates, for the close-out to suggest (tour F, F9): another case about the same
     equipment (`exceptions.anchors`: a tag, what it is installed at or part of), open, else closed within
-    `exceptions.join_hours`, the open and newest first. None when nothing matches."""
+    `exceptions.join_hours`; the one whose title shares the most words first, then one on the very same subject, the
+    open and newest first (tour G4: a gas smell was offered a fogged gauge on the vessel's level transmitter, not the
+    gas smell on the vessel). None when nothing matches."""
     from . import exceptions
 
-    me = conn.execute("select subjects from work_item where id = %s", (item_id,)).fetchone()
+    me = conn.execute("select subjects, title from work_item where id = %s", (item_id,)).fetchone()
     mine = exceptions.anchors(conn, list(me["subjects"] or [])) if me else set()
     if not mine:
         return None
@@ -282,8 +294,10 @@ def duplicate_candidate(conn, item_id: int) -> dict | None:
         order by closed_at is null desc, created_at desc limit 200
         """, {"i": item_id, "h": hours}).fetchall()
     of = exceptions.anchor_map(conn, sorted({s for r in rows for s in r["subjects"]}))  # one query for them all
-    return next(({"item_id": r["id"], "title": r["title"]} for r in rows
-                 if any(mine & of.get(s, set()) for s in r["subjects"])), None)
+    said, own = _words(me["title"]), set(me["subjects"])
+    near = [r for r in rows if any(mine & of.get(s, set()) for s in r["subjects"])]  # open and newest first already
+    best = max(near, key=lambda r: (len(said & _words(r["title"])), bool(own & set(r["subjects"]))), default=None)
+    return {"item_id": best["id"], "title": best["title"]} if best else None
 
 
 FOLLOW_UP = "follow_up_of"  # what a follow-up case carries: the case it follows up

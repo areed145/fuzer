@@ -341,3 +341,19 @@ def test_only_a_fix_is_rechecked_and_a_field_follow_up_says_who_asked_and_what_i
     said = {i["label"]: i["value"] for i in found}
     assert said["Reported by"] == "user:demo" and said["Left to do"] == "Change the bonnet gasket at the next shutdown"
     conn.commit()
+
+
+def test_a_duplicate_suggests_the_case_that_says_the_same_thing_on_that_asset(conn):
+    """Tour G4: gas smell 1716 on 10-V-2003 was offered 1700, a fogged gauge on the vessel's level transmitter opened
+    later, not gas smell 1681 on the vessel. The case whose title says the same thing comes first."""
+    conn.execute("insert into entity (fuzer_id, kind) values ('fz-v403', 'equipment'), ('fz-lt403', 'point') "
+                 "on conflict do nothing")
+    conn.execute("insert into edge (src, rel, dst, sources, confidence) "
+                 "values ('fz-lt403', 'installed_at', 'fz-v403', '{test}', 1)")
+    smell = work.open_case(conn, "manual", "Gas smell by the V-403 test separator drain", by="ioc-ann",
+                           subjects=["fz-v403"])["id"]
+    work.open_case(conn, "manual", "Test separator level gauge fogged again", by="ioc-ann", subjects=["fz-lt403"])
+    again = work.open_case(conn, "manual", "#V-403 gas smell by the test separator drain is still there", by="ioc-ann",
+                           subjects=["fz-v403"])["id"]
+    assert disposition.form(conn, PACK, again)["duplicate_of"]["item_id"] == smell
+    conn.commit()

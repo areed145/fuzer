@@ -105,6 +105,11 @@ export function WorkLine({ r, title, extra }: {
   );
 }
 
+/** Whether a person is someone to send work to here: an owner spans every role without being on the team, so is
+ * listed only once given roles here or a project to cover ("Adam Reeder (every role)" in every picker, tour F17). */
+export const onTheTeam = (p: { owner?: boolean; assigned_roles?: string[]; cover_roles?: string[] }) =>
+  !p.owner || !!p.assigned_roles?.length || !!p.cover_roles?.length;
+
 /** A person or a role's queue (role:<role>), optionally an agent (agent:<role>): the one Send picker, on a case, its
  * step, a List row and a follow-up (P5.28f), each person with their roles and what they hold or that they are away.
  * `children` adds a page's own option group after them: Plan's crews, so a job has one picker for who goes. */
@@ -117,7 +122,7 @@ export function AssignPicker({ value, onChange, agents = false, placeholder = "c
     <Select value={value} onChange={(e) => onChange(e.target.value)} aria-label={label}>
       <option value="">{placeholder}</option>
       <optgroup label="People">
-        {(people.data ?? []).map((p) => <option key={p.name} value={p.name}>{p.display_name || p.name}
+        {(people.data ?? []).filter(onTheTeam).map((p) => <option key={p.name} value={p.name}>{p.display_name || p.name}
           {p.roles.length || p.owner ? ` (${rolesShort(p.roles, p.owner)})` : ""}
           {p.away_until && new Date(p.away_until) > new Date() ? " · away" : ` · holds ${p.holding ?? 0}`}</option>)}
       </optgroup>
@@ -196,7 +201,7 @@ export function SendToField({ exceptionId, person, onDone }: { exceptionId: numb
   // Said where the IOC pressed Send (red team #2): the form empties, so without this nothing showed it went. The case
   // reads again now and once more shortly (useAction), as its workflow moves on to the field check after the send is saved.
   const [sent, setSent] = useState<string | null>(null);
-  const field = (people.data ?? []).filter((p) => p.roles.includes("operator"));
+  const field = (people.data ?? []).filter((p) => onTheTeam(p) && p.roles.includes("operator"));
   const named = (v: string) => v === "role:operator" ? queue("operator") : field.find((p) => p.name === v)?.display_name || v;
   const notReady = a.error?.startsWith("Not ready to dispatch") ?? false;
   const send = () => {

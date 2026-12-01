@@ -7,7 +7,7 @@ import { estimate, money, twoFigures, when } from "../../format";
 import { Status, notifyChanged, useAction, useAsync } from "../../lib";
 import { ActionStatus, Badge, Button, Card, Field, Input, Line, Notice, Select, Text, type Tone } from "../../ui";
 import { person as personName, queue, say } from "../../wording";
-import { caseHref } from "./shared";
+import { caseHref, onTheTeam } from "./shared";
 
 const RISK: Record<string, Tone> = { Low: "ok", Medium: "warn", High: "danger" };
 /** What the button does, said as the act. */
@@ -72,7 +72,9 @@ function OptionsView({ d, person, readOnly, onChosen }: {
       const to = who === null ? "" : ` ${opt.key === "window" ? "for" : "to"} ${who && !who.startsWith("role:") ? name ?? personName(who) : `the ${queue(who ?? "operator")}`}`;
       // a work order nobody is named on: the planner adds it to the order its crew works (tour F, F5)
       const done = opt.order ? `Sent to the ${queue(opt.operator ?? "maintenance_planner")} to add to ${opt.order}` : `${DONE[opt.key]}${to}`;
-      onChosen(`${done}${opt.key === d.recommended ? ", as recommended" : ""}. The choice and why are on the case.`,
+      // a person picked with Choose who is not the recommendation, which is the operator queue (tour G17)
+      const followed = opt.key === d.recommended && !(opt.key === "dispatch" && c.to);
+      onChosen(`${done}${followed ? ", as recommended" : ""}. The choice and why are on the case.`,
         r.item ?? null);
     });
   };
@@ -153,8 +155,9 @@ function Option({ opt, d, readOnly, busy, open, anyOpen, onOpen, onChoose, statu
       {(opt.warnings ?? []).slice(0, 1).map((w) => <Text as="div" small key={w}><Badge tone="warn">check</Badge> {say(w)}</Text>)}
       {rec && d.reason && <div className="case-option-why">{say(d.reason)}</div>}
       {!readOnly && <div className="case-option-act">
+        {/* while Choose who is open, the one tap would send past the person picked in it (tour G5): only the form sends */}
         {oneTap
-          ? <Button variant={anyOpen ? "secondary" : "primary"} disabled={busy} onClick={() => onChoose({})}>{VERB[opt.key]}</Button>
+          ? !open && <Button variant={anyOpen ? "secondary" : "primary"} disabled={busy} onClick={() => onChoose({})}>{VERB[opt.key]}</Button>
           : <Button variant="secondary" disabled={busy} aria-expanded={open} onClick={onOpen}>{VERB[opt.key]}…</Button>}
         {oneTap && opt.key === "dispatch" && <Button variant="ghost" disabled={busy} aria-expanded={open} onClick={onOpen}>Choose who…</Button>}
       </div>}
@@ -176,7 +179,7 @@ function ChoiceForm({ opt, busy, onChoose }: {
   const [due, setDue] = useState("");
   const [priority, setPriority] = useState("");
   const [reason, setReason] = useState("");
-  const field = (people.data ?? []).filter((p) => p.roles.includes("operator"));
+  const field = (people.data ?? []).filter((p) => onTheTeam(p) && p.roles.includes("operator"));
   return (
     <div className="case-option-form">
       {opt.key === "dispatch" && <>

@@ -571,7 +571,7 @@ def for_exception(conn, exception_id: int, at: datetime | None = None, viewer: l
         options.append({
             "key": "window", "label": "Ride along with the next visit",
             "detail": f"{visit['title']}, {visit['start_at']:%a %d %b}", "plan_item": visit["id"],
-            "start": visit["start_at"].isoformat(), "crew": visit["crew"],
+            "start": visit["start_at"].isoformat(), "end": visit["end_at"].isoformat(), "crew": visit["crew"],
             "hours": round(hours, 1), "by": (at + timedelta(hours=hours)).isoformat(),
             "deferred": _deferred(now, hours, prices), "risk": _risk(base, hours, crit, behind),
             "ready": not short, "blockers": short, "warnings": [], "unknown": [parts["note"]] if parts.get("unknown") else [],
@@ -831,9 +831,9 @@ def choose(conn, exception_id: int, by: str, option: str, reason: str | None = N
                              "updated_at = now() where id = %s", (f"Rides along: {said}", by, o["plan_item"]))
             row = exceptions.dispatch(conn, eid, by, to, told, planned=True)
             if row["item_id"]:
-                # on the order before the crew sets out; done on the visit otherwise
-                work.set_due(conn, row["item_id"], by, start if order else start + timedelta(hours=JOB_HOURS),
-                             f"rides along with {o['detail']}")
+                # done by the visit's end: due at its start, a visit under way made the case overdue at once (tour G3)
+                work.set_due(conn, row["item_id"], by, datetime.fromisoformat(o["end"]) if order
+                             else start + timedelta(hours=JOB_HOURS), f"rides along with {o['detail']}")
     elif option == "shelve":
         row = exceptions.shelve(conn, eid, by, why, o["until"])
     elif option == "watch":
@@ -859,9 +859,11 @@ def choose(conn, exception_id: int, by: str, option: str, reason: str | None = N
                             value_usd=undetermined.at_stake(conn, row["item_id"]) or (o.get("deferred") or {}).get("usd"))
     if row["item_id"]:
         cost = (o.get("deferred") or {}).get("usd")
-        text = (f"Chose {o['label'].lower()}" + (f" ({o['detail']})" if o.get("detail") else "")
+        # a person picked with Choose who is not what was recommended, the operator queue (tour G17)
+        picked = option == "dispatch" and to and to != f"role:{exceptions.OPERATOR_ROLE}"
+        text = (f"Chose {o['label'].lower()}" + (f" to {to}" if picked else f" ({o['detail']})" if o.get("detail") else "")
                 + (f", deferring about {_money(cost)}" if cost else "")
-                + (", as recommended" if accepted
+                + ("" if picked and accepted else ", as recommended" if accepted
                    else f" instead of the recommended {rec_label.lower()}" if rec_label else "")
                 + f". Why: {why}")
         work.comment(conn, row["item_id"], by, text)

@@ -31,11 +31,11 @@ deterministic and calls no model. A match below `messages.min_confidence` goes t
 import re
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from psycopg.types.json import Jsonb
 
-from ..core import nel, settings, wording
+from ..core import nel, settings, wording, work
 from ..core.exceptions import exception_type, match, raise_exception
 from ..core.findings import EXTERNAL, Finding, at, fact
 from ..graph.data_work import MESSAGES as SOURCE
@@ -245,9 +245,27 @@ def _finding(m: dict, reading: Reading) -> Finding:
                        else fact("Matched by", reading.why) if reading.refs else None))
 
 
+# A hazard to people is taken within the hour: past it, its step is overdue and escalates (tour G6).
+HAZARD_DUE = timedelta(hours=1)
+HAZARD_PRIORITY = 0.9  # High
+
+
+def hazard(conn, exception_id: int) -> bool:
+    """Whether the message an exception came from reports a hazard to people (gas, H2S, fire, smoke)."""
+    return bool(HAZARD.search(text_of(conn, exception_id) or ""))
+
+
 def _raise_case(conn, m: dict, reading: Reading, by: str) -> dict:
-    return raise_exception(conn, MESSAGE_REPORT, m["id"], title(m["text"]), by, refs=reading.refs, source=SOURCE,
-                           finding=_finding(m, reading))
+    """The case a message opens. A hazard to people is High priority and due within the hour from the start, not
+    "due in 8 h" with no priority (tour G6); a dispatch keeps it due within the hour (exceptions.dispatch)."""
+    danger = bool(HAZARD.search(m["text"]))
+    ex = raise_exception(conn, MESSAGE_REPORT, m["id"], title(m["text"]), by, refs=reading.refs, source=SOURCE,
+                         finding=_finding(m, reading), priority=HAZARD_PRIORITY if danger else None)
+    if danger and ex.get("item_id"):
+        from ..core import clock
+
+        work.set_due(conn, ex["item_id"], by, clock.now() + HAZARD_DUE, "a hazard to people: taken within the hour")
+    return ex
 
 
 def _ask_steward(conn, m: dict, reading: Reading) -> int:
@@ -347,7 +365,8 @@ def _said(conn, m: dict) -> str:
     if m["outcome"] == "steward" and m.get("item_id"):
         return f"Sent to the IOC as case {m['item_id']}. The data steward says which entity it is about: {m['why']}."
     if m["outcome"] == "steward":
-        return f"Sent to the IOC. The data steward says which entity it is about: {m['why']}."
+        # the steward has it, not the IOC (tour G15)
+        return f"Sent to the data steward to say which entity it is about: {m['why']}."
     if m["why"] == LOG_ONLY:
         return "Kept in the log. It says what was done and asks for nothing, so no case was opened."
     return "Kept. It asks for no work, so no case was opened."

@@ -142,7 +142,8 @@ def test_choosing_dispatch_sends_the_ask_and_counts_the_recommendation(conn):
     item = out["event"]["item_id"]
     said = [r["body"] for r in conn.execute(
         "select data->>'text' as body from work_event where item_id = %s and kind = 'commented' order by id", (item,))]
-    assert any(s.startswith("Chose dispatch now") and "as recommended" in s for s in said), said
+    # the option recommended, counted so; but sam was picked, not the operator queue it recommended (tour G17)
+    assert any(s.startswith("Chose dispatch now to sam") and "recommended" not in s for s in said), said
     sent = conn.execute("select data->>'reason' as r from work_event where item_id = %s and kind in "
                         "('handed_off', 'created') order by id desc limit 1", (item,)).fetchone()["r"]
     assert sent == "Restart checks on the four wells"
@@ -782,10 +783,32 @@ def test_a_ride_along_on_a_work_order_nobody_is_named_on_joins_the_order(conn, r
         notes = conn.execute("select notes from plan_item where id = %s", (v["id"],)).fetchone()["notes"]
         assert "Rides along: #20-TT-2250B enclosure door seal torn" in notes, notes
         due = conn.execute("select due from work_item where id = %s", (item,)).fetchone()["due"]
-        assert due == start, due  # on the order before the crew sets out
+        assert due == start + timedelta(hours=8), due  # by the visit's end (tour G3)
     finally:
         conn.rollback()
         conn.execute("delete from plan_resource where code = 'MECHX'")
+        conn.commit()
+
+
+def test_a_ride_along_on_a_visit_under_way_is_due_at_its_end(conn, report_type):
+    """Tour G3: 1680 rode along with the crude cooler PM, already under way, and was "overdue 1 min", then escalated:
+    it was due when the visit started, which was now. It is due when the visit ends."""
+    e = raise_report(conn, "cooler ride", "20-TT-2250B junction box lid missing", ["tag:20-TT-2250B"])
+    now = datetime.now(UTC).replace(microsecond=0)
+    v = plan.propose(conn, "maintenance", "Preventive maintenance cooler fan", "sap", now - timedelta(hours=2),
+                     now + timedelta(hours=30), refs=["tag:20-E-2250B"], status="in_progress", source="sap",
+                     source_key="4000124")
+    conn.commit()
+    try:
+        w = by_key(options.for_exception(conn, e["id"]))["window"]
+        assert w["available"] and w["plan_item"] == v["id"] and w["order"] == "SAP order 4000124", w
+        item = options.choose(conn, e["id"], "riley", "window")["event"]["item_id"]
+        conn.commit()
+        due = conn.execute("select due from work_item where id = %s", (item,)).fetchone()["due"]
+        assert due == now + timedelta(hours=30), due
+    finally:
+        conn.rollback()
+        conn.execute("update plan_item set status = 'cancelled' where id = %s or exception_id = %s", (v["id"], e["id"]))
         conn.commit()
 
 
@@ -806,6 +829,11 @@ def test_add_to_that_job_joins_the_case_the_field_already_has(conn, report_type)
     assert conn.execute("select state from work_item where id = %s", (old,)).fetchone()["state"] == "cancelled"
     job = next(j for j in ex.field_jobs(conn, "sam") if j["item_id"] == held)
     assert again["id"] in {s["id"] for s in job["sources"]}, job["sources"]
+    # tour G17: the field is asked about the report added too, and the history says what it reported
+    assert job["sent"]["reason"].endswith("Also reported: 25-XV-4022 flickers between open and closed."), job["sent"]
+    said = [r["t"] for r in conn.execute("select data->>'text' as t from work_event where item_id = %s and "
+                                         "kind = 'commented'", (held,))]
+    assert any(t.startswith("Merged in: 25-XV-4022 flickers between open and closed") for t in said), said
 
 
 def test_a_desk_case_on_the_same_asset_does_not_hold_a_dispatch(conn, report_type):

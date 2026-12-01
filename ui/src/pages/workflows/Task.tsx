@@ -94,7 +94,11 @@ export function StepActions({ id, demo = false, send = true, complete: completes
               consequence="Give this shared step back to its queue so someone else can take it."
               onConfirm={() => a.run("release", () => api.release(id, person), refresh)} />
               : <Button variant="secondary" disabled={!!a.busy} onClick={() => a.run("release", () => api.release(id, person), refresh)}>Give it back to the queue</Button>)}
+            {/* said before anything is filled in, with the way to act on it here (tour G7): Close out was offered, then
+                refused with "assigned to another person" */}
             {others && <Text small muted>{personName(t.assignee)} has it.</Text>}
+            {others && !demo && <Button variant="secondary" disabled={!!a.busy} onClick={() => a.run("take over", () =>
+              api.handOff(id, person, person, `taken over from ${personName(t.assignee)}`), refresh)}>Take it over</Button>}
           </div>
           {completion && demo ? <div><Heading level={3}>Review the response</Heading><DataView data={completion} />
             <ConfirmAction label="step completion" busy={!!a.busy}

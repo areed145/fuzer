@@ -240,17 +240,23 @@ role's queue with the role's SLA and escalation (#509); the rest wait for the IO
   reader (the reason says to clear the blocker, then dispatch). A message case that only says what happened and that
   it is over ("closed again at 09:10") has no options: close it out. What is not known is named. The recommended option is one
   tap (a dispatch goes to the operator queue, or **Choose who…** for a person, what to do, when it is wanted back and a
-  priority); any choice takes one optional why, and nothing holds the button back, a dispatch that is not ready included
+  priority; while that form is open its own Dispatch now is the only one, and a person picked there is not logged
+  "as recommended"); any choice takes one optional why, and nothing holds the button back, a dispatch that is not ready included
   (`POST /exceptions/{id}/options/choose`). Once the field reports it done the options go and the case leads with Close out. The dispatch carries what to check or do
   to the field job (when the IOC writes nothing, the message a message case came from, word for word, else "Go and
   have a look, report what you find"; a ride along names the visit and asks the message, else the case's title:
   "While you are on “Clean 20-E-2250B”: …"; a visit that is a work order with nobody named on it is done by its crew,
-  so a ride along on it goes to the maintenance planner queue, due when the visit starts, asking "Add to SAP order …
+  so a ride along on it goes to the maintenance planner queue, due when the visit ends, asking "Add to SAP order …
   for <its crew> on <day>: …", and the visit on Plan notes what rides along) and nothing else: why it goes
   now, the IOC's or the recommendation's costing, stays on the case, not on the field's instruction; the choice, the recommendation and the reason go on the case's history, and Work performance by work type
   shows how often the recommendation was taken (`GET /options/acceptance`).
 - **Dispatch.** The IOC sends an exception to a person, with what to check or do. Its case (or the case's open
-  person step) goes to them, and the instruction travels with it.
+  person step) goes to them, and the instruction travels with it. A message reporting a hazard to people (gas, H2S,
+  fire, smoke) opens High priority and due within the hour, and sent to the field it stays due within the hour, so
+  nobody taking it escalates it. A report added with **Add to that job** is part of what the field is asked
+  ("Also reported: …").
+- **Someone else holds it.** A case whose step another person holds says so with **Take it over**, and Close out
+  waits until it is taken; Send to someone else says under its Send why it can't.
 - **Field jobs** on My work are the operator's phone view: jobs sent to them, then jobs waiting in the operator queue
   (**Take it**), each by priority, then due, with the IOC's instruction, where to go, what was seen and what happened
   there lately. They report **On site**, **Done**, **Could not do** (with why) or a note; every report lands on the
@@ -279,7 +285,8 @@ role's queue with the role's SLA and escalation (#509); the rest wait for the IO
   handed to them, so it shows as theirs under Waiting on. Sent to a field operator or the operator queue, it is a field
   job (a `follow_up` event dispatched to them): a Field check on their list asking the close-out's note.
 - **A duplicate names its original.** The close-out offers the case it most likely duplicates (another case on the
-  same equipment, open or closed within `exceptions.join_hours`) in **Duplicate of case**, its title beside it; closing
+  same equipment, open or closed within `exceptions.join_hours`, the one whose title shares the most words first) in
+  **Duplicate of case**, its title beside it; closing
   as a duplicate adds what the duplicate reported, and its case number as a link, to the original's history. The case page's **Send to someone else** says where it went, and the send and the Options leave the page: the case
   is theirs now. On a case still at To dispatch it dispatches the
   event (`ops.exceptions.send_case`), so the case gets a step for whoever it went to and leaves To dispatch; a case

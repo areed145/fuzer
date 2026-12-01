@@ -3,6 +3,8 @@ calls, Teams posts and field notes) are read against Okan's register and scored:
 the ones naming nothing for certain reach the data steward instead, and that "thanks" opens nothing. A steward's answer
 makes the case; a field operator's note from the phone goes through the same reader and becomes routed work."""
 
+from datetime import UTC, datetime
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -247,7 +249,8 @@ def test_a_field_operators_note_from_the_phone_becomes_routed_work(read):
         assert note["said"] == f"Sent to the IOC as case {note['item_id']} about 20-K-2100C.", note["said"]
         vague = client.post("/messages", json={"by": "femi", "text": "Something rattling near the stairs"}).json()
         assert vague["outcome"] == "steward" and vague["review_item_id"]
-        assert vague["said"].startswith("Sent to the IOC. The data steward says which entity")
+        # the steward has it, not the IOC (tour G15)
+        assert vague["said"].startswith("Sent to the data steward to say which entity it is about: "), vague["said"]
         assert client.post("/messages", json={"by": "femi", "text": "   "}).status_code == 400
     ex = conn.execute("select * from exception_record where id = %s", (note["exception_id"],)).fetchone()
     assert ex["subjects"] == [_id(conn, "tag:20-K-2100C")] and ex["item_id"]
@@ -485,6 +488,15 @@ def test_a_safety_report_with_no_tag_reaches_the_ioc_at_once_and_keeps_its_age(r
     shelve = next(o for o in offered["options"] if o["key"] == "shelve")
     assert shelve["available"] is False and shelve["unavailable"] == "a safety report can't be shelved"
     opened = conn.execute("select created_at from work_item where id = %s", (note["item_id"],)).fetchone()["created_at"]
+    # tour G6: a gas smell is High and due within the hour, not "due in 8 h" with no priority, and sent to the field it
+    # stays due within the hour, so nobody taking it escalates it
+    case = conn.execute("select priority, due from work_item where id = %s", (note["item_id"],)).fetchone()
+    assert case["priority"] == messages.HAZARD_PRIORITY, case
+    assert case["due"] <= datetime.now(UTC) + messages.HAZARD_DUE, case
+    options.choose(conn, note["exception_id"], "riley", "dispatch")
+    dues = [r["due_at"] for r in conn.execute("select due_at from work_token where item_id = %s and kind = 'user' and "
+                                              "state in ('ready', 'waiting')", (note["item_id"],))]
+    assert dues and all(d <= datetime.now(UTC) + messages.HAZARD_DUE for d in dues), dues
 
     vessel = _id(conn, "tag:10-V-2003")
     review.decide(conn, note["review_item_id"], "choose", vessel, "ana")

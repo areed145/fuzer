@@ -5250,7 +5250,8 @@ for (const [size, viewport, ios] of [["phone", { width: 390, height: 844 }, "?io
     // P5.30d (tour F, F17): roles in short form, never all seven in one option; the readiness lines carry only their
     // tick or cross, no list bullet before it ("○ ✓")
     const options = await who.locator("option").allInnerTexts();
-    assert.ok(options.some((o) => /^Adam Owner \(every role\)/.test(o)), options.join(" | "));
+    // an owner given no roles here is not someone to send work to (tour G, F17)
+    assert.ok(!options.some((o) => /^Adam Owner/.test(o)), options.join(" | "));
     assert.ok(options.some((o) => /^kai \(operator \+2\)/.test(o)), options.join(" | "));
     assert.ok(options.some((o) => /^Sam Okafor-Lindqvist \(operator, maintenance planner\)/.test(o)), options.join(" | "));
     const ticks = page.locator(".plan-detail li", { hasText: "Scheduled" });
@@ -11964,7 +11965,9 @@ for (const [size, viewport] of [["phone", { width: 390, height: 844 }], ["deskto
     await page.goto(`${url}/#/cases/41`);
     const card = page.locator(".case-message");
     await card.getByRole("heading", { name: /^Field note · Demo account · / }).waitFor();
-    await card.getByText("Entity chosen by Demo account", { exact: true }).waitFor();
+    // names what was chosen (tour F, F17; tour G)
+    await card.getByText(/^Equipment with no name chosen by Demo account$/).waitFor();
+    assert.equal(await card.getByText("Entity chosen by").count(), 0);
     await page.locator(".case-head").getByText("Equipment with no name").waitFor();
     await page.getByText("Demo account is also on", { exact: false }).first().waitFor();
     await page.locator(".timeline").getByText(/sent Field check to the operator queue/).waitFor();
@@ -13194,6 +13197,83 @@ for (const [size, viewport] of PHONE_DESK) {
     const text = await page.locator("main").innerText();
     assert.doesNotMatch(text, /\d{4}-\d{2}-\d{2}T|Error code|x-api-key/);
     assert.equal(await page.getByText("could not be reached").count(), 1, "said once, on its card");
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    assert.deepEqual(errors, []);
+  });
+}
+
+
+for (const [size, viewport] of PHONE_DESK) {
+  test(`P5.31b Choose who sends only to the person picked, and says so without "as recommended" (${size})`, async () => {
+    await page.setViewportSize(viewport);
+    await page.addInitScript(() => localStorage.setItem("fuzer.reviewer", "riley"));
+    const sent = [];
+    await page.route("**/work/items/21", (route) => route.fulfill({ json: queueCase("ops_lead") }));
+    await page.route("**/work/items/21/options", (route) => route.fulfill({ json: caseOptions() }));
+    await page.route("**/work/people", (route) => route.fulfill({ json: [{ name: "riley", roles: ["ops_lead"] },
+      { name: "kai", roles: ["operator"], holding: 1 },
+      { name: "user:adam", display_name: "Adam Owner", owner: true, assigned_roles: [], roles: ["ops_lead", "operator"] }] }));
+    await page.route("**/exceptions/7/options/choose", (route) => { sent.push(route.request().postDataJSON());
+      return route.fulfill({ json: { choice: { id: 1, chosen: "dispatch", recommended: "dispatch", accepted: true },
+        event: { id: 7, item_id: 21, stage: "field", state: "open" }, item: null } }); });
+    await page.goto(`${url}/#/cases/21`);
+    const opts = page.getByLabel("Options");
+    const dispatch = opts.getByRole("button", { name: "Dispatch now", exact: true });
+    await dispatch.waitFor();
+    assert.equal(await dispatch.count(), 1);
+    await opts.getByRole("button", { name: "Choose who…" }).click();
+    // while the form is open, its own button is the only Dispatch now (tour G5): the top one sent past the pick
+    assert.equal(await dispatch.count(), 1);
+    assert.ok(await opts.locator(".case-option-form").getByRole("button", { name: "Dispatch now" }).isVisible());
+    const picks = await opts.getByLabel("Send to").locator("option").allInnerTexts();
+    assert.ok(!picks.some((o) => o.startsWith("Adam Owner")), picks.join(" | "));  // an owner with no roles here (F17)
+    await opts.getByLabel("Send to").selectOption("kai");
+    await dispatch.click();
+    await page.getByRole("status").filter({ hasText: "Dispatched to kai." }).waitFor();
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].to, "kai");
+    assert.equal(await page.getByText("as recommended").count(), 0, "kai was picked, not the operator queue recommended (G17)");
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    assert.deepEqual(errors, []);
+  });
+
+  test(`P5.31b a case another person holds says so up front and offers Take it over, not a Close out it refuses (${size})`, async () => {
+    await page.setViewportSize(viewport);
+    await page.addInitScript(() => localStorage.setItem("fuzer.reviewer", "kai"));
+    let holder = "riley";
+    const item = () => queueCase("ops_lead", { type: "machine_health", title: "G1-K-7001 to watch: a leaking cylinder valve",
+      processes: [{ ...queueCase("ops_lead").processes[0], open: [{ ...queueCase("ops_lead").processes[0].open[0], assignee: holder }] }] });
+    await page.route("**/work/items/21", (route) => route.fulfill({ json: item() }));
+    await page.route("**/work/items/21/options", (route) => route.fulfill({ json: caseOptions({ applies: false, why_not: "x", options: [] }) }));
+    await page.route("**/work/items/21/closeout", (route) => route.fulfill({ json: { item_id: 21, record: null, repeats: [],
+      vocabulary: { dispositions: { real: "A real problem" }, outcomes: {}, failure_modes: {}, mechanisms: {}, causes: {}, activities: {} },
+      equipment: false, suggestion: { from: "words" } } }));
+    await page.route("**/work/tasks/50", (route) => route.fulfill({ json: { ...demoTask,
+      task: { ...demoTask.task, task_id: 50, element: "work", name: "Work the case", role: "ops_lead", assignee: holder, requires_human: false,
+        item_id: 21, process_key: "queue_item" }, item: { ...demoTask.item, id: 21 } } }));
+    await page.route("**/work/people", (route) => route.fulfill({ json: [{ name: "kai", roles: ["ops_lead"] }, { name: "riley", roles: ["ops_lead"] }] }));
+    await page.route("**/work/roles/catalog", (route) => route.fulfill({ json: [{ name: "ops_lead", kind: "person" }] }));
+    const handed = [];
+    await page.route("**/work/tasks/50/hand-off*", (route) => { handed.push(new URL(route.request().url()).searchParams.get("to")
+      ?? route.request().postDataJSON()?.to); holder = "kai"; return route.fulfill({ json: { task_id: 50, to: "kai" } }); });
+    await page.route("**/work/items/21/reassign*", (route) => route.fulfill({ status: 403,
+      json: { detail: "This case is assigned to another person" } }));
+    await page.goto(`${url}/#/cases/21`);
+    const waiting = page.getByLabel("Next step");
+    await waiting.getByText("riley has it.").waitFor();
+    assert.equal(await waiting.getByRole("button", { name: "Close out", exact: true }).count(), 0, "not offered, then refused (G7)");
+    // Send to someone else says why it can't, right under its Send
+    await waiting.getByText("Send to someone else").click();
+    await waiting.getByLabel("Send to").selectOption("role:ops_lead");
+    await waiting.getByRole("button", { name: "Send", exact: true }).click();
+    const refused = waiting.getByText("This case is assigned to another person");
+    await refused.waitFor();
+    const send = await waiting.getByRole("button", { name: "Send", exact: true }).boundingBox();
+    const said = await refused.boundingBox();
+    assert.ok(said.y > send.y && said.y - (send.y + send.height) < 120, "said under Send");
+    await waiting.getByRole("button", { name: "Take it over" }).click();
+    await waiting.getByRole("button", { name: "Close out", exact: true }).waitFor();
+    assert.deepEqual(handed, ["kai"]);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     assert.deepEqual(errors, []);
   });
