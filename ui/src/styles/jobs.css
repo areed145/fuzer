@@ -21,6 +21,7 @@ table.ui-table--results tr.static { cursor: default; }
 .run-dot.run-ok { background: var(--ok); }
 .run-dot.run-fail { background: var(--danger); }
 .run-dot.run-updating { background: var(--warn); }
+.run-dots.stale, .jobs-idle-last { opacity: 0.45; }
 .run-dot:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .first-column-wide td:first-child { min-width: 220px; }
 .examples { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 2px; }

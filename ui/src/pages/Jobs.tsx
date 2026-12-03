@@ -109,15 +109,22 @@ function Overview({ o }: { o: JobsOverview }) {
                 </td>
                 <td>{j.triggers.length ? j.triggers.map((t) => <Trigger key={t.name} t={t} />) : <Text small muted>manual only</Text>}</td>
                 <td>
+                  {idle(j) && (
+                    <Text as="div" small>
+                      <UIBadge tone="muted">{idle(j)!.reason}</UIBadge>
+                      <Text muted> checked {ago(idle(j)!.time, "Time unknown")}</Text>
+                    </Text>
+                  )}
                   {j.last_run ? (
-                    <>
+                    <div className={idle(j) ? "jobs-idle-last" : undefined}>
+                      {idle(j) && <Text small muted>Last ran </Text>}
                       <a href={runHref(j.last_run.run_id)} aria-label={`Inspect ${j.name} last run`}><RunBadge status={j.last_run.status} /></a>
                       <Text as="div" small muted>{ago(j.last_run.start ?? j.last_run.end, "Time unknown")}{j.last_run.seconds != null && ` · ${duration(j.last_run.seconds)}`}</Text>
-                    </>
-                  ) : <Text small muted>never run</Text>}
+                    </div>
+                  ) : !idle(j) && <Text small muted>never run</Text>}
                 </td>
                 <td className="small">{j.triggers.map((t) => t.next_tick).filter(Boolean).map((n) => ago(n, "Time unknown")).join(", ") || <Text muted>—</Text>}</td>
-                <td><RunDots runs={j.recent_runs} /></td>
+                <td><RunDots runs={j.recent_runs} stale={!!idle(j)} /></td>
               </tr>
             ))}
           </tbody>
@@ -204,10 +211,24 @@ function OnOff({ on }: { on: boolean }) {
   return <UIBadge tone={on ? "ok" : "muted"}>{on ? "on" : "off"}</UIBadge>;
 }
 
-function RunDots({ runs }: { runs: JobRunSummary[] }) {
+type Job = JobsOverview["jobs"][number];
+
+/** A job whose schedule starts a run only when there is work (a write-back approved, a study queued) checks every
+ * tick and, with nothing to do, starts nothing. Its latest check is newer than its last run, so the last run and the
+ * recent ones are history (weeks old, say), not what the job is doing now: say it is idle and when it last looked. */
+function idle(j: Job): { reason: string; time: string } | null {
+  const last = j.last_run?.start ?? j.last_run?.end ?? null;
+  const ticks = j.triggers.filter((t) => t.kind === "schedule" && t.last_tick?.time).map((t) => t.last_tick!);
+  const tick = ticks.sort((a, b) => (b.time ?? "").localeCompare(a.time ?? ""))[0];
+  if (!tick || tick.status !== "SKIPPED" || (last && Date.parse(tick.time!) <= Date.parse(last))) return null;
+  // only "nothing due": a tick skipped behind a run still going is that run's to show
+  return /nothing is due/i.test(tick.skip_reason ?? "") ? { reason: "Idle: nothing due", time: tick.time! } : null;
+}
+
+function RunDots({ runs, stale = false }: { runs: JobRunSummary[]; stale?: boolean }) {
   if (!runs.length) return <Text small muted>—</Text>;
   return (
-    <span className="run-dots">
+    <span className={`run-dots${stale ? " stale" : ""}`} title={stale ? "Earlier runs; nothing has been due since" : undefined}>
       {[...runs].reverse().map((r) => (
         <a key={r.run_id} href={runHref(r.run_id)} className={`run-dot run-${RUN_CLASS[r.status] ?? "key"}`}
           title={`${r.status.toLowerCase()} · ${r.start ? when(r.start) : "not started"}`}
