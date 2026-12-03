@@ -147,6 +147,10 @@ vessels and deck space booked, and the materials to send: the parts reserved on 
 job starts that day, with whether stock or an order on record covers them. Plan > Logistics reads it from the plan's
 dates, resource needs and the work orders' reservations.
 
+**Logs.** What the deployment's own processes printed (the API, Dagster and its runs, the agent workers), kept one
+day with secrets masked: Settings > Logs, `GET /settings/logs` for a session diagnosing the live site. Not the
+audit record, and not a case's history.
+
 **Mapping.** YAML that says what one source table's rows mean: entities, fields, links and measurements. Kept as
 versions in the source catalog (the latest approved one is in use); the files in `src/fuzer/mappings/` seed it.
 

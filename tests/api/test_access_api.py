@@ -183,6 +183,7 @@ def test_reader_cannot_mutate_spend_or_configure(runtime):
     assert runtime.get("/settings").status_code == 403
     assert runtime.get("/settings/detectors").status_code == 403
     assert runtime.get("/settings/ai-usage").status_code == 403  # the AI spend is for administrators
+    assert runtime.get("/settings/logs").status_code == 403  # the service log is for administrators
     assert runtime.get("/auth/access").status_code == 403
 
 
@@ -886,7 +887,7 @@ def test_demo_account_operates_asks_and_audits_as_demo_but_cannot_configure(runt
         assert runtime.request(method, path, json=body).status_code == 403, path
     # It goes anywhere (#1068): configuration and accounts are readable, with no Microsoft identifiers, never writable.
     assert me["inspect"] is True
-    for path in ("/settings", "/sources", "/ontology", "/jobs/tiers"):
+    for path in ("/settings", "/sources", "/ontology", "/jobs/tiers", "/settings/logs"):
         assert runtime.get(path).status_code == 200, path
     refused = runtime.put("/settings/agents.model", json={"value": "changed", "reason": "demo tries"})
     assert refused.status_code == 403 and "can't change it" in refused.json()["detail"]

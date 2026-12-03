@@ -66,6 +66,21 @@ exits if any required child dies so Render restarts the whole runtime.
 The Jobs page only offers an external Dagster link when `FUZER_DAGSTER_URL` is
 configured with a browser-accessible URL; it never exposes the server's loopback
 address to remote users.
+
+### Reading the service log
+
+The supervisor reads every line its processes print (stdout and stderr of the API, the Dagster webserver and daemon
+with their runs, the agent workers, and its own, including the traceback if it stops) and still prints it, so the
+host's console log (`docker logs`) is unchanged. Each line is also stored in `fuzer.service_log` with its service,
+level and instance, after masking credentials: URL passwords, bearer tokens, API keys, `password=`/`token=`-style
+values and the literal value of every secret-named environment variable. Lines are kept one day (at most 200,000).
+
+Administrators read it at **Settings > Logs** (live every 3 s, filter to errors, warnings and errors, a service, a
+window or text). A session diagnosing the live site, signed in as an administrator or the demo account, reads the
+same lines from `GET /settings/logs?level=error&minutes=60` (also `service`, `q`, `after=<id>` for only newer
+lines, `limit` up to 5000). Only the deploy runtime (`python -m fuzer.cli.deploy`, the image's command) records
+lines; `fuzer up` on a laptop does not.
+
 ### Zero-downtime deploys
 
 The service has no disk, so Render deploys without dropping the site: it starts the
