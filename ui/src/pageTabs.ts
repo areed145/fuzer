@@ -54,4 +54,5 @@ export const SOURCES_VIEWS: PageTab[] = [
 export const SETTINGS_VIEWS: PageTab[] = [
   { key: "", label: "Readiness" }, { key: "configuration", label: "All settings" }, { key: "detection", label: "Detection" },
   { key: "onboarding", label: "Onboarding" }, { key: "standards", label: "Standards" }, { key: "ai-usage", label: "AI usage" },
+  { key: "logs", label: "Logs" },
 ];

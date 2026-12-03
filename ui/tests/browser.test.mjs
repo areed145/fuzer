@@ -13832,3 +13832,27 @@ for (const [size, viewport] of PHONE_DESK) {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   });
 }
+
+test("Settings > Logs follows the service log and filters it to errors", async () => {
+  const asked = [];
+  const line = (id, level, service, text) => ({ id, at: "2026-12-03T02:10:00Z", instance: "nuc", service, level, line: text });
+  await page.route("**/settings/logs?*", (route) => {
+    const q = new URL(route.request().url()).searchParams;
+    asked.push(q.get("level") ?? "");
+    const lines = [line(3, "error", "API", "ValueError: bad close-out"), line(2, "warning", "Dagster daemon", "WARNING: slow tick"),
+      line(1, "info", "API", 'INFO: 10.0.0.1:0 - "GET /work HTTP/1.1" 200 OK')]
+      .filter((l) => !q.get("level") || l.level === "error" || (q.get("level") === "warning" && l.level === "warning"));
+    route.fulfill({ json: { lines, services: ["API", "Dagster daemon"], kept_hours: 24, latest_id: 3, first_at: "2026-12-02T03:00:00Z" } });
+  });
+  await page.goto(`${url}/#/settings?view=logs`);
+  await page.getByText("WARNING: slow tick").waitFor();
+  await page.getByRole("button", { name: "Errors", exact: true }).click();
+  await page.waitForFunction(() => !document.querySelector("main")?.textContent?.includes("slow tick"));
+  assert.match(await page.locator("main").innerText(), /ValueError: bad close-out/);
+  assert.equal(asked.at(-1), "error");
+  if (process.env.FUZER_SHOTS) {
+    await page.screenshot({ path: `${process.env.FUZER_SHOTS}/logs-desktop.png`, fullPage: true });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.screenshot({ path: `${process.env.FUZER_SHOTS}/logs-phone.png`, fullPage: true });
+  }
+});

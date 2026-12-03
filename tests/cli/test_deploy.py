@@ -186,12 +186,21 @@ def test_main_serves_at_once_and_takes_over_the_scheduled_work_in_the_background
         def start(self):
             calls.append("take over")
 
-    def supervise(tasks, stop, gates=None):
+    def supervise(tasks, stop, gates=None, log=None):
         gates = gates or {}
         calls.append(f"serve {[n for n, _ in tasks if n not in gates]} holding {sorted(gates)}")
 
     monkeypatch.setattr(deploy.threading, "Thread", Thread)
     monkeypatch.setattr(deploy, "supervise", supervise)
+
+    class Log:
+        def put(self, service, line):
+            pass
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(deploy, "start_log", Log)
     monkeypatch.delenv(deploy.ROLE_ENV, raising=False)
     deploy.main(["--bundle", str(tmp_path)])
     assert calls == ["dagster", "lock", "seed", "assets", "take over",
@@ -322,3 +331,21 @@ def _event():
     return EventLogEntry(error_info=None, level="INFO", user_message="", run_id="r1", timestamp=clock.time(),
                          dagster_event=DagsterEvent(DagsterEventType.ENGINE_EVENT.value, "job",
                                                                event_specific_data=EngineEventData()))
+
+
+def test_each_childs_output_reaches_the_console_and_the_service_log(monkeypatch):
+    """The NUC has no log viewer that a session can open: every line a process prints is kept for Settings > Logs."""
+    import io
+
+    stored = []
+
+    class Log:
+        def put(self, service, line):
+            stored.append((service, line))
+
+    deploy._pump("API", io.BytesIO(b"INFO: started\nERROR: boom\n"), Log())
+    assert stored == [("API", "INFO: started\n"), ("API", "ERROR: boom\n")]
+    tee = deploy._Tee(io.StringIO(), Log())
+    tee.write("Starting API\nhalf")
+    tee.write(" a line\n")
+    assert stored[2:] == [("Supervisor", "Starting API"), ("Supervisor", "half a line")]

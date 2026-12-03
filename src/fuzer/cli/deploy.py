@@ -1,6 +1,7 @@
 """Render runtime: API, Dagster and workflow worker on shared storage, on one instance (role `all`) or split into a
 web service that only serves requests (role `web`) and a background worker that runs the jobs (role `worker`)."""
 
+import io
 import os
 import signal
 import subprocess
@@ -10,7 +11,7 @@ import time
 from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
-from ..core import db, llm, projects
+from ..core import db, llm, projects, service_log
 from ..core.pack import current_pack
 from ..ops import pipeline, stops
 from ..workflow import engine
@@ -180,17 +181,70 @@ OWNER_LOCK = 7_709_002  # advisory lock held by the instance that runs the sched
 OWNER_POLL_SECONDS = 5
 
 
+class _Tee(io.TextIOBase):
+    """This supervisor's own output (its prints, and the traceback if it dies): still on the console, and each line
+    to the service log as service `Supervisor`."""
+
+    def __init__(self, out, log: service_log.Writer, service: str = "Supervisor"):
+        self.out, self.log, self.service, self.partial = out, log, service, ""
+
+    def write(self, s: str) -> int:
+        self.out.write(s)
+        *lines, self.partial = (self.partial + s).split("\n")
+        for line in lines:
+            self.log.put(self.service, line)
+        return len(s)
+
+    def flush(self) -> None:
+        self.out.flush()
+
+    def fileno(self) -> int:
+        return self.out.fileno()
+
+    def isatty(self) -> bool:
+        return False
+
+
+def start_log() -> service_log.Writer:
+    """Store what this instance prints in the deployment's Postgres (Settings > Logs) as well as on the console."""
+    log = service_log.Writer(lambda: db.connect(autocommit=True),
+                             echo=lambda msg: print(msg, file=sys.__stdout__, flush=True)).start()
+    sys.stdout, sys.stderr = _Tee(sys.__stdout__, log), _Tee(sys.__stderr__, log)
+    return log
+
+
+def _pump(name: str, stream, log: service_log.Writer) -> None:
+    """Pass a child's output to the console as it comes, and each line to the service log."""
+    console = getattr(sys.__stdout__, "buffer", None)
+    for raw in iter(stream.readline, b""):
+        if console is not None:
+            try:
+                console.write(raw)
+                console.flush()
+            except (OSError, ValueError):
+                pass
+        log.put(name, raw.decode("utf-8", "replace"))
+    stream.close()
+
+
 def supervise(tasks: list[tuple[str, list[str]]], stop: threading.Event,
-              gates: dict[str, threading.Event] | None = None) -> None:
+              gates: dict[str, threading.Event] | None = None, log: service_log.Writer | None = None) -> None:
     """Run every task, restarting none: one exiting stops the deployment. A task named in `gates` starts only once its
-    event is set, so this instance can answer requests before it takes over the scheduled work."""
+    event is set, so this instance can answer requests before it takes over the scheduled work. With `log`, each
+    task's output (stdout and stderr, and that of anything it starts) is read here and stored as well as printed."""
     children: list[tuple[str, subprocess.Popen]] = []
     gates = gates or {}
     later = [t for t in tasks if t[0] in gates]
 
     def start(name: str, command: list[str]) -> None:
         print(f"Starting {name}", flush=True)
-        children.append((name, subprocess.Popen(command, start_new_session=True)))
+        if log is None:
+            children.append((name, subprocess.Popen(command, start_new_session=True)))
+            return
+        proc = subprocess.Popen(command, start_new_session=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                env={**os.environ, "PYTHONUNBUFFERED": "1"})
+        children.append((name, proc))
+        threading.Thread(target=_pump, args=(name, proc.stdout, log), name=f"log-{name}", daemon=True).start()
 
     try:
         for name, command in tasks:
@@ -316,8 +370,25 @@ def main(argv: list[str] | None = None) -> None:
                    help="all: everything on this instance; web: only the API and Dagster webserver; "
                         "worker: only the Dagster daemon, its runs and the agent workers")
     args = p.parse_args(argv)
-    if not (url := os.environ.get("FUZER_DATABASE_URL")):
+    if not os.environ.get("FUZER_DATABASE_URL"):
         raise SystemExit("Render runtime requires FUZER_DATABASE_URL; embedded Postgres is not used")
+    log = start_log()
+    try:
+        run(args, log)
+    except Exception:
+        import traceback
+
+        # Python prints it to the console as it exits; this keeps the reason this instance stopped in Settings > Logs
+        for line in traceback.format_exc().splitlines():
+            log.put("Supervisor", line)
+        raise
+    finally:
+        log.close()
+        sys.stdout, sys.stderr = sys.__stdout__, sys.__stderr__
+
+
+def run(args, log: service_log.Writer | None = None) -> None:
+    url = os.environ["FUZER_DATABASE_URL"]
     home = Path(os.environ.get("DAGSTER_HOME", "/var/lib/fuzer/dagster"))  # instance settings only, rewritten here
     home.mkdir(parents=True, exist_ok=True)
     os.environ["DAGSTER_HOME"] = str(home.resolve())
@@ -342,7 +413,7 @@ def main(argv: list[str] | None = None) -> None:
         signal.signal(sig, stopping)
     if args.role == "web":  # nothing here waits on the readings: the worker does them and holds its own daemon
         print("Role web: the Dagster daemon, its runs and the agent workers run on the worker service", flush=True)
-        supervise(commands(added, "web"), stop)
+        supervise(commands(added, "web"), stop, log=log)
         return
     # The API answers at once (Render's health check, then traffic); the scheduled work waits for the previous
     # instance to stop (take_over), since on a zero-downtime deploy both run for a while.
@@ -352,7 +423,7 @@ def main(argv: list[str] | None = None) -> None:
     tasks = commands(added, args.role)
     gates = {name: (read if name == "Dagster daemon" else owned) for name, _ in tasks
              if name == "Dagster daemon" or name.startswith("Agent worker")}
-    supervise(tasks, stop, gates)
+    supervise(tasks, stop, gates, log=log)
 
 
 if __name__ == "__main__":

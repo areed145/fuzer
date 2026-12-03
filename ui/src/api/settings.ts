@@ -161,7 +161,21 @@ export interface AiUsage {
   budget: { month: string; cap_usd: number; spent_usd: number; alert_pct: number; reached: boolean };
 }
 
+export type LogLevel = "error" | "warning" | "info";
+export interface ServiceLogs {
+  lines: { id: number; at: string; instance: string; service: string; level: LogLevel; line: string }[];
+  services: string[];
+  kept_hours: number;
+  latest_id: number | null;
+  first_at: string | null;
+}
+
 export const settingsApi = {
+  serviceLogs: (f: { level?: string; service?: string; q?: string; minutes?: number }) => {
+    const p = new URLSearchParams();
+    for (const [k, v] of Object.entries(f)) if (v) p.set(k, String(v));
+    return request<ServiceLogs>("GET", `/settings/logs?${p}`);
+  },
   aiUsage: (days = 30) => request<AiUsage>("GET", `/settings/ai-usage?days=${days}`),
   onboarding: () => request<Onboarding>("GET", "/onboarding"),
   conformance: (days = 28) => request<Conformance>("GET", `/standards/conformance?days=${days}`),

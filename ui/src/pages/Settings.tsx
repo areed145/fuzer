@@ -13,6 +13,7 @@ import { Detection } from "./Detection";
 import { Onboarding } from "./Onboarding";
 import { Standards } from "./Standards";
 import { AiUsage } from "./AiUsage";
+import { ServiceLogs } from "./ServiceLogs";
 import { person as personName } from "../wording";
 import { SETTINGS_VIEWS } from "../pageTabs";
 
@@ -50,8 +51,9 @@ function Configuration({ query }: { query: URLSearchParams }) {
   const onboarding = query.get("view") === "onboarding";
   const standards = query.get("view") === "standards";
   const aiUsage = query.get("view") === "ai-usage";
-  const configuration = !detection && !onboarding && !standards && !aiUsage && (query.get("view") === "configuration" || query.has("filter"));
-  const readiness = !configuration && !detection && !onboarding && !standards && !aiUsage;
+  const logs = query.get("view") === "logs";
+  const configuration = !detection && !onboarding && !standards && !aiUsage && !logs && (query.get("view") === "configuration" || query.has("filter"));
+  const readiness = !configuration && !detection && !onboarding && !standards && !aiUsage && !logs;
   return (
     <section>
       <PageHeader>Application settings</PageHeader>
@@ -64,7 +66,7 @@ function Configuration({ query }: { query: URLSearchParams }) {
         })}
       </nav>
       {readiness && <Appearance />}
-      {detection ? <Detection focus={query.get("detector")} /> : onboarding ? <Onboarding /> : standards ? <Standards /> : aiUsage ? <AiUsage /> : !configuration ? <><ApplicationReadiness list={list} /><HumanGates /></> : <>
+      {detection ? <Detection focus={query.get("detector")} /> : onboarding ? <Onboarding /> : standards ? <Standards /> : aiUsage ? <AiUsage /> : logs ? <ServiceLogs query={query} /> : !configuration ? <><ApplicationReadiness list={list} /><HumanGates /></> : <>
       <UICard className="row small">
         <Field inline label="Project"><Select
             value={list.data?.project ?? ""}

@@ -3,7 +3,7 @@ reset and history. Each change needs a reason, which goes to the history."""
 
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from ..core import access, detectors, projects, settings
@@ -71,6 +71,18 @@ def ai_usage(days: int = 30, conn=Depends(get_conn)):
     from ..core import usage
 
     return usage.summary(conn, days)
+
+
+@router.get("/settings/logs")
+def service_logs(level: Literal["all", "error", "warning", "info"] = "all", service: str | None = None,
+                 q: str | None = None, minutes: int | None = Query(None, ge=1, le=24 * 60),
+                 after: int | None = None, limit: int = Query(500, ge=1, le=5000), conn=Depends(get_conn)):
+    """What the deployment's processes printed in the last day (core/service_log.py), newest first, with secrets
+    masked: `level` error (errors only) or warning (warnings and errors), one `service`, lines containing `q`, the
+    last `minutes`, and only lines after id `after` (to follow the log). Administrators only (configure)."""
+    from ..core import service_log
+
+    return service_log.read(conn, level=level, service=service, text=q, minutes=minutes, after=after, limit=limit)
 
 
 # ---- detection (P1.2): the detectors on this asset, switched and tuned through the settings history ----------------
