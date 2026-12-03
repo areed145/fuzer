@@ -1660,6 +1660,26 @@ test("Core consistency asset failure has retry and Explore exit without replacin
   assert.equal(await page.locator(".entity .grid").evaluate(e => getComputedStyle(e).gridTemplateColumns.split(" ").length), 1);
 });
 
+test("Jobs says a job that runs only on work is idle, and its old runs are history", async () => {
+  const now = Date.now(), iso = (ago) => new Date(now - ago).toISOString();
+  const old = (i) => ({ run_id: `wb${i}`, job: "writeback_run", status: i ? "FAILURE" : "CANCELED", start: iso(20 * 86400e3 + i * 60e3),
+    end: null, seconds: null, trigger: "writeback_run_schedule" });
+  await page.route("**/jobs", route => route.fulfill({ json: {
+    available: true, dagster: { reachable: false, url: "" }, scheduler: { running: true, last_heartbeat: iso(5e3) },
+    health: { level: "green", summary: "All jobs healthy" }, checks: [], sensors: [], claude: null,
+    jobs: [{ name: "writeback_run", description: "Write-backs", recent_runs: [0, 1, 2].map(old), last_run: old(0),
+      triggers: [{ kind: "schedule", name: "writeback_run_schedule", cron: "* * * * *", status: "on", next_tick: iso(-10e3),
+        last_tick: { status: "SKIPPED", time: iso(50e3), skip_reason: "nothing is due in any project", run_keys: [], error: null } }] }],
+  } }));
+  await page.goto(`${url}/#/jobs`);
+  await page.getByText("Idle: nothing due", { exact: true }).waitFor();
+  await page.getByText("Last ran", { exact: false }).waitFor();
+  assert.equal(await page.locator(".run-dots.stale").count(), 1);
+  await page.setViewportSize({ width: 390, height: 844 });
+  if (process.env.FUZER_REVIEW_DIR) await page.screenshot({ path: `${process.env.FUZER_REVIEW_DIR}/jobs-idle-390.png` });
+  await page.unroute("**/jobs");
+});
+
 test("Core consistency Jobs preserves metadata units, missing outcomes and actionable failures", async () => {
   let failed = true;
   await page.route("**/jobs", route => route.fulfill({ json: {
