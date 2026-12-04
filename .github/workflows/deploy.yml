@@ -1,0 +1,28 @@
+# Push-to-deploy to the Lake rack (CT 112), like Render did: when ci passes on a push to main, ask the homelab repo's
+# Deploy workflow to rebuild fuzer. That workflow runs on the self-hosted runner at the house (homelab:
+# proxmox/scripts/github-runner.sh); this public repo never gets a runner of its own, so pull requests can't reach it.
+# Needs the secret HOMELAB_DEPLOY_TOKEN: a fine-grained token for areed145/homelab only, "Actions: read and write".
+# Without it, CT 112's hourly check still deploys.
+name: Deploy
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+permissions: {}
+jobs:
+  deploy:
+    # only this repo's own pushes to main (a fork's pull request from a branch named main also matches "branches")
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ask Lake to deploy
+        env:
+          GH_TOKEN: ${{ secrets.HOMELAB_DEPLOY_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then echo "::warning::HOMELAB_DEPLOY_TOKEN not set; CT 112's hourly check will deploy"; exit 0; fi
+          gh workflow run deploy.yml -R areed145/homelab -f target=apps
+          echo "Deploy started: https://github.com/areed145/homelab/actions/workflows/deploy.yml"
