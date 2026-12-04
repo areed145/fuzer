@@ -24,5 +24,6 @@ jobs:
           GH_TOKEN: ${{ secrets.HOMELAB_DEPLOY_TOKEN }}
         run: |
           if [ -z "$GH_TOKEN" ]; then echo "::warning::HOMELAB_DEPLOY_TOKEN not set; CT 112's hourly check will deploy"; exit 0; fi
-          gh workflow run deploy.yml -R areed145/homelab -f target=apps
+          # REST, not "gh workflow run": that looks up the default branch over GraphQL, which this narrow token can't
+          gh api -X POST repos/areed145/homelab/actions/workflows/deploy.yml/dispatches -f ref=main -f "inputs[target]=apps"
           echo "Deploy started: https://github.com/areed145/homelab/actions/workflows/deploy.yml"
