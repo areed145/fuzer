@@ -541,7 +541,7 @@ def work_types_md() -> str:
     out += [
         "## Starts its own workflow",
         "",
-        "Starts a named BPMN workflow (or adds its evidence to the one already open). Its steps show on **Waiting on me** "
+        "Starts a named BPMN workflow (or adds its evidence to the one already open). Its steps show on **My work** "
         "for whoever holds each lane, and the workflow is drawn under **Settings > Workflows**.",
         "",
         "| Type of work | What it is | Workflow | Found by | Declared in | How it behaves |",
@@ -558,7 +558,7 @@ def work_types_md() -> str:
     out += [
         "## Goes to a role's queue",
         "",
-        "Starts the standard one-step `queue_item` workflow in the role's queue, on each holder's **Waiting on me** "
+        "Starts the standard one-step `queue_item` workflow in the role's queue, on each holder's **My work** "
         "with **Take it**, and with the role's SLA and escalation. Whoever takes it can work it at the desk or send it to the field and get it back.",
         "",
     ]

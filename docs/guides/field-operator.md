@@ -18,7 +18,8 @@ flowchart LR
 
 Open the site in Safari (iPhone) or Chrome (Android) and add it to the home screen (**Share > Add to Home Screen**,
 or **Install app**). It then opens on its own like an app: no browser bar, an in-app **Back** that never leaves the
-app, and the bottom bar holds **Home**, **My work**, **Explore** and **Investigate** in thumb reach. Opened again
+app, and the bottom bar holds **Tower**, **Work** (opening on My work), **Explore** and **Reports** in thumb reach, with
+**Menu** for the rest. Opened again
 later, it resumes on the last page.
 
 ## Pick up a job

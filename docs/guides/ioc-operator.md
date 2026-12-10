@@ -21,25 +21,33 @@ flowchart TB
 
 ## Start the shift
 
-**Home** shows where attention is needed: open work gathered at the places it is about, on the field map and as a
-ranked list, with filters for high priority, overdue and unassigned. Tap a place to open the List filtered to it.
+**Tower** shows where attention is needed: the field map with open work gathered at the places it is about, the
+shift's figures across the top (To dispatch, With the field, Back from the field, Open work, Steps late), and
+**Needs you** beside it, your My work, most urgent first. Tap the figures to open the map layers (Open work, Crews,
+Incidents, Network, Charts) and show only High, Overdue or Unassigned places. Tap a place for its most urgent work
+and **Open in All work**, the List filtered to it; the pin on a Needs you row rings its place on the map.
 
 === "Desktop"
 
-    ![Home on desktop: attention on the field map](../assets/screens/guides/ioc-home-desktop.png){ loading=lazy }
+    ![Tower on desktop: attention on the field map](../assets/screens/guides/ioc-home-desktop.png){ loading=lazy }
 
 === "iPad"
 
-    ![Home on iPad](../assets/screens/guides/ioc-home-ipad.png){ loading=lazy }
+    ![Tower on iPad](../assets/screens/guides/ioc-home-ipad.png){ loading=lazy }
 
 === "Phone"
 
-    ![Home on a phone](../assets/screens/guides/ioc-home-phone.png){ loading=lazy width="390" }
+    ![Tower on a phone](../assets/screens/guides/ioc-home-phone.png){ loading=lazy width="300" }
+    ![Needs you pulled up on a phone](../assets/screens/guides/tower-needs-you-phone.png){ loading=lazy width="300" }
 
-From the shift change until you acknowledge it, **Waiting on me** opens with a banner for the **shift handover**: what the
+=== "A place chosen"
+
+    ![A place chosen: its counts, its most urgent work and Open in All work](../assets/screens/guides/tower-place-desktop.png){ loading=lazy }
+
+From the shift change until you acknowledge it, **Work > My work** opens with a banner for the **shift handover**: what the
 last shift left open by priority, what came back from the field and waits on you, what escalated or went overdue,
 what was dispatched and to whom, and records to check. Every line links to its case. Read it, then
-**Acknowledge**; that goes on the case history with your name and the time.
+**Read and acknowledge**; that goes on the case history with your name and the time.
 
 ![The shift handover](../assets/screens/guides/ioc-handover-desktop.png){ loading=lazy }
 
@@ -50,19 +58,21 @@ it. Pick a **preset** at the top to follow the work through its life:
 
 | Preset | What is in it |
 |---|---|
-| **Waiting on me** | Your steps, the unclaimed steps in your roles' queues, and, for the ops lead, everything To dispatch |
 | **To dispatch** | Raised, matched to an asset, and waiting for you to decide |
 | **Back from the field** | The field said Done or Could not do; waiting for you to close out or send again |
 | **Overdue** | Anything past its due time |
 | **Data questions** | The data steward's queue |
-| All open work (no preset) | Every open event and case, whoever holds it |
+| **All open work** | Every open event and case, whoever holds it |
 
-The **Stage** filter does the rest: With a desk, On the plan, With the field, Closed. Sort by **Most valuable** to rank
+What waits on you is its own page, **Work > My work**, also in the same picker with **Shift handover**, **Team
+workload** and **How the work is running**.
+
+The **Stage** filter does the rest: With a desk, On the plan, With the field, Closed. Sort by **Most valuable** (the default) to rank
 everything outstanding by what it is worth. **Work > Board** shows the same rows in columns, one per stage.
 
 Not everything starts under **To dispatch**. Work a desk owns goes straight to that role's queue: an inspection or wall
 loss finding for the engineer, parts not ready for the planner, a permit lapsed with plant still isolated for the ops
-lead. It shows on the holders' **Waiting on me** with **Take it**, and on the List as With a desk. You can still act on
+lead. It shows on the holders' **My work** with **Take it**, and on the List as With a desk. You can still act on
 it from its row: **Send to** gives it to a person or sends it to the field. [Every source of work](../work-sources.md)
 says which road each source takes.
 
@@ -147,16 +157,22 @@ opens the close-out, or open the case and either:
 
 Someone asks "what's going on with the 3rd stage compressor?". Search for the tag at the top of any page, or open
 **Explore > Browse**. The asset page shows its golden values and which system each came from, its open work, recent
-incidents, process trends, documents and drawings, and where it sits in the flow. **Investigate > Ask** puts the
-question to the operations assistant, which answers only from loaded evidence and cites every fact. Each question
+incidents, process trends, documents and drawings, and where it sits in the flow. **Ops IQ** (or **Ask Ops IQ about this asset** on its page) puts the
+question to the operations agent, which answers only from loaded evidence and cites every fact. Each question
 is a deliberate, metered call.
 
-![An asset page](../assets/screens/guides/ioc-entity-desktop.png){ loading=lazy }
+=== "Desktop"
+
+    ![An asset page](../assets/screens/guides/ioc-entity-desktop.png){ loading=lazy }
+
+=== "Phone, Map tab"
+
+    ![The asset's Map tab on a phone: where it sits and what connects there](../assets/screens/guides/entity-map-phone.png){ loading=lazy width="390" }
 
 ## Hand over the shift
 
 At each shift change (06:00 and 18:00 by default, in the project's time zone) a handover is drafted from live work.
-Before you leave, open it from the banner on **Waiting on me** (or **Shift handover** in the List's preset picker), add **outgoing notes**
+Before you leave, open it from the banner on **My work** (or **Shift handover** in the List's preset picker), add **outgoing notes**
 for what the lines do not say (plans, risks, asks), and **Save notes**; both sit at the top, above what changed this
 shift. While the shift runs, its lines are the work as it stands when you open it; **Draft the handover** starts one
 if none is drafted yet. The incoming lead acknowledges it; an older handover stays readable, as it was. The rest of the open work is on **All work**.

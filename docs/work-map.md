@@ -39,8 +39,8 @@ flowchart TB
   match --> route{"<b>Settings &gt; Routing</b><br>one routing table"}
 
   route -->|"no queue,<br>no workflow"| todisp["<b>List</b><br>To dispatch"]
-  route -->|"a role's queue"| queue["<b>Waiting on me</b><br>the role's queue"]
-  route -->|"a workflow"| step["<b>Waiting on me</b><br>a workflow step"]
+  route -->|"a role's queue"| queue["<b>My work</b><br>the role's queue"]
+  route -->|"a workflow"| step["<b>My work</b><br>a workflow step"]
   s_reg --> md["<b>Master data</b><br>Questions"]
   s_reg -->|"as cases"| queue
   s_pln --> plan["<b>Plan</b><br>timeline, Schedules,<br>Resources"]
@@ -58,13 +58,13 @@ flowchart TB
   md -->|answered| kept(["Kept on<br>every rebuild"])
   coming -->|"Started, Done"| plandone(["Done on<br>the plan"])
 
-  closed -.->|"work another<br>system raised"| approve["<b>Waiting on me</b><br>planner approves<br>the update"]
+  closed -.->|"work another<br>system raised"| approve["<b>My work</b><br>planner approves<br>the update"]
   approve -.-> src(["Back to the source<br><small>an SAP completion<br>or follow-up</small>"])
   style S fill:transparent,stroke:#8a94a6,stroke-dasharray:4 3
 ```
 
 All of it is visible in one place while it is open: **Work > List** (All work) lists every piece of routed work whichever road it
-took, and **Home** gathers it at the places it is about.
+took, and **Tower** gathers it at the places it is about.
 
 ## Source by source
 
@@ -73,25 +73,25 @@ The same map as a table. Each row is one family of sources; each column is a sta
 | Work that starts as | Arrives on | Decided on | Done on | Closed on | Then |
 |---|---|---|---|---|---|
 | **An SAP notification** with no work order | List: To dispatch | Its row: Options, Send to, or More: Plan for a day or Shelve | My work: the field job, on a phone | List: Back from the field: Close, or More: Send again or Plan for a day | The SAP update is drafted for the planner on My work |
-| **A process upset** found by the detectors | Waiting on me: Triage, in the engineer queue | The Triage step: real, false alarm, or send someone to look | Waiting on me: Field check, Approve, Raise notification, Confirm resolved | List: Closed, when the last step is done | A re-check six hours on; a notification drafted for SAP |
-| **An IOW breach** | Waiting on me: Review IOW breach, for the engineer | The review step | Waiting on me: Raise notification | List: Closed | Never shelved and never held back by planned work |
-| **A trip or a machine health finding** | Waiting on me: the engineer queue | The case: Take it, then work it or Send to the field | My work: the field job, or the desk | List: Closed | Held back while planned work covers the machine |
-| **An inspection or corrosion finding** | Waiting on me: the engineer queue | The case | The desk, usually by planning an inspection | List: Closed, or by itself when a later survey clears it | Planned work shows on Plan |
-| **Parts not ready** for a planned job | Waiting on me: the maintenance planner queue | The case | The desk: expedite, or move the job on Plan | By itself, when stock or an order in time covers every line | Ordering and expediting stay with supply chain |
-| **A plan change**: a trip, late part or lapsed permit on planned work | Waiting on me: the maintenance planner queue | The case: the proposal, each move and why | The desk | By itself, when nothing on the plan is held any more | |
-| **A permit lapsed** with plant still isolated | Waiting on me: the ops lead queue | The case: Take it, then work it or Send to the field | My work: the field job | By itself, when the permit is closed or back in date, or nothing on it is still isolated | |
-| **A bypass, proof test or temporary change overdue** | Waiting on me: the ops lead or engineer queue | The case | The desk | By itself, when the register shows it done | Active bypasses are on every handover |
-| **A round finding**: a reading out of limits or a failed check | Waiting on me: the ops lead queue; the List | The case: Take it, then work it or Send to the field | My work: the field job | List: Back from the field: Close, or More: Send again or Plan for a day | |
-| **A field report** | Waiting on me: the ops lead queue; the List | The case | My work: the field job | List: Back from the field: Close, or More: Send again or Plan for a day | |
-| **Alarm, flare, lab, well test and emissions findings** | Waiting on me: the engineer, production engineer or HSE queue | The case | The desk | List: Closed | Regulatory reports are reviewed under Reports > Regulatory |
-| **The agentic watch** proposing something no detector raised | Kept and scored only (live mode is off by default); in live mode, Waiting on me: the engineer queue | The case | The desk, or the field | List: Closed | After three confirmed proposals of one pattern, the watch drafts a rule for it |
+| **A process upset** found by the detectors | My work: Triage, in the engineer queue | The Triage step: real, false alarm, or send someone to look | My work: Field check, Approve, Raise notification, Confirm resolved | List: Closed, when the last step is done | A re-check six hours on; a notification drafted for SAP |
+| **An IOW breach** | My work: Review IOW breach, for the engineer | The review step | My work: Raise notification | List: Closed | Never shelved and never held back by planned work |
+| **A trip or a machine health finding** | My work: the engineer queue | The case: Take it, then work it or Send to the field | My work: the field job, or the desk | List: Closed | Held back while planned work covers the machine |
+| **An inspection or corrosion finding** | My work: the engineer queue | The case | The desk, usually by planning an inspection | List: Closed, or by itself when a later survey clears it | Planned work shows on Plan |
+| **Parts not ready** for a planned job | My work: the maintenance planner queue | The case | The desk: expedite, or move the job on Plan | By itself, when stock or an order in time covers every line | Ordering and expediting stay with supply chain |
+| **A plan change**: a trip, late part or lapsed permit on planned work | My work: the maintenance planner queue | The case: the proposal, each move and why | The desk | By itself, when nothing on the plan is held any more | |
+| **A permit lapsed** with plant still isolated | My work: the ops lead queue | The case: Take it, then work it or Send to the field | My work: the field job | By itself, when the permit is closed or back in date, or nothing on it is still isolated | |
+| **A bypass, proof test or temporary change overdue** | My work: the ops lead or engineer queue | The case | The desk | By itself, when the register shows it done | Active bypasses are on every handover |
+| **A round finding**: a reading out of limits or a failed check | My work: the ops lead queue; the List | The case: Take it, then work it or Send to the field | My work: the field job | List: Back from the field: Close, or More: Send again or Plan for a day | |
+| **A field report** | My work: the ops lead queue; the List | The case | My work: the field job | List: Back from the field: Close, or More: Send again or Plan for a day | |
+| **Alarm, flare, lab, well test and emissions findings** | My work: the engineer, production engineer or HSE queue | The case | The desk | List: Closed | Regulatory reports are reviewed under Reports > Regulatory |
+| **The agentic watch** proposing something no detector raised | Kept and scored only (live mode is off by default); in live mode, My work: the engineer queue | The case | The desk, or the field | List: Closed | After three confirmed proposals of one pattern, the watch drafts a rule for it |
 | **Another system's own type** (`POST /exceptions`, a source pack) | Wherever its type says: List: To dispatch, a queue, or a workflow | As above | As above | As above | Its update goes back the way its system is set up on Sources |
-| **A register question**: a possible match, a conflict, a held load | Master data > Questions, and Waiting on me: the data steward queue | The question | Master data, or the dataset on Sources | By itself, when the question is answered | The answer is kept on every rebuild |
+| **A register question**: a possible match, a conflict, a held load | Master data > Questions, and My work: the data steward queue | The question | Master data, or the dataset on Sources | By itself, when the question is answered | The answer is kept on every rebuild |
 | **An SAP work order or maintenance plan** | Plan | Plan: move it, bundle it with a shutdown, book a crew | My work > Coming up, once a person or a role is booked on it | Plan, when the crew says Done or SAP closes the order | Its work centre's crew counts on Plan > Resources |
 | **A P6 or turnaround schedule** | Plan > Schedules | The schedule's Gantt: logic, dates, resources | In the field, by the schedule | The Gantt, as each activity is progressed | A P6 schedule's progress follows its export; nothing is typed twice |
-| **A shift handover** | Waiting on me: a banner for the ops lead | | | When the incoming lead acknowledges it | Kept and readable under past handovers |
-| **A daily report** | Waiting on me: Review report, for the ops lead | | Reports > Daily operations | When it is published | |
-| **An opportunity** the scan found | Waiting on me: the engineer queue; the List, sorted by value | The task, from Waiting on me | The desk | List: Closed | Not raised again unless the data changes |
+| **A shift handover** | My work: a banner for the ops lead | | | When the incoming lead acknowledges it | Kept and readable under past handovers |
+| **A daily report** | My work: Review report, for the ops lead | | Reports > Daily operations | When it is published | |
+| **An opportunity** the scan found | My work: the engineer queue; the List, sorted by value | The task, from My work | The desk | List: Closed | Not raised again unless the data changes |
 
 !!! note "Two things that are not a road of their own"
 
@@ -109,7 +109,7 @@ Every row above is one of four roads. Which one a type takes is its row in the r
 ### 1. It waits for the IOC
 
 For work that needs a decision before anyone moves: a notification someone raised in SAP, a report another system
-posted with no queue named. The ops lead's **Waiting on me** includes all of it.
+posted with no queue named. The ops lead's **My work** includes all of it.
 
 ```mermaid
 flowchart TB
@@ -117,12 +117,12 @@ flowchart TB
   b -->|"Send to, or<br>Options: dispatch now"| c["<b>My work</b><br>field job"]
   b -->|"Options: ride along,<br>More: Plan for a day"| p["<b>Plan</b>"]
   b -->|"Options or More:<br>Shelve"| s(["Off the list<br>until a date"])
-  b -->|"Options: escalate"| x["<b>Waiting on me</b><br>the engineer"]
+  b -->|"Options: escalate"| x["<b>My work</b><br>the engineer"]
   c --> d["<b>List</b><br>With the field"]
   d -->|"Done or Could not do"| e["<b>List</b><br>Back from the field"]
   e -->|"Close out"| f["<b>List</b><br>Closed"]
   e -->|"Send it round again"| c
-  f -.-> g["<b>Waiting on me</b><br>planner approves"] -.-> h(["SAP"])
+  f -.-> g["<b>My work</b><br>planner approves"] -.-> h(["SAP"])
 ```
 
 | Stage | Page | Who |
@@ -133,7 +133,7 @@ flowchart TB
 | Out | **My work** on the phone: the job card, **On site**, **Done**, **Could not do** | Field operator |
 | Back | **Work > List**, the **Back from the field** preset: **Close**, or **More** for Send again | IOC operator |
 | Closed | The case's **Close out**, then the List's **Closed** | IOC operator |
-| Returned | **Waiting on me**: the drafted update, to approve | Planner |
+| Returned | **My work**: the drafted update, to approve | Planner |
 
 ### 2. It goes to a role's queue
 
@@ -142,7 +142,7 @@ not arrive for the planner. Most types take this road.
 
 ```mermaid
 flowchart TB
-  a(["A finding"]) --> b["<b>Waiting on me</b><br>the role's queue"]
+  a(["A finding"]) --> b["<b>My work</b><br>the role's queue"]
   b -->|"Take it"| c["<b>The case</b><br>evidence, trend,<br>around the event"]
   c -->|"work it at the desk"| f["<b>List</b><br>Closed"]
   c -->|"Send to the field"| d["<b>My work</b><br>field job"]
@@ -152,7 +152,7 @@ flowchart TB
 
 The step has the role's SLA from the moment it arrives and is marked escalated in its queue if nobody takes it in
 time (it moves on only where a site has set the role's chain).
-A holder of the role sees the step on **Waiting on me** with **Take it** on its row. The IOC sees these on the List
+A holder of the role sees the step on **My work** with **Take it** on its row. The IOC sees these on the List
 too, and can hand one to a person from its row (**Send to**) without waiting for the desk.
 Much of this work closes by itself: when the permit is closed, the part is covered or a later survey shows the
 wall is sound, the condition clears and its case closes with it.
@@ -164,16 +164,16 @@ For work with more than one step and more than one role. Fuzer ships seven workf
 
 ```mermaid
 flowchart TB
-  a(["Process upset"]) --> t["<b>Waiting on me</b><br>Triage<br><small>engineer</small>"]
+  a(["Process upset"]) --> t["<b>My work</b><br>Triage<br><small>engineer</small>"]
   t -->|"not sure"| fc["<b>My work</b><br>Field check<br><small>field operator</small>"] --> t
   t -->|real| dg["Diagnose<br><small>agent</small>"]
   t -->|"false alarm"| z["<b>List</b><br>Closed"]
-  dg --> ap["<b>Waiting on me</b><br>Approve<br><small>engineer</small>"]
-  ap --> rn["<b>Waiting on me</b><br>Raise notification<br><small>planner</small>"]
-  rn --> cr["<b>Waiting on me</b><br>Confirm resolved<br><small>engineer</small>"] --> z
+  dg --> ap["<b>My work</b><br>Approve<br><small>engineer</small>"]
+  ap --> rn["<b>My work</b><br>Raise notification<br><small>planner</small>"]
+  rn --> cr["<b>My work</b><br>Confirm resolved<br><small>engineer</small>"] --> z
 ```
 
-| Workflow | Starts when | Steps, and whose Waiting on me they land on |
+| Workflow | Starts when | Steps, and whose My work they land on |
 |---|---|---|
 | `upset` | The detectors group findings into an upset | Triage (engineer), Field check (field operator), Diagnose (agent), Approve proposed action (engineer), Draft SAP notification (agent), Raise notification (maintenance planner), re-check in 6 hours, Confirm resolved (engineer) |
 | `iow_breach` | An integrity operating window is held past its allowed time | Review IOW breach, Raise notification (engineer) |
@@ -226,10 +226,10 @@ field, back from the field and closed today.
 
 | Page | Stage | What you do there |
 |---|---|---|
-| **Home** | Seeing | Where open work is, on the field map and as a ranked list |
-| **Work > List** (All work) | Arriving, tracking, closing | Every open event and case, filtered on any dimension. Presets: **Waiting on me**, **To dispatch**, **Back from the field**, **Overdue**, **Data questions**. Each row's next step: **Take it**, **Options**, **Send to**, **Close**, **More** |
+| **Tower** | Seeing | Where open work is, on the field map, with the key figures over it and Needs you beside it |
+| **Work > List** (All work) | Arriving, tracking, closing | Every open event and case, filtered on any dimension. Presets: **To dispatch**, **Back from the field**, **Overdue**, **Data questions**. Each row's next step: **Take it**, **Options**, **Send to**, **Close**, **More** |
 | **Work > Board** | Tracking | The same rows in columns by stage (or kind, holder, team, source, place); not on a phone |
-| **Waiting on me** (the List's preset) | Doing, at a desk | Your steps and your roles' unclaimed steps, escalated first; the handover banner for the ops lead |
+| **Work > My work** | Doing, at a desk | Your steps and your roles' unclaimed steps, escalated first; the handover banner for the ops lead |
 | **My work** (on the phone) | Doing, in the field | Field jobs sent to you, this shift's rounds, planned work you are booked on, crew handovers; works with no signal |
 | **A case** (opened from any row) | Deciding | The evidence each source saw, the asset's trend, alarms and log entries around the event, the Options card, where it sits in its workflow, its checklist, Close out |
 | **Settings > Workflows** | Designing | Each workflow drawn, with its running cases, where work piles up, and its SLAs |
@@ -251,7 +251,7 @@ field, back from the field and closed today.
 - **A detector should have raised it.** Look for **Suppressed** under the List: planned work on that asset may be
   holding it back. Then **Settings > Detection** shows whether the detector is on and has what it needs.
 - **It was dispatched but the operator cannot see it.** Check who holds it on the row; a job sent to a queue waits
-  in the queue, on each holder's **Waiting on me**, until someone chooses **Take it**.
+  in the queue, on each holder's **My work**, until someone chooses **Take it**.
 - **It shows no asset.** Its reference matched nothing in the register. **Master data > Unmatched on open work**
   lists it; making it an alias fixes this one and the next.
 - **It will not close.** A case with several sources stays open while any source still holds. A case that came from

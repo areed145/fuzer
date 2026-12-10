@@ -64,8 +64,8 @@ the **golden** value by the pack's source priorities. The measurements land in t
 The well's entity page shows the result: one value per field with the system it came from, the records from SAP,
 GIS and EC that describe this well, and each measured quantity as a series with its change per year.
 
-![Measurements on well OK-J12-02](assets/screens/well-measurements.png){ loading=lazy }
-*Two years of EC well tests on OK-J12-02 (synthetic data). Water cut rises steadily while oil rate declines.*
+![The Timeline tab on well OK-J12-02](assets/screens/well-measurements.png){ loading=lazy }
+*OK-J12-02's Timeline tab (synthetic data): its pressures, temperatures, choke position and gas lift injection rate, with the window chosen above them.*
 
 ## 5. Analyses
 

@@ -23,7 +23,7 @@ flowchart TB
   intake --> reg[("The register: refs matched to asset entities")]
   reg --> route{"Routing table"}
   route -->|joins| join["The open case<br>for the same event"]
-  route -->|workflow| proc["A BPMN workflow<br><small>steps on Waiting on me</small>"]
+  route -->|workflow| proc["A BPMN workflow<br><small>steps on My work</small>"]
   route -->|queue| q["A role's queue<br><small>Take it</small>"]
   route -->|"neither"| ioc["List: To dispatch<br><small>Options, Send to</small>"]
   ioc -->|dispatch| field["Field operator<br>My work on the phone"]
@@ -130,19 +130,19 @@ Each row's **stage** is decided once, on the server:
 | Back from the field | The field reported Done or Could not do and it waits in the IOC's queue; sending it out again moves it on |
 | Closed | No longer open |
 
-**Presets** set the filters for a job. Any role can save its own view.
+**Presets** set the filters for a job. Any role can save its own view. What waits on you is not a preset but its
+own page, **Work > My work**: steps assigned to you, unclaimed steps in your roles' queues, and for the ops lead
+everything To dispatch. The List's old Waiting on me links open it.
 
 | Preset | Shows | Who it is for |
 |---|---|---|
-| **Waiting on me** | Steps assigned to you, unclaimed steps in your roles' queues, and for the ops lead everything To dispatch. Old My work links open it. | Everyone with a desk role |
 | **To dispatch** | What nothing routed, waiting for the IOC | IOC operator, ops lead |
 | **Back from the field** | Jobs the field reported, waiting to be closed out or sent again | IOC operator, ops lead |
 | **Overdue** | Anything past its due time | Leads |
 | **Data questions** | The data steward's queue | Data steward |
 
-A field operator with jobs sent to them keeps **My work** as their own page on the phone, with the report buttons,
-rounds and planned work they are booked on, and it works with no signal. Anyone else opening My work lands on the
-List's **Waiting on me**.
+On a phone, a field operator's **My work** also carries the report buttons, this shift's rounds and planned work
+they are booked on, and it works with no signal.
 
 ### What each row offers
 

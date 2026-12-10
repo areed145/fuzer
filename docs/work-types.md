@@ -17,7 +17,7 @@ No workflow and no queue: it waits on the List's **To dispatch** until the IOC d
 
 ## Starts its own workflow
 
-Starts a named BPMN workflow (or adds its evidence to the one already open). Its steps show on **Waiting on me** for whoever holds each lane, and the workflow is drawn under **Settings > Workflows**.
+Starts a named BPMN workflow (or adds its evidence to the one already open). Its steps show on **My work** for whoever holds each lane, and the workflow is drawn under **Settings > Workflows**.
 
 | Type of work | What it is | Workflow | Found by | Declared in | How it behaves |
 |---|---|---|---|---|---|
@@ -26,7 +26,7 @@ Starts a named BPMN workflow (or adds its evidence to the one already open). Its
 
 ## Goes to a role's queue
 
-Starts the standard one-step `queue_item` workflow in the role's queue, on each holder's **Waiting on me** with **Take it**, and with the role's SLA and escalation. Whoever takes it can work it at the desk or send it to the field and get it back.
+Starts the standard one-step `queue_item` workflow in the role's queue, on each holder's **My work** with **Take it**, and with the role's SLA and escalation. Whoever takes it can work it at the desk or send it to the field and get it back.
 
 ### Engineer queue
 

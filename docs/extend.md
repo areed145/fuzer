@@ -144,16 +144,16 @@ Fuzer ships no packs or project files of its own (P1.6): every facility, the dem
 
 ### 3. Load and check
 
-1. Open **Home**: the sidebar names the facility and counts entities, links and source records.
+1. Open **Tower**: the foot of the menu panel names the facility, and the map shows its located places.
 2. Open **Sources**: each dataset should show *No reported problems* and a record count.
 3. Open **Work > Master data**: possible matches and conflicting values are the pack's matching and survivorship
    rules at work. A long queue usually means a grammar or rule needs tuning, not that every item needs a
    person.
 4. Search for a tag on **Browse** and open it: **Source records** should list each system that describes it.
 
-![The Okan facility on Home, with the sidebar naming the facility and its counts](assets/screens/home.png){ loading=lazy }
-*Home on the Okan demo (fictional, historical data). The panel at the foot of the sidebar names the facility
-the database holds.*
+![The Okan facility on Tower, with the menu panel naming the facility](assets/screens/home.png){ loading=lazy }
+*Tower on the Okan demo (fictional, synthetic data). The foot of the menu panel names the facility the database
+holds.*
 
 ## Add a data source
 
@@ -185,9 +185,11 @@ owner Sam Planner) is added; its name is what every record will cite as its sour
 anywhere; `incoming` is resolved against the project's data folder. Connections are tested on the spot,
 and secrets are stored as references such as `env:PI_PASSWORD`, never as values.
 
-**3. Which table?** The connection lists what it holds that no dataset covers yet.
+**3. Which table?** The connection lists what it holds that no dataset covers yet. A subfolder with tables of its
+own is read through a connection of its own: **Add a connection for `incoming/`** adds it, and its tables are listed
+next. Everything already loaded is named underneath.
 
-![Step 3 of Add a source, listing six tables in the incoming folder](assets/screens/add-source-table.png){ loading=lazy }
+![Step 3 of Add a source: the project folder's tables are all loaded, and incoming/ holds six more](assets/screens/add-source-table.png){ loading=lazy }
 
 **4. What do its rows mean?** Fuzer profiles a sample and suggests a mapping from the column names, value
 patterns (the pack's tag and well grammars, dates, units, known manufacturers) and values that are keys of
