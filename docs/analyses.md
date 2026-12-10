@@ -4,8 +4,8 @@ Calcs, SRE detection, studies and the knowledge tools the agents use.
 
 ## Production-efficiency dashboards
 
-Home shows two charts of the latest production evidence side by side (stacked on a phone), each
-in its own card. `#/analytics` redirects to Home.
+Tower's **Charts** layer shows two charts of the latest production evidence over the map, each
+in its own card. `#/analytics` redirects to Tower.
 
 - **Production efficiency:** dynamic maximum oil capacity versus allocated oil over **14 daily
   samples** ending on the latest report for the facility, not necessarily the wall-clock date. Hover

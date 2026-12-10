@@ -519,10 +519,12 @@ Screens:
   Safety and integrity, Plan against actual and Data health, each for any
   scope and window; the daily narrative is reviewed and published on Daily
   operations. **Downtime** and **Incidents** are the drill-downs.
-- **Ask**: the operations assistant. **Lessons**: lessons learned. **Studies**:
+- **Ops IQ**: the operations agent, with its Skills, Knowledge and Evals. **Lessons**: lessons learned. **Studies**:
   correlation and clustering studies.
-- **All work** (Work): the IOC's one list of everything that came in, with views for to dispatch, with the field,
-  back from the field, in progress, closed and ranked by value and risk.
+- **Tower**: the first page, the field map with open work, crews and incidents on it, the shift's figures over
+  it and Needs you beside it.
+- **Work**: **My work** (what waits on you), the **List** (All work, the IOC's one list of everything that came in,
+  with presets for to dispatch, back from the field, overdue and data questions), the **Board** and **Master data**.
 - **Admin**: **Ontology** is the data model: a diagram of the register (kinds
   sized by count, link types with counts) and the kinds and link types
   themselves, defined and described there, with what a new dataset brings that

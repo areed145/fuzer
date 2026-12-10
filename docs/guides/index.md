@@ -71,23 +71,27 @@ application permission; who gets which work is a workflow role ([page ownership]
 
 ## Find your way around
 
-The menu holds eight destinations. On a phone, the bottom bar keeps Tower, Work, Explore and Reports in
-thumb reach, and **Menu** opens the rest, including Plan.
+The menu holds nine destinations: **Tower**, **Work**, **Plan**, **Explore**, **Ops IQ**, **Reports**, **Sources**,
+**Jobs** and **Settings**. On a desktop or iPad they are a grid of tiles in the panel at the top left; on a phone the
+bottom bar keeps Tower, Work, Explore and Reports in thumb reach, and **Menu** opens the rest.
 
 ![The menu on a phone](../assets/screens/guides/nav-menu-phone.png){ loading=lazy width="320" align=right }
 
 | Destination | What it is for | Main pages |
 |---|---|---|
 | **Tower** | The field map with open work, crews and incidents on it, key figures over it, and Needs you: what waits on you, ringed on the map | Tower |
-| **Work** | Everything that came in, and what waits on you | List (with the Waiting on me, To dispatch, Back from the field, Overdue and Data questions presets), Board |
-| **Plan** | Every planned activity from every source on one timeline | Plan, Schedules, Resources, Logistics, Backlog by value |
-| **Explore** | Assets and how they connect, and the assistant | Browse, Map, Network, 3D, Ask |
-| **Reports** | Evidence and analysis | Downtime, Incidents, Daily reports, Metrics, Lessons learned, Studies |
+| **Work** | Everything that came in, and what waits on you | My work, List (with the To dispatch, Back from the field, Overdue and Data questions presets), Board, Master data |
+| **Plan** | Every planned activity from every source on one timeline | Plan, Portfolio, Schedules, Resources, Logistics, Backlog by value |
+| **Explore** | Every entity in the register and how it connects | Browse, and each entity's page with its Map, 3D and Connections tabs |
+| **Ops IQ** | The operations agent, and what it knows | Ops IQ, Skills, Knowledge, Evals |
+| **Reports** | Evidence and analysis | Reports (Daily operations and the other report packs), Downtime, Incidents, Metrics, Regulatory, Lessons learned, Studies |
 | **Sources** | Connect, load and recover source data | Sources, Ontology |
 | **Jobs** | Scheduled jobs and their runs | Jobs |
 | **Settings** | Application settings, people, routing and workflows | Application settings (with Detection), Users, Routing, Workflows, Docs |
 
-Three things are on every page. The **search** at the top of Home and Browse finds an asset by tag, well name,
-serial number or words in its description. The **account button** at the top right shows who you are, switches
-project where you have more than one, and holds appearance. On a phone, the top bar adds **Back**, **Share** (a
-link to the page you are on) and **Refresh**, since an installed app has no browser bar.
+Three things are on every page. **Search or ask Ops IQ** (the box under the logo, the round button at the top left on
+a phone, or press `/`) finds a page, an asset by tag, well name, serial number or words in its description, and sends
+a question to Ops IQ. The **account button** (the initials beside the logo, or at the top right on a phone) shows who
+you are, switches project where you have more than one, and holds appearance. On a phone the top bar adds **Back**
+off the first page, and the installed app adds **Share** (a link to the page you are on) and **Refresh**, since it
+has no browser bar.

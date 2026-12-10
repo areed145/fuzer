@@ -249,7 +249,7 @@ All of these run on the one-step **task** workflow, in the queue they were asked
 | **Update to the source system** `source_closeout` | The field reporting Done or Could not do on work another system raised | The **source_closeout** workflow, in that system's close-out role (the maintenance planner for SAP) | When the planner approves it and the system confirms it |
 | **Write-back to approve** | Any drafted update to another system: a close-out, a correction, detection feedback | The system's approver role | When approved and confirmed, or rejected |
 | **Write-back failed** | A system refused an approved update | The approver role again, with the system's reason. It is never retried on its own. | When approved again or rejected |
-| **Shift handover** | Each shift change | The **shift_handover** workflow: a banner on the ops lead's **Waiting on me** | When the incoming lead acknowledges it |
+| **Shift handover** | Each shift change | The **shift_handover** workflow: a banner on the ops lead's **My work** | When the incoming lead acknowledges it |
 
 ## Any other system
 
