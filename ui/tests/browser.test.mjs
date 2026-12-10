@@ -5286,14 +5286,14 @@ test("P5.28g Plan opens on the planner's day, one row per machine's exceptions, 
     await page.setViewportSize({ width, height: 1000 });
     await page.locator(".plan-axis-today", { hasText: "Today" }).first().waitFor();
     await page.waitForTimeout(100);
-    const boxes = await page.locator(".plan-area").last().evaluate((card) => [...card.querySelectorAll(".plan-axis-week")]
+    const boxes = await page.locator(".plan-area:not(.plan-rules, .plan-outages, .plan-load)").last().evaluate((card) => [...card.querySelectorAll(".plan-axis-week")]
       .filter((el) => el.textContent.trim()).map((el) => { const r = el.getBoundingClientRect(); return { text: el.textContent, left: r.left, right: r.right, top: r.top }; })
       .sort((a, b) => a.left - b.left));
     assert.ok(boxes.length >= 3, `at ${width}px: ${JSON.stringify(boxes)}`);
     for (let n = 1; n < boxes.length; n++)
       assert.ok(boxes[n].left >= boxes[n - 1].right, `at ${width}px "${boxes[n - 1].text}" runs into "${boxes[n].text}"`);
     // Today sits on its own line above the labels, so it never covers one (P5.29f)
-    const mark = await page.locator(".plan-area").last().locator(".plan-axis-today").boundingBox();
+    const mark = await page.locator(".plan-area:not(.plan-rules, .plan-outages, .plan-load)").last().locator(".plan-axis-today").boundingBox();
     assert.ok(mark.y + mark.height <= boxes[0].top + 1, `at ${width}px Today overlaps the labels`);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   }

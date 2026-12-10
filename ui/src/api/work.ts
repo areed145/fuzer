@@ -1464,6 +1464,8 @@ export const workApi = {
     request<{ id: number; state: string; problems: WorkProblem[] }>("POST", `/work/definitions/${id}/check`, undefined, { by }),
   publishDefinition: (id: number, by: string) =>
     request<{ id: number; state: string; version: number }>("POST", `/work/definitions/${id}/publish`, undefined, { by }),
+  discardDefinition: (id: number, by: string) =>
+    request<{ id: number; process_key: string; version: number; state: "discarded" }>("DELETE", `/work/definitions/${id}`, { by }),
   compareDefinition: (id: number, against?: number) =>
     request<WorkCompare>("GET", `/work/definitions/${id}/compare`, { against }),
   workMonitor: (processKey: string, definitionId?: number, days = 30) =>

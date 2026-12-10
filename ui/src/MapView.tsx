@@ -337,10 +337,11 @@ export function MapView({ data, focus, height = "70vh", basemap = true, hotspots
       if (group.length > 1 && engine.zoom() < CLUSTER_UNTIL) engine.fit(group.map((p) => [p.lat, p.lon]), 64, CLUSTER_UNTIL + 1);
       else onSelect?.(group[0].id);
     };
-    engine.drawHotspots(groups.map((g) => ({ g, p: gathered(g) })).sort((a, b) => RANK[b.p.band] - RANK[a.p.band]).map(({ g, p }) => hotspotSpec(
+    // The extra marks go first, under the places: a tap on a place opens the place, never an incident beside it.
+    engine.drawHotspots((marks ?? []).concat(groups.map((g) => ({ g, p: gathered(g) })).sort((a, b) => RANK[b.p.band] - RANK[a.p.band]).map(({ g, p }) => hotspotSpec(
       p, p.id === selected, p.id === selected || (!narrow && groups.length <= 3),
       crews ? p.crews.find((x) => x.status === "on site" || x.status === "planned") : undefined,
-      pick(g), g.length > 1)).concat(marks ?? []));
+      pick(g), g.length > 1))));
   }, [engine, hotspots, marks, selected, crews, themeVersion, zoomed]);  // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { engine?.highlight(highlight?.at ?? null, highlight?.label); },

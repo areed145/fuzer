@@ -233,11 +233,6 @@ function PlanTimeline({ query, person, within }: { query: URLSearchParams; perso
       <ErrorText>{error}</ErrorText>
       <div className={revision !== null ? "plan-layout with-panel" : "plan-layout"}>
       <div>
-      {/* The number a manager wants comes first: production at risk from the planned shutdowns (#1078). */}
-      {!within && <RulesCard person={person} onChange={plan.reload} />}
-      {!within && <OutagesCard from={from} person={person} />}
-      {!within && <AtRiskCard from={from} />}
-      {!within && <CrewLoadCard from={from} days={days} pos={pos} lines={lines} axis={axis} />}
       {!plan.data.length && <Empty>Nothing planned on these dates.</Empty>}
       {groups.map(([area, list]) => (
         <Card key={area} title={areaTitle(area, list)} className="plan-area">
@@ -268,6 +263,11 @@ function PlanTimeline({ query, person, within }: { query: URLSearchParams; perso
           </div>
         </Card>
       ))}
+      {/* The timeline comes first, so a planner opens the page on the work; the cards that read across it follow. */}
+      {!within && <CrewLoadCard from={from} days={days} pos={pos} lines={lines} axis={axis} />}
+      {!within && <AtRiskCard from={from} />}
+      {!within && <OutagesCard from={from} person={person} />}
+      {!within && <RulesCard person={person} onChange={plan.reload} />}
       </div>
       {revision !== null && (turnaround ? <TurnaroundPanel scope={turnaround} person={person} onChange={changed} />
         : <aside className="plan-panel"><Status of={scope} /></aside>)}

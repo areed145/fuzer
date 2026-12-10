@@ -358,6 +358,15 @@ function ModelTab({ def, defs, draft, reload }: {
     setMsg({ text: `Published v${r.version}. New cases start on it; running ones stay on their version.` });
     reload();
   });
+  // A draft nobody wants (a trial, changes abandoned) goes; the published version, if any, is what the page shows next.
+  const onDiscard = () => run("discard", async () => {
+    if (!(await confirmDialog(`Discard draft v${def.version} of ${def.name ?? def.process_key}? Its changes are lost; published versions stay.`,
+                              { confirm: "Discard draft", danger: true }))) return;
+    await api.discardDefinition(def.id, person);
+    const others = defs.filter((d) => d.id !== def.id);
+    location.hash = others.length ? href(`/workflows/${def.process_key}`) : href("/workflows");
+    reload();
+  });
   const onDraft = (fromId?: number) => run("draft", async () => {
     const d = await api.draftDefinition(def.process_key, person, fromId);
     location.hash = href(`/workflows/${def.process_key}`, { tab: "model", v: String(d.id) });
@@ -405,6 +414,7 @@ function ModelTab({ def, defs, draft, reload }: {
             <Button disabled={!person || !!busy || !ready} onClick={onCompare}>{compare ? "Hide comparison" : "Compare with published"}</Button>
             <Button variant="primary" disabled={!person || !admin || !!busy || !ready} onClick={onPublish}
               title={admin ? "" : `Publishing needs the ${ADMIN.replace(/_/g, " ")} role`}>Publish</Button>
+            {admin && <Button variant="ghost" disabled={!person || !!busy} onClick={onDiscard}>Discard draft</Button>}
           </>
         ) : draft ? (
           <a href={href(`/workflows/${def.process_key}`, { v: String(draft.id) })}>Open draft v{draft.version}</a>

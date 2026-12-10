@@ -93,9 +93,11 @@ main:has(> .home-map) > .page-back { display: none; }
 @media (prefers-reduced-motion: reduce) { .map-highlight span, .feed-item.fresh { animation: none; } }
 
 /* Incidents layer: a small diamond with how many. */
+/* Only the diamond takes a tap: the marker's own box sits on the place, and a tap there opens the place. */
 .incident-mark { background: none; border: 0; }
-/* Up and left of the place, so a place with open work and incidents shows both. */
-.incident-mark > .incident-dot { position: relative; left: -16px; top: -16px; }
+.leaflet-marker-icon.incident-mark.leaflet-interactive, .mk-hotspot.incident-mark { pointer-events: none; }
+/* Up and left of the place, clear of its marker, so a place with open work and incidents shows both. */
+.incident-mark > .incident-dot { position: relative; left: -22px; top: -22px; pointer-events: auto; }
 .incident-dot { display: grid; place-items: center; width: 100%; height: 100%; box-sizing: border-box; transform: rotate(45deg) scale(.8);
   border: 2px solid var(--panel); border-radius: 4px; background: var(--kind-incident); cursor: pointer; color: var(--panel); font: 700 11px/1 inherit; }
 .incident-dot > b { transform: rotate(-45deg); font: inherit; }
@@ -128,8 +130,9 @@ main:has(> .home-map) > .page-back { display: none; }
   .home-map .home-stage .map-frame:not(.map-fullscreen) .map-message { bottom: calc(var(--bar-bottom, 0px) + 72px); right: 64px; }
   .home-map .home-stage .map-frame:not(.map-fullscreen) .leaflet-bottom { bottom: calc(var(--bar-bottom, 0px) + 64px); }
   .home-map .home-stage .map-frame:not(.map-fullscreen) .leaflet-bottom.leaflet-right { right: 0; }
-  /* The chosen place shows in the sheet, not as a second sheet over it. */
-  .home-feed .attention-detail { position: static; max-height: none; box-shadow: none; transform: none; }
+  /* The chosen place shows in the sheet, not as a second sheet over it. It takes its full height there: as its own
+   * scroller it shrank to an empty pill in the feed's grid. */
+  .home-feed .attention-detail { position: static; max-height: none; overflow: visible; box-shadow: none; transform: none; }
 }
 /* The iPhone app's tab bar floats, so the sheet floats above it too, inset like its other sheets. */
 @media (max-width: 900px) {
