@@ -84,17 +84,20 @@
     padding-inline: 8px; white-space: nowrap; font-size: 15px; }
   #main-content .work-table tr.work-row-panel-row { display: block; padding: 0 0 12px; }
 }
-/* A tablet, or a desk up to 1300 px: beside the menu the table drops Area and Age (the case has both), and up to 1050 px
+/* A tablet, or a desk up to 1300 px: beside the menu the table drops Area and Age (the case has both), and up to 1100 px
  * Priority too (it shows on the case and sorts nothing here), so Due and the row's actions stay in view without
- * scrolling sideways (an iPad Air in landscape is 1180 px, an iPad Pro in portrait 1024 px). */
+ * scrolling sideways (an iPad Air in landscape is 1180 px, an iPad Pro in portrait 1024 px). The title, stage and
+ * a long tag in About wrap rather than hold the table wider than its card. */
 @media (min-width: 601px) and (max-width: 1300px) {
   .work-table tr > :is(th, td):nth-child(6), .work-table tr > :is(th, td):nth-child(9) { display: none; }
-  .work-table .work-row-what { min-width: 10rem; }
+  #main-content .work-table .work-row-what { min-width: 8rem; }
+  #main-content .work-table .work-row-stage { min-width: 4.5rem; }
+  #main-content .work-table td.work-row-where > div { overflow-wrap: anywhere; }
   .work-table tr.work-row > td.nowrap:nth-child(8) { white-space: normal; }
   #main-content .work-table tr > :is(th, td) { padding-inline: 6px; }
   #main-content .work-table td.work-row-where { min-width: 6rem; }
 }
-@media (min-width: 601px) and (max-width: 1050px) {
+@media (min-width: 601px) and (max-width: 1100px) {
   .work-table tr > :is(th, td):nth-child(3) { display: none; }
 }
 .work-more { display: flex; align-items: center; gap: 12px; padding: 12px 4px 4px; }
