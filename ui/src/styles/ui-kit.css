@@ -15,7 +15,7 @@
 @media (max-width: 699px) { .ui-page-header { flex-direction: column; gap: 10px; }
   /* A long title or control wraps or ellipsises instead of widening the page, which can no longer zoom out to fit. */
   .ui-page-header, .ui-page-header > * { max-width: 100%; min-width: 0; } }
-.ui-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; font: inherit; font-weight: 500; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; text-decoration: none; }
+.ui-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; font: inherit; font-weight: 500; border: 1px solid var(--line); border-radius: var(--r-sm); cursor: pointer; text-decoration: none; }
 .ui-button-md { padding: 6px 10px; }
 .ui-button-sm { padding: 3px 8px; font-size: 12px; }
 .ui-button-primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
@@ -30,8 +30,7 @@
 .ui-button-danger { background: var(--danger); color: var(--accent-text); border-color: var(--danger); }
 .ui-button:hover:not(:disabled) { border-color: var(--accent); }
 .ui-button:disabled { opacity: .5; cursor: default; }
-.ui-card { background: var(--panel); border: 1px solid transparent; border-radius: var(--radius); padding: 18px 20px; margin-bottom: 16px; box-shadow: var(--shadow); }
-:root[data-theme="dark"] .ui-card { border-color: var(--line); }
+.ui-card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; margin-bottom: 16px; box-shadow: var(--shadow); }
 /* A card's heading is a small label with an accent tick, so the content below carries the weight. */
 .ui-card h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); padding-left: 10px; border-left: 3px solid var(--accent); }
 .ui-card h2 small, .ui-card h2 .small { text-transform: none; letter-spacing: 0; }

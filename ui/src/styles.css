@@ -70,19 +70,21 @@
 }
 
 :root {
-  --bg: #eef2f6;
+  /* Neutrals, accent and status colors are the same as Coconut Barometer's (its app.css tokens), so Fuzer looks like
+     the rest of the stack. Dark is Grafana's dark (canvas #111217, panels #181b1f), shared with the entity service. */
+  --bg: #f6f5f3;
   --panel: #ffffff;
-  --text: #1b1f24;
-  --muted: #5f6b7a;
-  --line: #dde4ec;
-  --accent: #0b7f8c;
+  --text: #1c1917;
+  --muted: #6f6a65;
+  --line: #e4e1dc;
+  --accent: #0063dc;
   --accent-text: #ffffff;
-  --accent-soft: #dff3f5;
-  --ok: #1a7f4b;
-  --ok-soft: #e3f4ea;
-  --warn: #a35f00;
-  --warn-soft: #fff4d6;
-  --danger: #c4302b;
+  --accent-soft: #e6effc;
+  --ok: #15803d;
+  --ok-soft: #e3f3e8;
+  --warn: #b45309;
+  --warn-soft: #fdf0dc;
+  --danger: #c62828;
   --info: #1f63c6;
   /* Ink for text set on a filled ok, warn, danger or info colour (a hotspot's count, a 3D badge). */
   --on-ok: #ffffff;
@@ -166,38 +168,40 @@
   --iq-to: #4c5fd0;
   --iq-ink: #ffffff;
   --iq-gradient: linear-gradient(135deg, var(--iq-from) 0%, var(--iq-from) 45%, var(--iq-to) 100%);
-  /* The menu rail is navy in both themes; cards lift off the page with a soft shadow. */
+  /* The classic (?ios=0) menu rail is navy in both themes. Cards are drawn by a 1px outline with no shadow, as on
+   Coconut Barometer, Grafana and the entity service. */
   --rail: #132a44;
   --rail-text: #c9d6e5;
   --rail-hover: #1c3a5c;
   --rail-line: #28466a;
   --rail-on: #0b7f8c;
-  --tile: #f3f7fa;
-  --shadow: 0 1px 2px rgb(16 42 68 / .08), 0 4px 14px rgb(16 42 68 / .06);
+  --tile: #efede9;
+  --shadow: none;
   --radius: 10px;
+  --r-sm: 6px;          /* buttons and fields, as Coconut Barometer's --r-sm */
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   color-scheme: light;
 }
 
 :root[data-theme="dark"] {
-    --bg: #0b0e12;
-    --panel: #12171d;
-    --text: #e6e9ee;
-    --muted: #8d98a7;
-    --line: #232b35;
-    --accent: #3fc6d4;
-    --accent-text: #0b1220;
-    --accent-soft: #10272b;
-    --ok: #4cc38a;
-    --ok-soft: #12291e;
-    --warn: #f0b44c;
-    --warn-soft: #2e2611;
-    --danger: #ff6b66;
+    --bg: #111217;
+    --panel: #181b1f;
+    --text: #f3f1ee;
+    --muted: #9fa1ab;
+    --line: #2c2f35;
+    --accent: #36e8ff;
+    --accent-text: #07191b;
+    --accent-soft: #163237;
+    --ok: #4ade80;
+    --ok-soft: #14291c;
+    --warn: #fbbf24;
+    --warn-soft: #2e2610;
+    --danger: #f87171;
     --info: #6aa5ff;
-    --on-ok: #0b1220;
-    --on-warn: #0b1220;
-    --on-danger: #0b1220;
-    --on-info: #0b1220;
+    --on-ok: #07191b;
+    --on-warn: #07191b;
+    --on-danger: #07191b;
+    --on-info: #07191b;
     --chart-1: #4c9eff;
     --chart-2: #f5a13d;
     --chart-3: #4cc38a;
@@ -254,7 +258,7 @@
     --rail-hover: #1a2029;
     --rail-line: #232b35;
     --rail-on: #0f6f7a;
-    --tile: #0b0e12;
+    --tile: #22252b;
     --shadow: none;
     color-scheme: dark;
 }
@@ -381,7 +385,7 @@ input:focus, select:focus, textarea:focus, button:focus-visible, a:focus-visible
 .gb-group .gb-label strong { flex: none; max-width: min(78vw, 640px); padding-right: 6px; background-color: color-mix(in srgb, var(--muted) 10%, var(--panel)); }
 .gb-rollup { position: absolute; top: 22px; height: 3px; background: var(--text); opacity: 0.55; border-radius: 1px; }
 .gb-puck { position: absolute; height: 24px; box-sizing: border-box; display: flex; align-items: center; border-radius: 5px;
-  background: var(--accent); color: #fff; font-size: 12px; cursor: pointer; user-select: none; -webkit-user-select: none;
+  background: var(--accent); color: var(--accent-text); font-size: 12px; cursor: pointer; user-select: none; -webkit-user-select: none;
   touch-action: pan-y; overflow: hidden; z-index: 1; }
 .gb-puck.can-move { cursor: grab; }
 .gb-puck.critical { background: var(--danger); }
