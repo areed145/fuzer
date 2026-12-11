@@ -8,3 +8,23 @@ tr.setting-edit .row { margin-bottom: 8px; }
 .row input.grow { flex: 1; min-width: 200px; }
 
 .scroll-x { overflow-x: auto; max-width: 100%; }
+
+/* Detection: the detector's description no longer takes the width, so the short columns keep their words whole at
+ * 1440 px instead of one word, or half a word, per line. On a tablet Kind and Replay score give way, so the state,
+ * last run, close-outs and Change stay in view without scrolling sideways. */
+@media (min-width: 601px) {
+  .detector-table > tbody > tr > td:first-child { min-width: 16rem; }
+  .detector-table > tbody > tr > td:nth-child(2) { min-width: 6rem; }
+  .detector-table > tbody > tr > td:is(:nth-child(3), :nth-child(6)) { min-width: 6.5rem; }
+  .detector-table > tbody > tr > td:nth-child(4) { min-width: 4rem; }
+  .detector-table > tbody > tr > td:nth-child(5) { min-width: 8rem; }
+  .detector-table > tbody > tr > td:nth-child(7) { min-width: 10rem; }
+}
+@media (min-width: 601px) and (max-width: 1100px) {
+  .detector-table > tbody > tr > td:first-child { min-width: 9rem; }
+  .detector-table > tbody > tr > td:nth-child(3) { min-width: 5.5rem; }
+  .detector-table > tbody > tr > td:nth-child(4) { min-width: 3rem; }
+  .detector-table > tbody > tr > td:nth-child(5) { min-width: 6.5rem; }
+  .detector-table > tbody > tr > td:nth-child(7) { min-width: 8rem; }
+  .detector-table > :is(thead, tbody) > tr > :is(th, td):is(:nth-child(2), :nth-child(6)) { display: none; }
+}

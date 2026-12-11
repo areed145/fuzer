@@ -57,6 +57,8 @@ def test_a_routine_kept_here_raises_its_occurrence_once_and_rolls_forward_when_d
 def test_an_sap_plans_next_due_bar_becomes_its_occurrences_job_and_clears_when_sap_rolls_it(conn, monkeypatch):
     today = date.today()
     monkeypatch.setattr(routines, "_today", lambda: today)
+    # the routine the test above kept is fixed to December 2026 dates: off here, so the real today can't make it due
+    conn.execute("update work_routine set active = false where source = 'fuzer'")
     due = (today + timedelta(days=5)).isoformat()
     for k, v in {"task": "Lube P-101", "next_due": due, "interval_days": 90, "kind": "MAINT"}.items():
         conn.execute("insert into golden (fuzer_id, field, value, source, rule) values ('fz-mp-1', %s, %s, 'sap', 't') "

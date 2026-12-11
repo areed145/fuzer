@@ -726,6 +726,12 @@ def work_definition_save(definition_id: int, d: WorkDefinitionIn, conn=Depends(g
     return work.save_draft(conn, definition_id, d.xml, d.by)
 
 
+@router.delete("/work/definitions/{definition_id}")
+def work_definition_discard(definition_id: int, by: str, conn=Depends(get_conn)):
+    """Discard a draft (workflow_admin role); published and superseded versions stay."""
+    return work.discard_draft(conn, definition_id, by)
+
+
 @router.post("/work/definitions/{definition_id}/generate")
 def work_definition_generate(definition_id: int, d: WorkGenerate, conn=Depends(get_conn)):
     """Propose BPMN for review without writing any definition or starting work."""

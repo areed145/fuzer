@@ -92,7 +92,7 @@ export function Detection({ focus }: { focus?: string | null } = {}) {
       No detectors are registered.
     </Status>
     {list.data && <Card>
-      <Table variant="settings">
+      <Table variant="settings" className="detector-table">
         <thead>
           <tr><th>Detector</th><th>Kind</th><th>Runs</th><th>State</th><th>Last run</th><th>Replay score</th>
             <th>Close-outs</th><th /></tr>

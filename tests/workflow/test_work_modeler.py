@@ -92,6 +92,22 @@ def test_draft_save_compare_and_publish(conn, client):
         engine.draft(conn, "daily_report", "olga", from_id=published["id"])
 
 
+def test_a_workflow_admin_discards_a_draft_and_published_versions_stay(conn, client):
+    trial = engine.import_bpmn(conn, UPSET.replace('id="upset"', 'id="trial"'), "alice")[0]
+    published = engine._published(conn, "upset")
+    # only a workflow admin, and never on a published version
+    assert client.delete(f"/work/definitions/{trial['id']}", params={"by": "alice"}).status_code == 403
+    assert client.delete(f"/work/definitions/{published['id']}", params={"by": "olga"}).status_code == 409
+    r = client.delete(f"/work/definitions/{trial['id']}", params={"by": "olga"})
+    assert r.status_code == 200 and r.json()["state"] == "discarded"
+    assert engine.definitions(conn, "trial") == []
+    assert client.delete(f"/work/definitions/{trial['id']}", params={"by": "olga"}).status_code == 404
+    said = conn.execute("select actor, data from work_event where kind = 'draft_discarded' and definition_id = %s",
+                        (trial["id"],)).fetchone()
+    assert said["actor"] == "olga" and said["data"]["process_key"] == "trial"
+    assert engine._published(conn, "upset")["id"] == published["id"]
+
+
 def test_monitor_counts_steps_waiting_and_done(conn, client):
     conn.execute("update work_token set state = 'cancelled' where state in ('ready', 'waiting')")
     conn.execute("update work_process set state = 'cancelled' where state = 'running'")

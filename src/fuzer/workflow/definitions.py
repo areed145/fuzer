@@ -226,6 +226,22 @@ def save_draft(conn, definition_id: int, xml: str, by: str) -> dict:
            data={"process_key": row["process_key"], "version": row["version"]})
     return {"id": definition_id, "process_key": row["process_key"], "version": row["version"], "state": "draft"}
 
+@_op
+def discard_draft(conn, definition_id: int, by: str) -> dict:
+    """Throw away a draft (workflow-admin role): one left over from a trial, or changes nobody wants. Only a draft or
+    checked version newer than anything published goes; published and superseded versions are history and stay."""
+    if is_agent(by) or ADMIN_ROLE not in roles_of(conn, by):
+        raise Forbidden(f"discarding a draft needs the {ADMIN_ROLE} role; {by} doesn't have it")
+    row = _definition_row(conn, definition_id, lock=True)
+    if row["state"] not in ("draft", "checked"):
+        raise Conflict(f"v{row['version']} is {row['state']}; only a draft can be discarded")
+    if conn.execute("select 1 from work_process where definition_id = %s limit 1", (definition_id,)).fetchone():
+        raise Conflict(f"v{row['version']} has cases that ran on it, so it stays")
+    conn.execute("delete from work_definition where id = %s", (definition_id,))
+    _event(conn, "draft_discarded", by, definition_id=definition_id,
+           data={"process_key": row["process_key"], "version": row["version"], "name": row["name"]})
+    return {"id": definition_id, "process_key": row["process_key"], "version": row["version"], "state": "discarded"}
+
 def compare(conn, definition_id: int, against_id: int | None = None) -> dict:
     """What a version changes against another (default: the published one, or for the published one the
     version it replaced)."""
