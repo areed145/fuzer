@@ -32,7 +32,7 @@
 .nav-tile.on { color: #ffffff; font-weight: 600; }
 .nav-tile.on .nav-tile-icon { background: var(--accent); color: var(--accent-text, #ffffff); }
 .nav-tile-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.nav-tile .count { position: absolute; top: -5px; right: calc(50% - 36px); background: var(--danger); color: #ffffff; }
+.nav-tile .count { position: absolute; top: -5px; right: calc(50% - 36px); background: var(--danger); color: var(--on-danger); }
 @media (prefers-reduced-motion: reduce) { .nav-tile-icon { transition: none; } }
 .sidebar a:focus-visible { outline-color: #ffffff; }
 .nav-group.admin { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--line); }

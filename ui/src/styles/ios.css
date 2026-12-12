@@ -15,7 +15,7 @@
   --t-caption: 12px;   /* Caption 1, 16: badges, axis labels */
   /* Fuzer's own colours stay; iOS brings shape, glass and motion. */
   --fill: color-mix(in srgb, var(--muted) 14%, transparent);
-  --radius: 16px;
+  --radius: 10px;      /* cards: Coconut Barometer's --r-md, so the stack shares one corner */
   --hair: .5px;
   --glass: color-mix(in srgb, var(--panel) 62%, transparent);
   --glass-thick: color-mix(in srgb, var(--panel) 90%, transparent);
@@ -78,7 +78,7 @@
   :root.ios .bottombar > a.on { color: var(--accent); box-shadow: none; }
   :root.ios .bottombar .tab-icon svg { width: 25px; height: 25px; stroke-width: 1.7; }
   :root.ios .bottombar > a.on .tab-icon svg { stroke-width: 2.1; }
-  :root.ios .bottombar .tab-icon .count { background: var(--danger); color: #fff; top: -4px; left: 16px; }
+  :root.ios .bottombar .tab-icon .count { background: var(--danger); color: var(--on-danger); top: -4px; left: 16px; }
 
   /* ---- Lists with chevrons: the board's stage list ---- */
   :root.ios .work-board-column { padding: 0; border: 0; background: none; }
@@ -104,9 +104,9 @@
     position: absolute; top: 0; bottom: 0; left: 100%; margin: 0; gap: 0; flex-wrap: nowrap; align-items: stretch;
   }
   :root.ios .work-card-actions .ui-button { min-height: 0; height: 100%; border-radius: 0; padding: 0 18px; font-size: var(--t-subhead); }
-  :root.ios .work-card-actions .ui-button-primary { background: var(--accent); color: #fff; }
-  :root.ios .work-card-actions .ui-button-secondary { background: var(--warn); color: #fff; }
-  :root.ios .work-card-actions .ui-button.work-lead { background: var(--accent); color: #fff; }
+  :root.ios .work-card-actions .ui-button-primary { background: var(--accent); color: var(--accent-text); }
+  :root.ios .work-card-actions .ui-button-secondary { background: var(--warn); color: var(--on-warn); }
+  :root.ios .work-card-actions .ui-button.work-lead { background: var(--accent); color: var(--accent-text); }
   :root.ios .work-card.swiped { transform: translateX(-104px); }
   /* Keyboard and VoiceOver reach the same actions: focus inside a card slides them in. */
   :root.ios .work-card:focus-within { transform: translateX(-104px); }
@@ -169,21 +169,21 @@
 :root.ios .area-navigation { margin-inline: 0; padding-inline: 2px; }
 
 /* ---- Inset grouped cards ---- */
-:root.ios .ui-card { border: 0; border-radius: var(--radius); padding: 14px 16px; margin-bottom: 20px; box-shadow: none; }
+:root.ios .ui-card { border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 20px; box-shadow: none; }
 :root.ios .ui-card h2 { border-left: 0; padding-left: 0; font-size: var(--t-body); line-height: 22px; font-weight: 600; letter-spacing: -.01em; text-transform: none; color: var(--text); }
 :root.ios .ui-card h2 .muted, :root.ios .ui-card h2 .small { display: block; font-size: var(--t-footnote); line-height: 18px; font-weight: 400; color: var(--muted); }
 :root.ios .ui-card-header { margin-bottom: 8px; }
-:root.ios .entity-status { border: 0; border-radius: var(--radius); padding: 12px 16px; }
+:root.ios .entity-status { border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 16px; }
 :root.ios .ui-stat { border: 0; border-radius: var(--radius); }
 
 /* ---- Controls: 44-point targets, tinted buttons, search field, menus ---- */
-:root.ios .ui-button { min-height: 44px; border-radius: 10px; border: 0; font-size: var(--t-subhead); font-weight: 600; padding: 0 16px; }
-:root.ios .ui-button-sm { min-height: 34px; font-size: var(--t-subhead); padding: 0 14px; border-radius: 8px; }
+:root.ios .ui-button { min-height: 44px; border-radius: var(--r-sm); border: 0; font-size: var(--t-subhead); font-weight: 600; padding: 0 16px; }
+:root.ios .ui-button-sm { min-height: 34px; font-size: var(--t-subhead); padding: 0 14px; border-radius: var(--r-sm); }
 :root.ios .ui-button-secondary { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
 :root.ios .ui-button-ghost, :root.ios .ui-button-link { background: none; color: var(--accent); }
 :root.ios .ui-button:active { opacity: .55; }
 :root.ios input:not([type=checkbox]):not([type=radio]):not([type=range]), :root.ios select {
-  min-height: 36px; border: 0; border-radius: 10px; background-color: var(--fill); color: var(--text); font-size: var(--t-body); padding: 6px 12px;
+  min-height: 36px; border: 0; border-radius: var(--r-sm); background-color: var(--fill); color: var(--text); font-size: var(--t-body); padding: 6px 12px;
 }
 :root.ios .home-search { gap: 0; }
 :root.ios .home-search input, :root.ios input[type=search], :root.ios input[placeholder^="Search"] {
@@ -351,7 +351,7 @@
 :root.ios .ui-button-secondary { background: color-mix(in srgb, var(--accent) 14%, transparent); background-image: none; color: var(--accent);
   border: 0; box-shadow: none; }
 /* Text fields are rounded rectangles; only search fields are capsules. */
-:root.ios input:not([type=checkbox]):not([type=radio]):not([type=range]), :root.ios select { border-radius: 10px; }
+:root.ios input:not([type=checkbox]):not([type=radio]):not([type=range]), :root.ios select { border-radius: var(--r-sm); }
 :root.ios :is(input[type=search], input[placeholder^="Search"], .home-search input) { border-radius: 999px; }
 
 /* Cards and lists: the rounder iOS 26 corners. */
@@ -413,8 +413,8 @@
     /* The panel hugs its items rather than running the height of the screen, so the page (Home's map) has the rest. */
     top: 10px; height: auto; max-height: calc(100vh - 20px); max-height: calc(100dvh - 20px); align-self: start;
     margin: 10px 0 10px 10px; padding: 14px 10px;
-    border-radius: 26px; color: var(--text);
-    background: var(--panel); border: 0; box-shadow: var(--glass-shadow);
+    border-radius: var(--radius); color: var(--text);
+    background: var(--panel); border: 1px solid var(--line); box-shadow: var(--glass-shadow);
     --rail-text: var(--text); --rail-hover: var(--fill); --rail-on: var(--lens); --rail-line: var(--line);
     --brand-ink: var(--text); --brand-word: var(--text); --brand-hub: var(--accent);
   }
@@ -775,7 +775,7 @@
    A list table that sits straight on the page is its own inset card, like a results table. A list with no headings
    (like questions, source records) stacks too: each cell on its own line instead of three squeezed columns. */
 @media (max-width: 600px) {
-  :root.ios #main-content table.ui-table--list.phone-stack:has(thead):not(.ui-card table) { background: var(--panel); border-radius: var(--radius); overflow: hidden; }
+  :root.ios #main-content table.ui-table--list.phone-stack:has(thead):not(.ui-card table) { background: var(--panel); outline: 1px solid var(--line); outline-offset: -1px; border-radius: var(--radius); overflow: hidden; }
   :root.ios #main-content table.ui-table--list.phone-stack:has(thead):not(.ui-card table) tr { padding-inline: 16px; }
   :root.ios #main-content table.phone-stack:not(:has(thead)), :root.ios #main-content table.phone-stack:not(:has(thead)) tbody { display: block; }
   :root.ios #main-content table.phone-stack:not(:has(thead)) tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 11px 0; border-bottom: var(--hair) solid var(--line); }
@@ -805,7 +805,7 @@
 /* ================= iPad pass =================
    The same list rules at every width: a list table on the page is a card, an empty line keeps the card's inset, and
    a "show more" in a table cell is a link in its line. */
-:root.ios #main-content table.ui-table--list:not(.ui-card table) { background: var(--panel); border-radius: var(--radius); overflow: hidden; }
+:root.ios #main-content table.ui-table--list:not(.ui-card table) { background: var(--panel); outline: 1px solid var(--line); outline-offset: -1px; border-radius: var(--radius); overflow: hidden; }
 :root.ios #main-content .work-list-card :is(.status-empty, .ui-empty-line) { margin: 0; padding: 14px 16px; }
 :root.ios #main-content .ui-table td .ui-disclosure { display: inline; margin-left: 6px; }
 :root.ios #main-content .ui-table td .ui-disclosure-toggle { display: inline; width: auto; min-height: 0; padding-block: 0; line-height: inherit; font-size: inherit; position: relative; }
