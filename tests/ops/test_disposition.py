@@ -394,3 +394,28 @@ def test_a_duplicate_suggests_the_case_that_says_the_same_thing_on_that_asset(co
                            subjects=["fz-v403"])["id"]
     assert disposition.form(conn, PACK, again)["duplicate_of"]["item_id"] == smell
     conn.commit()
+
+
+def test_a_safety_case_that_repeats_is_linked_and_left_for_a_person_to_close(conn):
+    """#1458: closeout_sweep failed every run while a repeat was a safety case (an IOW breach): the sweep cancelled
+    the repeat as "fuzer", the close-a-safety-case gate refused a machine, and the project's whole sweep rolled back,
+    due re-checks with it. The repeat is linked and the first case reopened as before; the safety case stays open,
+    with a note saying whose case it repeats, for a named person to close."""
+    first = work.open_case(conn, "iow_breach", "V-500 pressure high", by="ioc-ann", subjects=["fz-v500"])["id"]
+    disposition.record(conn, PACK, first, "fred", "real", failure_mode="VIB", cause="3", activity="4")
+    conn.commit()
+    again = work.open_case(conn, "iow_breach", "V-500 vibrating again", by="ioc-ann", subjects=["fz-v500"])["id"]
+    due = work.open_case(conn, "manual", "P-501 vibration high", by="ioc-ann", subjects=["fz-p501"])["id"]
+    disposition.record(conn, PACK, due, "fred", "real", failure_mode="VIB", cause="3", activity="4")
+    conn.execute("update case_disposition set recheck_at = now() - interval '1 minute' where item_id = %s", (due,))
+    out = disposition.sweep(conn, PACK)
+    assert {"first": first, "again": again} in out["repeats"]
+    assert len(out["rechecks"]) == 1  # the rest of the sweep went through
+    states = {r["id"]: r["state"] for r in conn.execute("select id, state from work_item where id = any(%s)",
+                                                        ([first, again],)).fetchall()}
+    assert states == {first: "open", again: "open"}
+    said = [e["data"]["text"] for e in conn.execute(
+        "select data from work_event where item_id = %s and kind = 'commented'", (again,))]
+    assert any(f"case {first}" in s for s in said), said
+    assert all(r["again"] != again for r in disposition.sweep(conn, PACK)["repeats"])  # linked once
+    conn.commit()
