@@ -9,9 +9,8 @@ import sys
 import threading
 import time
 from pathlib import Path
-from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
-from ..core import db, llm, projects, service_log
+from ..core import dagster_storage, db, llm, projects, service_log
 from ..core.pack import current_pack
 from ..ops import pipeline, stops
 from ..workflow import engine
@@ -55,8 +54,8 @@ def commands(added: list[str] | tuple[str, ...] = (), role: str = "all") -> list
     return tasks
 
 
-DAGSTER_SCHEMA = "dagster"
-DAGSTER_URL_ENV = "FUZER_DAGSTER_PG_URL"
+DAGSTER_SCHEMA = dagster_storage.SCHEMA
+DAGSTER_URL_ENV = dagster_storage.URL_ENV
 # Run output is no longer written to the disk (compute_logs below): the 1 GB disk filled with it, and every run then
 # failed to set up its log capture. What a run prints still reaches the service log, and its events are in Postgres.
 # Output left from before is cleared at the next start.
@@ -106,16 +105,7 @@ retention:
 """
 
 
-def dagster_url(url: str) -> str:
-    """FUZER_DATABASE_URL as Dagster's SQLAlchemy URL, searching only the Dagster schema. The driver is pinned to
-    psycopg2 (which dagster-postgres is written for): SQLAlchemy 2.1 picks psycopg 3 for a bare postgresql://, and
-    Dagster's NOTIFY statements fail under psycopg 3's server-side parameters."""
-    parts = urlsplit(url)
-    scheme = "postgresql+psycopg2" if parts.scheme in ("postgres", "postgresql") or parts.scheme.startswith(
-        "postgresql+") else parts.scheme
-    query = dict(parse_qsl(parts.query))
-    query["options"] = " ".join(filter(None, [f"-csearch_path={DAGSTER_SCHEMA}", query.get("options")]))
-    return urlunsplit((scheme, parts.netloc, parts.path, urlencode(query), parts.fragment))
+dagster_url = dagster_storage.url
 
 
 def clear_disk_storage(home: Path, now: float | None = None) -> None:

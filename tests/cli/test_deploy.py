@@ -284,6 +284,28 @@ def test_configure_dagster_keeps_dagster_storage_in_postgres(monkeypatch, tmp_pa
             conn.execute(f"drop schema if exists {deploy.DAGSTER_SCHEMA} cascade")
 
 
+def test_a_process_deploy_did_not_start_opens_the_instance(monkeypatch, tmp_path):
+    """#1455: a script run in the container (the run purge by hand) has FUZER_DATABASE_URL but not the
+    FUZER_DAGSTER_PG_URL deploy sets for its own processes; opening the instance derives it instead of failing."""
+    from fuzer.api import jobs
+
+    url = db.database_url()
+    monkeypatch.setenv("FUZER_DATABASE_URL", url)
+    monkeypatch.setenv("DAGSTER_HOME", str(tmp_path))
+    try:
+        deploy.configure_dagster(tmp_path, url)
+        monkeypatch.delenv(deploy.DAGSTER_URL_ENV)  # what a `python script.py` in the container sees
+        jobs._instance_at.cache_clear()
+        instance = jobs.get_instance()
+        assert type(instance.run_storage).__name__ == "PostgresRunStorage" and instance.get_runs() == []
+        assert os.environ[deploy.DAGSTER_URL_ENV] == deploy.dagster_url(url)
+        instance.dispose()
+    finally:
+        jobs._instance_at.cache_clear()
+        with db.connect(autocommit=True, url=url) as conn:
+            conn.execute(f"drop schema if exists {deploy.DAGSTER_SCHEMA} cascade")
+
+
 def test_startup_ends_the_previous_instances_runs(monkeypatch, tmp_path):
     """Runs left starting or running, and scheduled runs left queued, are ended; a run queued by hand stays."""
     from dagster import DagsterInstance

@@ -41,6 +41,9 @@ def dagster_home() -> Path:
 def _instance_at(home: str):
     from dagster import DagsterInstance
 
+    from ..core import dagster_storage
+
+    dagster_storage.ensure_env()  # a process deploy didn't start has only FUZER_DATABASE_URL (#1455)
     return DagsterInstance.from_config(home)
 
 

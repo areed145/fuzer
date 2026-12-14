@@ -23,7 +23,7 @@ import re
 
 from psycopg.types.json import Jsonb
 
-from ..core import findings, settings, work
+from ..core import findings, gates, settings, work
 from ..core.exceptions import exception_type
 from ..core.pack import Pack
 from ..core.taxonomy import failure_modes_in, load_standard
@@ -499,7 +499,7 @@ def _repeats(conn, pack: Pack) -> list[dict]:
     found = []
     rows = conn.execute(
         """
-        select n.id as again, n.title, d.item_id as first, d.failure_mode from work_item n
+        select n.id as again, n.title, n.type, d.item_id as first, d.failure_mode from work_item n
         join case_disposition d on d.disposition = 'real' and d.recheck_at > n.created_at and d.at < n.created_at
         join work_item f on f.id = d.item_id and f.state = 'done' and f.subjects && n.subjects
         where n.closed_at is null and n.type <> %s and n.id <> d.item_id
@@ -507,6 +507,7 @@ def _repeats(conn, pack: Pack) -> list[dict]:
         order by n.id, d.at desc
         """, (RECHECK,)).fetchall()
     seen: set[int] = set()
+    safety = set(gates.safety_case_types(conn)) if rows else set()
     for r in rows:
         if r["again"] in seen:
             continue
@@ -516,7 +517,13 @@ def _repeats(conn, pack: Pack) -> list[dict]:
             reopen_as_repeat(conn, r["first"], r["again"], "fuzer",
                              f"{vocabulary(pack)['failure_modes'].get(r['failure_mode'], r['failure_mode'])} again "
                              "inside the re-check window")
-            work.cancel_case(conn, r["again"], "fuzer", reason=f"Repeat of case {r['first']}, reopened there")
+            if r["type"] in safety:
+                # Only a named person closes a safety case (the close_safety_case gate): cancelling it here was refused,
+                # and the refusal rolled back the project's whole sweep, every run (#1458). It stays open, linked.
+                work.comment(conn, r["again"], "fuzer", f"Repeat of case {r['first']}, reopened there. A safety case: "
+                             "close it here once the reopened case has it in hand.")
+            else:
+                work.cancel_case(conn, r["again"], "fuzer", reason=f"Repeat of case {r['first']}, reopened there")
             found.append({"first": r["first"], "again": r["again"]})
     return found
 
