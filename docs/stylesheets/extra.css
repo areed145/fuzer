@@ -1,0 +1,154 @@
+/* The shared areed145 docs look, copied from Coconut Barometer and the Homelab docs (their docs/stylesheets/extra.css).
+ * Colours are Coconut Barometer's app.css tokens. fuzer-only rules are in brand.css. */
+:root, [data-md-color-scheme="default"] {
+  --cb-bg: #f6f5f3; --cb-card: #ffffff; --cb-ink: #1c1917; --cb-muted: #6f6a65;
+  --cb-line: #e4e1dc; --cb-chip: #efede9; --cb-accent: #0063dc; --cb-accent-soft: #e6effc;
+}
+[data-md-color-scheme="slate"] {
+  --cb-bg: #111217; --cb-card: #181b1f; --cb-ink: #f3f1ee; --cb-muted: #9fa1ab;
+  --cb-line: #2c2f35; --cb-chip: #22252b; --cb-accent: #36E8FF; --cb-accent-soft: #163237;
+  --md-hue: 225;
+}
+[data-md-color-scheme="default"], [data-md-color-scheme="slate"] {
+  --md-default-bg-color: var(--cb-bg);
+  --md-default-fg-color: var(--cb-ink);
+  --md-default-fg-color--light: var(--cb-muted);
+  --md-default-fg-color--lighter: var(--cb-line);
+  --md-default-fg-color--lightest: var(--cb-chip);
+  --md-typeset-color: var(--cb-ink);
+  --md-primary-fg-color: var(--cb-bg);
+  --md-primary-fg-color--light: var(--cb-card);
+  --md-primary-fg-color--dark: var(--cb-bg);
+  --md-primary-bg-color: var(--cb-ink);
+  --md-primary-bg-color--light: var(--cb-muted);
+  --md-accent-fg-color: var(--cb-accent);
+  --md-accent-fg-color--transparent: var(--cb-accent-soft);
+  --md-typeset-a-color: var(--cb-accent);
+  --md-code-bg-color: var(--cb-chip);
+  --md-footer-bg-color: var(--cb-card);
+  --md-footer-bg-color--dark: var(--cb-bg);
+  --md-footer-fg-color: var(--cb-ink);
+  --md-footer-fg-color--light: var(--cb-muted);
+  --md-footer-fg-color--lighter: var(--cb-muted);
+}
+
+/* Header and tabs like the site's header: page background, a hairline, pill tabs */
+.md-header { background: var(--cb-bg); color: var(--cb-ink); border-bottom: 1px solid var(--cb-line); box-shadow: none; }
+.md-header--shadow { box-shadow: none; }
+.md-tabs { background: var(--cb-bg); color: var(--cb-muted); border-bottom: 1px solid var(--cb-line); }
+.md-tabs__list { display: flex; align-items: center; gap: .15rem; height: 2.4rem; margin: 0; padding: 0; }
+.md-tabs__item { height: auto; padding: 0; display: flex; align-items: center; }
+.md-tabs__link { opacity: 1; color: var(--cb-muted); margin: 0; padding: .3rem .65rem; border-radius: 999px; line-height: 1.2;
+  font-size: .72rem; transition: background .15s, color .15s; }
+.md-tabs__link--active, .md-tabs__item--active .md-tabs__link { color: var(--cb-accent); background: var(--cb-accent-soft); }
+.md-tabs__link:hover { color: var(--cb-ink); }
+.md-header__title { font-weight: 700; }
+.md-search__form { background: var(--cb-chip); border-radius: 999px; }
+.md-search__input { color: var(--cb-ink); }
+.md-search__input::placeholder, .md-search__icon { color: var(--cb-muted); }
+.md-nav__link--active, .md-nav__item .md-nav__link--active { color: var(--cb-accent); }
+.md-typeset table:not([class]) { background: var(--cb-card); border-color: var(--cb-line); }
+.md-typeset h1 { color: var(--cb-ink); font-weight: 700; }
+
+/* The logo: bigger, with the site's cyan glow, and shown on phones too */
+.md-nav__button.md-logo img { height: 2.5rem; width: auto; }
+[data-md-color-scheme="slate"] .md-header__button.md-logo img {
+  filter: drop-shadow(0 0 1px rgba(54, 232, 255, .95)) drop-shadow(0 0 4px rgba(54, 232, 255, .55));
+}
+[data-md-color-scheme="slate"] .md-typeset img.hero-logo {
+  filter: drop-shadow(0 0 1.5px rgba(54, 232, 255, .95)) drop-shadow(0 0 9px rgba(54, 232, 255, .5));
+}
+@media screen and (max-width: 76.234375em) {
+  .md-header__button.md-logo { display: inline-block !important; }
+}
+
+/* Wider pages so diagrams render at a readable size */
+.md-grid { max-width: 1440px; }
+
+/* ---- Site look on every page: the same tokens as the site's app.css ---- */
+[data-md-color-scheme="default"] { --cb-ok: #15803d; --cb-no: #c62828; --cb-warn: #b45309; --cb-shadow: 0 1px 4px rgba(0,0,0,.12); }
+[data-md-color-scheme="slate"]   { --cb-ok: #4ade80; --cb-no: #f87171; --cb-warn: #fbbf24; --cb-shadow: 0 1px 4px rgba(0,0,0,.5); }
+[data-md-color-scheme="default"] { color-scheme: light; }
+[data-md-color-scheme="slate"] { color-scheme: dark; }
+.md-main { background: var(--cb-bg); }
+
+/* Headings: the site's weight and tight tracking, not Material's light weight */
+.md-typeset h1 { font-size: 1.6rem; letter-spacing: -.01em; margin-bottom: .8em; }
+.md-typeset h2 { font-weight: 700; font-size: 1.15rem; letter-spacing: -.005em; color: var(--cb-ink);
+  padding-bottom: .3rem; border-bottom: 2px solid var(--cb-accent); }
+.md-typeset h3 { font-weight: 600; font-size: .95rem; color: var(--cb-ink); }
+.md-typeset h4 { font-weight: 600; font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: var(--cb-muted); }
+
+/* Navigation: muted links, accent for the current page, section titles like the site's card labels */
+.md-nav__link { color: var(--cb-muted); }
+.md-nav__link:hover, .md-nav__link:focus { color: var(--cb-ink); }
+.md-nav__item--section > .md-nav__link, .md-nav__title { color: var(--cb-ink); font-weight: 700; }
+.md-nav--secondary .md-nav__title { font-size: .62rem; text-transform: uppercase; letter-spacing: .05em; color: var(--cb-muted); background: none; box-shadow: none; }
+
+/* Surfaces: cards, tables, code, admonitions, tabs */
+.md-typeset .grid.cards > ul > li, .md-typeset .grid > .card {
+  background: var(--cb-card); border: 1px solid var(--cb-line); border-radius: 10px; box-shadow: none; }
+.md-typeset .grid.cards > ul > li:hover, .md-typeset .grid > .card:hover { border-color: var(--cb-accent); box-shadow: var(--cb-shadow); }
+.md-typeset table:not([class]) { border-radius: 10px; box-shadow: none; border: 1px solid var(--cb-line); }
+.md-typeset table:not([class]) th { background: var(--cb-chip); color: var(--cb-muted); font-size: .62rem; text-transform: uppercase; letter-spacing: .05em; font-weight: 600; }
+.md-typeset table:not([class]) td { border-top: 1px solid var(--cb-line); }
+.md-typeset table:not([class]) tr:hover { background: var(--cb-accent-soft); box-shadow: none; }
+.md-typeset pre > code, .md-typeset code { background: var(--cb-chip); border-radius: 6px; }
+.md-typeset pre > code { border: 1px solid var(--cb-line); border-radius: 10px; }
+.md-typeset .admonition, .md-typeset details {
+  background: var(--cb-card); border: 1px solid var(--cb-line); border-left: 4px solid var(--cb-accent);
+  border-radius: 10px; box-shadow: none; font-size: .72rem; }
+.md-typeset .admonition-title, .md-typeset summary { background: none !important; font-weight: 700; color: var(--cb-ink); }
+.md-typeset :is(.note, .info, .abstract, .question) { border-left-color: var(--cb-accent); }
+.md-typeset :is(.note, .info, .abstract, .question) > :is(.admonition-title, summary)::before { background-color: var(--cb-accent); }
+.md-typeset :is(.tip, .success, .example) { border-left-color: var(--cb-ok); }
+.md-typeset :is(.tip, .success, .example) > :is(.admonition-title, summary)::before { background-color: var(--cb-ok); }
+.md-typeset :is(.warning, .caution, .attention) { border-left-color: var(--cb-warn); }
+.md-typeset :is(.warning, .caution, .attention) > :is(.admonition-title, summary)::before { background-color: var(--cb-warn); }
+.md-typeset :is(.danger, .error, .failure, .bug) { border-left-color: var(--cb-no); }
+.md-typeset :is(.danger, .error, .failure, .bug) > :is(.admonition-title, summary)::before { background-color: var(--cb-no); }
+.md-typeset .tabbed-labels { border-bottom: 1px solid var(--cb-line); box-shadow: none; }
+.md-typeset .tabbed-labels > label { color: var(--cb-muted); font-weight: 600; }
+.md-typeset .tabbed-set > input:checked + label, .md-typeset .tabbed-labels > label:hover { color: var(--cb-accent); }
+.md-typeset .tabbed-labels::before { background: var(--cb-accent); }
+.md-typeset img:not(.hero-logo):not(.twemoji) { border-radius: 10px; }
+.md-typeset kbd { background: var(--cb-chip); color: var(--cb-muted); box-shadow: none; border: 1px solid var(--cb-line); border-bottom-width: 2px; border-radius: 6px; }
+.md-typeset hr { border-color: var(--cb-line); }
+.md-typeset blockquote { border-left-color: var(--cb-line); color: var(--cb-muted); }
+.md-footer, .md-footer-meta { background: var(--cb-bg); border-top: 1px solid var(--cb-line); }
+.md-top { background: var(--cb-card); color: var(--cb-ink); border: 1px solid var(--cb-line); }
+.md-search__output, .md-search-result { background: var(--cb-card); }
+.md-search-result__meta { background: var(--cb-chip); color: var(--cb-muted); }
+::selection { background: var(--cb-accent-soft); }
+
+/* ---- Diagrams: drawn light on a card in both schemes, with zoom, pan and fullscreen ---- */
+.md-typeset .diagram { position: relative; margin: 1em 0 1.4em; padding: 46px 12px 26px; background: #f6f5f3;
+  border: 1px solid var(--cb-line); border-radius: 12px; overflow: hidden; }
+.md-typeset .diagram.is-active { border-color: var(--cb-accent); }
+.md-typeset .diagram-stage { margin: 0 auto; max-width: 100%; cursor: grab; }
+.md-typeset .diagram-stage:active { cursor: grabbing; }
+.md-typeset .diagram-stage svg { display: block; width: 100% !important; height: 100% !important; max-width: none; }
+.md-typeset .diagram-bar { position: absolute; top: 8px; right: 8px; display: flex; gap: 4px; opacity: .55; transition: opacity .15s; }
+.md-typeset .diagram:hover .diagram-bar, .md-typeset .diagram:focus-within .diagram-bar, .md-typeset .diagram:fullscreen .diagram-bar { opacity: 1; }
+.md-typeset .diagram-btn { width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; padding: 0;
+  border: 1px solid #e4e1dc; border-radius: 6px; background: #fff; color: #1c1917; cursor: pointer; }
+.md-typeset .diagram-btn:hover { border-color: #0063dc; color: #0063dc; }
+.md-typeset .diagram-btn svg { width: 18px; height: 18px; fill: currentColor; }
+.md-typeset .diagram-hint { position: absolute; left: 12px; bottom: 6px; font-size: .55rem; color: #6f6a65; pointer-events: none; }
+.md-typeset .diagram:fullscreen { display: flex; flex-direction: column; padding: 16px; border-radius: 0; background: #f6f5f3; }
+.md-typeset .diagram:fullscreen .diagram-stage { flex: 1; width: 100% !important; height: 100% !important; }
+.md-typeset pre.diagram { background: var(--cb-chip); border-radius: 10px; padding: 12px; font-size: .62rem; }
+
+/* "All projects" pill in the header: the same on every areed145 project site (see areed145.github.io) */
+.ar-home { display: inline-flex; align-items: center; gap: .3rem; flex: none; margin: 0 .4rem; padding: .3rem .65rem; border-radius: 999px;
+  font-size: .68rem; font-weight: 500; line-height: 1.2; color: var(--cb-muted); transition: background .15s, color .15s; }
+.ar-home:hover { color: var(--cb-ink); background: var(--cb-chip); }
+.ar-home img { width: 1rem; height: 1rem; border-radius: 50%; display: block; }
+@media screen and (max-width: 44.984375em) { .ar-home span { display: none; } .ar-home { padding: .3rem; } }
+
+/* ---- Header: one 60px bar on every areed145 site (the home page, the CV and these docs). Tabs sit in their own row below. ---- */
+.md-header__inner { height: 60px; padding-top: 0; padding-bottom: 0; }
+.md-header__button.md-logo { margin: 0 .2rem; padding: 0 .2rem; }
+.md-header__button.md-logo img, .md-header__button.md-logo svg { height: 36px; width: auto; }
+.md-sidebar { top: 60px; }
+@media screen and (max-width: 76.234375em) { .md-header__button.md-logo img, .md-header__button.md-logo svg { height: 30px; } }
