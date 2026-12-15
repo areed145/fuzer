@@ -1,6 +1,18 @@
 {% extends "base.html" %}
 
-{# Shared frame with areed145.github.io: a slim strip back to the home page. #}
-{% block announce %}
-<a class="ar-home" href="https://areed145.github.io/"><span class="ar-mark">AR</span><span>areed145</span><span class="ar-sep">/</span><span class="ar-all">All projects</span></a>
+{# Shared frame with areed145.github.io: an "All projects" pill in the header, next to the theme toggle. #}
+{% block scripts %}
+{{ super() }}
+<script>
+  (function () {
+    var title = document.querySelector(".md-header__title");
+    if (!title || document.querySelector(".ar-home")) return;
+    var a = document.createElement("a");
+    a.className = "ar-home";
+    a.href = "https://areed145.github.io/";
+    a.title = "All of areed145's projects";
+    a.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/></svg><span>All projects</span>';
+    title.after(a);
+  })();
+</script>
 {% endblock %}

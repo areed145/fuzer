@@ -57,12 +57,9 @@
 /* The header is light in light mode now, so the logo uses the navy mark there and the light mark in dark mode. */
 [data-md-color-scheme="slate"] .md-header__button.md-logo img { content: url("../assets/brand/fuzer-mark-dark.svg"); }
 
-/* Home strip: the same on every areed145 project site */
-.md-banner { background: var(--ar-bg); color: var(--ar-muted); border-bottom: 1px solid var(--ar-line); }
-.md-banner__inner { margin: .35rem auto; font-size: .64rem; }
-.md-typeset .ar-home, .ar-home { display: inline-flex; align-items: center; gap: .4rem; color: var(--ar-muted); }
-.md-typeset .ar-home:hover, .ar-home:hover { color: var(--ar-ink); }
-.ar-mark { display: inline-grid; place-items: center; width: 1.1rem; height: 1.1rem; border-radius: .3rem; background: var(--ar-ink);
-  color: var(--ar-bg); font: 700 .5rem/1 var(--md-code-font-family); }
-.ar-home span:nth-child(2) { font-weight: 700; color: var(--ar-ink); }
-.ar-sep { opacity: .5; }
+/* "All projects" pill in the header: the same on every areed145 project site */
+.ar-home { display: inline-flex; align-items: center; gap: .3rem; flex: none; margin: 0 .4rem; padding: .3rem .65rem; border-radius: 999px;
+  font-size: .68rem; font-weight: 500; line-height: 1.2; color: var(--ar-muted); transition: background .15s, color .15s; }
+.ar-home:hover { color: var(--ar-ink); background: var(--ar-chip); }
+.ar-home svg { width: .8rem; height: .8rem; fill: currentColor; }
+@media screen and (max-width: 44.984375em) { .ar-home span { display: none; } .ar-home { padding: .4rem; } }
