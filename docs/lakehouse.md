@@ -16,9 +16,9 @@ mapped to a table or listed with the reason the model has nothing for it.
   profile against a checkout of the model. The model's files are not copied into Fuzer: their licence covers use with
   Databricks services, so the check runs against a checkout rather than in CI.
 
-## How the register fits (Okan demo data, synthetic)
+## How the register fits (Ocant demo data, synthetic)
 
-Measured on the Okan seed bundle after ingest and rebuild (`tests/graph/test_lakehouse.py` builds the same register).
+Measured on the Ocant seed bundle after ingest and rebuild (`tests/graph/test_lakehouse.py` builds the same register).
 6,726 of 11,115 entities (61%) land in a model table; the profile fills 144 of the 892 columns those 18 tables have.
 
 | Table | From kind | Fit | Rows | Columns filled | Lowest fill | Foreign keys found |
@@ -56,7 +56,7 @@ Measured on the Okan seed bundle after ingest and rebuild (`tests/graph/test_lak
   allocates on. Water cut has no column.
 - **What an IOC works from is not in the model.** Operator logs, historian points, alarms and process events,
   safeguards and bypasses, isolations, operator rounds, condition monitoring, documents, management of change, the
-  flow and gas lift network and crews have no table (4,389 Okan entities, led by 2,431 log entries and 1,134 time
+  flow and gas lift network and crews have no table (4,389 Ocant entities, led by 2,431 log entries and 1,134 time
   series). Neither do cases: the model is an analytics model of records, with `work_order` its only unit of work. What
   the check can say is whether a case is about an entity the model holds, so it could be filed against that row.
 - **The model's operations tables Fuzer has no kind for**: separators and meter stations (tags of their class in

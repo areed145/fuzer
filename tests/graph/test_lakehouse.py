@@ -28,11 +28,11 @@ def test_refs_walk_declared_links_to_profiled_tables():
             assert all(step.lstrip("~") in ONTOLOGY["relations"] for step in path), f"{name}.{ref}"
 
 
-def test_okan_fills_every_mapped_column_and_key(okan_db):
-    got = lakehouse.check(okan_db.conn)
+def test_ocant_fills_every_mapped_column_and_key(ocant_db):
+    got = lakehouse.check(ocant_db.conn)
     assert got["undeclared"] == []
     tables = {t["table"]: t for t in got["tables"]}
-    assert tables["customer_term_contract"]["rows"] == 0  # Okan exports no contracts; Harrier does
+    assert tables["customer_term_contract"]["rows"] == 0  # Ocant exports no contracts; Harrier does
     for t in got["tables"]:
         if not t["rows"]:
             continue
@@ -41,14 +41,14 @@ def test_okan_fills_every_mapped_column_and_key(okan_db):
         assert all(v > 0 for v in t["linked"].values()), (t["table"], t["linked"])
         assert 0 < t["coverage"] <= 1
     assert tables["work_order"]["linked"] == {"equipment_id": 1.0, "asset_id": 1.0}
-    assert tables["well_test"]["rows"] == got["kinds"][0]["entities"]  # the largest kind on Okan
+    assert tables["well_test"]["rows"] == got["kinds"][0]["entities"]  # the largest kind on Ocant
     assert 0 < got["entities_in_model"] < got["entities"]
-    assert sum(c["cases"] for c in got["cases"]) == okan_db.conn.execute(
+    assert sum(c["cases"] for c in got["cases"]) == ocant_db.conn.execute(
         "select count(*) n from work_item").fetchone()["n"]
 
 
-def test_export_writes_tables_whose_keys_join(okan_db, tmp_path):
-    written = lakehouse.export(okan_db.conn, tmp_path)
+def test_export_writes_tables_whose_keys_join(ocant_db, tmp_path):
+    written = lakehouse.export(ocant_db.conn, tmp_path)
     assert written["well_test"] > 0 and written["customer_term_contract"] == 0
     ids = {}
     rows = {}
