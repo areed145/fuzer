@@ -339,3 +339,12 @@ projects (#131): list them, show one, or save one to the database
 | `action` (list / show / save) |  |
 | `name` |  |
 | `--by` |  |
+
+## `fuzer lakehouse`
+
+the register in the Databricks oil & gas data model: how much of it the register fills (check), or its tables as CSV files (export)
+
+| Argument | What it does |
+|---|---|
+| `action` (check / export) |  |
+| `--out` | export: the folder to write one <table>.csv per table to |

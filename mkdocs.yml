@@ -79,6 +79,7 @@ nav:
       - stack.md
       - ui-style.md
       - data-model.md
+      - lakehouse.md
       - sources.md
       - identity.md
       - timeseries.md

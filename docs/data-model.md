@@ -168,3 +168,5 @@ language's `when` / `unless` can test a column's value for this. Network nodes w
 | `review_item` | Open/decided match and conflict questions |
 | `pinned_link` | Reviewer must-link / cannot-link decisions |
 | `id_event` | Mint / merge / split history |
+
+The register can also be read as the Databricks oil & gas industry data model: [Databricks oil & gas data model](lakehouse.md).
