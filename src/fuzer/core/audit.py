@@ -29,7 +29,7 @@ EXCLUDED = {
     ("assistant_fact", "invalidated_by"): "account-private assistant memory, never shared",
     ("assistant_fact", "edited_by"): "account-private assistant memory, never shared",
     ("assistant_fact", "ended_by"): "account-private assistant memory, never shared",
-    ("assistant_fact", "reviewed_by"): "assistant memory; who decided a learned fact shows on Ops IQ, Knowledge",
+    ("assistant_fact", "reviewed_by"): "assistant memory; who decided a learned fact shows on IQ, Knowledge",
     ("assistant_figure", "by_source"): "names the source that produced a figure, not a person",
     ("feedback", "by_user"): "a person's own rating of an answer or brief, account-scoped",
     ("value_ranking", "by_user"): "a person's own ranking, account-scoped",

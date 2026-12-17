@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 930" width="1280" height="930" role="img" aria-labelledby="t d" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
-<title id="t">Fuzer architecture</title><desc id="d">Sources and logic feed the register of asset entities and the common work model; IOC and field surfaces, Ops IQ and the APIs sit on top, and approved updates go back to the systems of action.</desc>
+<title id="t">Fuzer architecture</title><desc id="d">Sources and logic feed the register of asset entities and the common work model; IOC and field surfaces, IQ and the APIs sit on top, and approved updates go back to the systems of action.</desc>
 <defs>
 <linearGradient id="iq" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#1fa9b8"/><stop offset="1" stop-color="#7b6cf6"/></linearGradient>
 <linearGradient id="iqv" x1="0" y1="1" x2="0" y2="0" gradientUnits="objectBoundingBox"><stop offset="0" stop-color="#1fa9b8"/><stop offset="1" stop-color="#7b6cf6"/></linearGradient>
@@ -10,18 +10,18 @@
 </defs>
 <rect width="1280" height="930" rx="18" fill="#111821"/>
 <text x="640.0" y="40" font-size="11" font-weight="600" fill="#97a6b7" text-anchor="middle" letter-spacing="1.4">WHO WORKS THE CASES</text>
-<rect x="279.12" y="54" width="103.84" height="30" rx="15" fill="#18222e" stroke="#a9bdd4"/>
-<text x="331.04" y="73.5" font-size="13" font-weight="500" fill="#e6e9ee" text-anchor="middle">IOC operator</text>
-<rect x="394.96000000000004" y="54" width="111.64" height="30" rx="15" fill="#18222e" stroke="#a9bdd4"/>
-<text x="450.78000000000003" y="73.5" font-size="13" font-weight="500" fill="#e6e9ee" text-anchor="middle">Field operator</text>
-<rect x="518.6" y="54" width="74.2" height="30" rx="15" fill="#18222e" stroke="#a9bdd4"/>
-<text x="555.7" y="73.5" font-size="13" font-weight="500" fill="#e6e9ee" text-anchor="middle">Planner</text>
-<rect x="604.8000000000001" y="54" width="103.84" height="30" rx="15" fill="#18222e" stroke="#a9bdd4"/>
-<text x="656.72" y="73.5" font-size="13" font-weight="500" fill="#e6e9ee" text-anchor="middle">Data steward</text>
-<rect x="720.6400000000001" y="54" width="81.48" height="30" rx="15" fill="#18222e" stroke="#a9bdd4"/>
-<text x="761.3800000000001" y="73.5" font-size="13" font-weight="500" fill="#e6e9ee" text-anchor="middle">Engineer</text>
-<text x="820.1200000000001" y="74" font-size="15" font-weight="600" fill="#97a6b7" text-anchor="middle">+</text>
-<rect x="832.1200000000001" y="54" width="160.76" height="30" rx="15.0" fill="url(#iq)"/><path d="M10 3.5c.7 3.9 2.6 5.8 6.5 6.5-3.9.7-5.8 2.6-6.5 6.5-.7-3.9-2.6-5.8-6.5-6.5 3.9-.7 5.8-2.6 6.5-6.5zM18 13.5c.35 1.9 1.1 2.65 3 3-1.9.35-2.65 1.1-3 3-.35-1.9-1.1-2.65-3-3 1.9-.35 2.65-1.1 3-3z" transform="translate(841.1200000000001 61.0) scale(0.8)" fill="#ffffff"/><text x="921.5000000000001" y="73.5" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">Ops IQ specialists</text>
+<rect x="291.99" y="54" width="103.84" height="30" rx="15" fill="#18222e" stroke="#a9bdd4"/>
+<text x="343.91" y="73.5" font-size="13" font-weight="500" fill="#e6e9ee" text-anchor="middle">IOC operator</text>
+<rect x="407.83000000000004" y="54" width="111.64" height="30" rx="15" fill="#18222e" stroke="#a9bdd4"/>
+<text x="463.65000000000003" y="73.5" font-size="13" font-weight="500" fill="#e6e9ee" text-anchor="middle">Field operator</text>
+<rect x="531.47" y="54" width="74.2" height="30" rx="15" fill="#18222e" stroke="#a9bdd4"/>
+<text x="568.57" y="73.5" font-size="13" font-weight="500" fill="#e6e9ee" text-anchor="middle">Planner</text>
+<rect x="617.6700000000001" y="54" width="103.84" height="30" rx="15" fill="#18222e" stroke="#a9bdd4"/>
+<text x="669.59" y="73.5" font-size="13" font-weight="500" fill="#e6e9ee" text-anchor="middle">Data steward</text>
+<rect x="733.5100000000001" y="54" width="81.48" height="30" rx="15" fill="#18222e" stroke="#a9bdd4"/>
+<text x="774.2500000000001" y="73.5" font-size="13" font-weight="500" fill="#e6e9ee" text-anchor="middle">Engineer</text>
+<text x="832.9900000000001" y="74" font-size="15" font-weight="600" fill="#97a6b7" text-anchor="middle">+</text>
+<rect x="844.9900000000001" y="54" width="135.02" height="30" rx="15.0" fill="url(#iq)"/><path d="M10 3.5c.7 3.9 2.6 5.8 6.5 6.5-3.9.7-5.8 2.6-6.5 6.5-.7-3.9-2.6-5.8-6.5-6.5 3.9-.7 5.8-2.6 6.5-6.5zM18 13.5c.35 1.9 1.1 2.65 3 3-1.9.35-2.65 1.1-3 3-.35-1.9-1.1-2.65-3-3 1.9-.35 2.65-1.1 3-3z" transform="translate(853.9900000000001 61.0) scale(0.8)" fill="#ffffff"/><text x="921.5000000000001" y="73.5" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">IQ specialists</text>
 <text x="40" y="118" font-size="11" font-weight="600" fill="#97a6b7" text-anchor="start" letter-spacing="1.4">IOC AND FIELD SURFACES</text>
 <rect x="40" y="128" width="470" height="196" rx="12" fill="#18222e" stroke="#2c3b4c"/>
 <rect x="56" y="146" width="140" height="116" rx="8" fill="#111821" stroke="#2c3b4c"/>
@@ -58,7 +58,7 @@
 <text x="424" y="241.0" font-size="13" font-weight="600" fill="#e6e9ee" text-anchor="start">Reports</text>
 <text x="56" y="298" font-size="12.5" font-weight="500" fill="#97a6b7" text-anchor="start">Triage, dispatch, hand over, close out</text>
 <text x="56" y="314" font-size="12.5" font-weight="400" fill="#97a6b7" text-anchor="start">Phone, iPad and desktop; installable for the field</text>
-<text x="530" y="118" font-size="11" font-weight="600" fill="#97a6b7" text-anchor="start" letter-spacing="1.4">OPS IQ</text>
+<text x="530" y="118" font-size="11" font-weight="600" fill="#97a6b7" text-anchor="start" letter-spacing="1.4">IQ</text>
 <rect x="530" y="128" width="250" height="196" rx="12" fill="#18222e" stroke="url(#iq)" stroke-width="2"/>
 <rect x="531" y="129" width="248" height="40" rx="11" fill="url(#iq)"/>
 <rect x="531" y="158" width="248" height="11" fill="url(#iq)"/>

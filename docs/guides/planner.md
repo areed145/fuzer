@@ -311,7 +311,7 @@ How each system's updates go back (not at all, drafted for approval, or sent) is
 
 ## Ask about the plan
 
-On **Ops IQ**, the Work Management specialist can name a turnaround's critical activities, its
+On **IQ**, the Work Management specialist can name a turnaround's critical activities, its
 unconstrained and levelled finish and the resource that drives it, citing the records, and draw a Gantt.
 Asked what is over capacity, it runs the same constraint check and names each overload with its jobs and the window
 behind it.

@@ -81,15 +81,15 @@ Things to try:
   and **Resources** for demand against capacity.
 - **Explore > Browse**: find `20-K-2300A` or the well `OK-J12-02` and follow the links.
 - **Work > Master data**: resolve uncertain links, conflicting values and held source loads.
-- **Ops IQ**: the operations agent (needs an AI provider). Try "Why does lift gas keep running short?"
+- **IQ**: the operations agent (needs an AI provider). Try "Why does lift gas keep running short?"
 - **Reports > Daily operations**: the last production day, with the narrative the scheduled loop drafts for it.
 - The [guides by role](guides/index.md) walk each role's jobs from start to finish.
 
 Choose **Settings -> Appearance** for System, Light or Dark mode. The choice is saved in your browser,
 not the facility database. System follows your device's appearance; charts, graphs and map layers
 follow the same choice. On a phone, the bottom bar holds Tower, Work, Explore and Reports, and **Menu** opens the rest.
-**Search or ask Ops IQ** (under the logo, the round button at the top left on a phone, or press `/`) searches pages,
-their tabs and the register's records in one box, and a question typed there goes to Ops IQ.
+**Search or ask IQ** (under the logo, the round button at the top left on a phone, or press `/`) searches pages,
+their tabs and the register's records in one box, and a question typed there goes to IQ.
 **Field mode**, in the same place, makes buttons larger for gloves and raises contrast for sunlight on that device. **Names under the menu icons**, also there, shows or hides the label beneath each page's icon in the menu.
 
 The planted stories to find are listed in the [README](https://github.com/areed145/fuzer#okan-field-demo).

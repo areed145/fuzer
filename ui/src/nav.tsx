@@ -1,6 +1,6 @@
 // The app's navigation: one list of pages, drawn as a grid of app icons in a sidebar (a sheet below 900 px).
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { IQ_SPARK, Logo, OPS_IQ } from "./brand";
+import { IQ_SPARK, Logo, IQ } from "./brand";
 import { href, refreshAll, useKept, usePhone, useRefreshing } from "./lib";
 import { ago } from "./format";
 import { Button, Heading } from "./ui";
@@ -86,12 +86,12 @@ export const NAV: NavGroup[] = [
     // network and 3D views keep their links and light Explore; an entity's Map, 3D and Connections tabs show them.
     items: [{ label: "Explore", section: "browse", also: ["e", "map", "network", "3d"] }],
   },
-  // Ops IQ, the operations agent, its own destination: it answers from the register, the work and the readings. Beside
+  // IQ, the operations agent, its own destination: it answers from the register, the work and the readings. Beside
   // it, what it knows: the skills its specialists follow, for the engineers who own them, and the facts, lessons and
   // skill drafts waiting for a person (Knowledge), and how well they answer and write (Evals). Asking needs AI access;
   // reading and changing a skill does not, so the group shows for everyone and opens on Skills without it.
-  { label: OPS_IQ, icon: IQ_SPARK, items: [
-    { label: OPS_IQ, section: "ask", permission: "ai" },
+  { label: IQ, icon: IQ_SPARK, items: [
+    { label: IQ, section: "ask", permission: "ai" },
     { label: "Skills", section: "skills", desk: true },
     { label: "Knowledge", section: "knowledge", desk: true },
     { label: "Evals", section: "evals", desk: true },

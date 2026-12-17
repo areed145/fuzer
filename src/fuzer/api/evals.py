@@ -1,4 +1,4 @@
-"""Ops IQ, Evals: how well each skill answers its questions and how sound what the agents wrote is, with the questions
+"""IQ, Evals: how well each skill answers its questions and how sound what the agents wrote is, with the questions
 people keep for each skill. Reading calls no model; running a skill's eval and grading a run do (AI access)."""
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException

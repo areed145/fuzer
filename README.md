@@ -519,7 +519,7 @@ Screens:
   Safety and integrity, Plan against actual and Data health, each for any
   scope and window; the daily narrative is reviewed and published on Daily
   operations. **Downtime** and **Incidents** are the drill-downs.
-- **Ops IQ**: the operations agent, with its Skills, Knowledge and Evals. **Lessons**: lessons learned. **Studies**:
+- **IQ**: the operations agent, with its Skills, Knowledge and Evals. **Lessons**: lessons learned. **Studies**:
   correlation and clustering studies.
 - **Tower**: the first page, the field map with open work, crews and incidents on it, the shift's figures over
   it and Needs you beside it.

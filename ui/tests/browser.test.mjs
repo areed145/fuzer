@@ -708,7 +708,7 @@ test("a case links to Ask about it and shows an answer attached from Ask in its 
       data: { answer_id: "a1", conversation_id: "c1", question: "Is it the bearing?", answer: "The 1x peak points at the coupling.", figures: [] } }] } }));
   await page.goto(`${url}/#/cases/8`);
   await page.getByRole("heading", { name: "Pump vibration rising" }).waitFor();
-  assert.equal(await page.getByRole("link", { name: "Ask Ops IQ about this case", exact: true }).getAttribute("href"), "#/ask?case=8");
+  assert.equal(await page.getByRole("link", { name: "Ask IQ about this case", exact: true }).getAttribute("href"), "#/ask?case=8");
   const entry = page.locator(".ev-attached");
   await entry.getByText("attached an answer from Ask", { exact: false }).waitFor();
   await entry.getByText("Is it the bearing?", { exact: true }).waitFor();
@@ -1995,10 +1995,10 @@ test("reader Settings and Sources do not request protected configuration or conn
   assert.equal(await nav.getByRole("link", { name: "Demo", exact: true }).count(), 0);
   await nav.getByRole("link", { name: "Explore", exact: true }).click();
   await page.getByRole("heading", { level: 1, name: "Explore", exact: true }).waitFor();
-  // Ask runs a paid model: no top-bar button without AI access, and Ops IQ's menu entry opens its Skills, which read
+  // Ask runs a paid model: no top-bar button without AI access, and IQ's menu entry opens its Skills, which read
   // and change what the agents follow without calling one.
   assert.equal(await page.locator(".iq-button").count(), 0);
-  assert.equal(await nav.getByRole("link", { name: "Ops IQ", exact: true }).getAttribute("href"), "#/skills");
+  assert.equal(await nav.getByRole("link", { name: "IQ", exact: true }).getAttribute("href"), "#/skills");
   await page.goto(`${url}/#/settings`);
   assert.equal(await page.getByRole("link", { name: "Users", exact: true }).count(), 0);
 });
@@ -2871,7 +2871,7 @@ test("main menu has no Demo entry and keeps existing primary destinations and sp
   const links = await nav.locator("a").evaluateAll((nodes) => nodes.map((node) => node.getAttribute("href")));
   assert.deepEqual(new Set(links), new Set(expected));
   assert.equal(links.length, new Set(links).size, "One navigation entry per existing surface");
-  assert.deepEqual(await nav.locator("a .nav-tile-label").allTextContents(), ["Tower", "Work", "Plan", "Explore", "Ops IQ", "Reports", "Sources", "Jobs", "Settings"]);
+  assert.deepEqual(await nav.locator("a .nav-tile-label").allTextContents(), ["Tower", "Work", "Plan", "Explore", "IQ", "Reports", "Sources", "Jobs", "Settings"]);
   // Demo left the menu; its page still opens from a direct link.
   await page.goto(`${url}/#/demo`);
   await page.getByRole("heading", { level: 1, name: "Demo", exact: true }).waitFor();
@@ -2933,7 +2933,7 @@ test("main menu has no Demo entry and keeps existing primary destinations and sp
   // them, so Map or Incidents is one tap from anywhere.
   await menu.click();
   assert.deepEqual(await page.locator('#sidebar nav[aria-label="Main"] .nav-tile:visible .nav-tile-label').allTextContents(),
-    ["Plan", "Ops IQ", "Sources", "Jobs", "Settings"]);
+    ["Plan", "IQ", "Sources", "Jobs", "Settings"]);
   const pages = page.getByRole("navigation", { name: "All pages", exact: true });
   await pages.getByRole("link", { name: "Incidents", exact: true }).click();
   await page.waitForURL(/#\/incidents$/);
@@ -3324,7 +3324,7 @@ test("Demo prepares a registered specialist question and confirms paid execution
   await page.getByText("No transport records loaded", { exact: false }).waitFor();
   await page.getByRole("button", { name: /Registered specialist/ }).click();
   await page.getByRole("link", { name: "Prepare a question for Registered specialist", exact: true }).click();
-  await page.getByRole("heading", { name: "Ops IQ", exact: true }).waitFor();
+  await page.getByRole("heading", { name: "IQ", exact: true }).waitFor();
   assert.match(await page.getByRole("textbox", { name: "Question for the operations assistant" }).inputValue(), /Registered specialist/);
   assert.deepEqual(writes, []);
   await page.getByRole("textbox", { name: "Question for the operations assistant" }).press("Enter");
@@ -3882,7 +3882,7 @@ test("Mermaid loads only for an answer with a diagram", async () => {
 
 test("Ask opens and can be left without DOM effect-cleanup crashes", async () => {
   await page.goto(`${url}/#/ask`);
-  await page.getByRole("heading", { name: "Ops IQ", exact: true }).waitFor();
+  await page.getByRole("heading", { name: "IQ", exact: true }).waitFor();
   await page.getByRole("link", { name: "Tower", exact: true }).first().click();
   await page.getByRole("heading", { name: "Tower", exact: true }).waitFor();
 });
@@ -4099,7 +4099,7 @@ test("Home is the map, with the app search in the shell and no horizontal scroll
   for (const width of [1440, 834, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(`${url}/#/`);
-    await page.locator(width > 900 ? ".sidebar" : ".topbar").getByRole("button", { name: "Search or ask Ops IQ", exact: true }).waitFor();
+    await page.locator(width > 900 ? ".sidebar" : ".topbar").getByRole("button", { name: "Search or ask IQ", exact: true }).waitFor();
     await page.locator(".home-map .mapview").waitFor();
     // The map fills the page under the shell: no card grid, no second menu.
     const map = await page.locator(".home-map").boundingBox();
@@ -9981,7 +9981,7 @@ test("P7.4 Work performance shows by detector and by skill which earn their keep
   assert.ok(issue.startsWith("Add the stock levels source\n\nFuzer couldn't determine 2 times") && issue.includes("- case 41: 20-K-2300B trip"));
 });
 
-test("App search at the top left finds pages, tabs and entities, and sends a question to Ops IQ", async () => {
+test("App search at the top left finds pages, tabs and entities, and sends a question to IQ", async () => {
   let asked = null;
   await page.route("**/entities*", (route) => route.fulfill({ json: new URL(route.request().url()).searchParams.get("q") === "P-101"
     ? [{ fuzer_id: "equipment:P-101", kind: "equipment", label: "P-101", description: "Export pump" }] : [] }));
@@ -9997,11 +9997,11 @@ test("App search at the top left finds pages, tabs and entities, and sends a que
       assert.ok(glass.x < logo.x && logo.x + logo.width < account.x);
       assert.ok(Math.abs(logo.x + logo.width / 2 - 195) < 4);
     }
-    // Search is Ops IQ's way in too: the glass on Ops IQ's gradient, with its spark.
+    // Search is IQ's way in too: the glass on IQ's gradient, with its spark.
     assert.equal(await page.locator(`${bar} .search-button.iq-search .spark`).count(), 1);
-    await page.locator(bar).getByRole("button", { name: "Search or ask Ops IQ", exact: true }).click();
-    const box = page.getByRole("combobox", { name: "Search pages and entities, or ask Ops IQ" });
-    // Before anything is typed, Ops IQ is the first row.
+    await page.locator(bar).getByRole("button", { name: "Search or ask IQ", exact: true }).click();
+    const box = page.getByRole("combobox", { name: "Search pages and entities, or ask IQ" });
+    // Before anything is typed, IQ is the first row.
     await box.fill("");
     assert.equal(await page.locator(".app-search-results [role=option]").first().getAttribute("href"), "#/ask");
     await box.fill("dispatch");
@@ -10012,24 +10012,24 @@ test("App search at the top left finds pages, tabs and entities, and sends a que
     await box.fill("P-101");
     const record = results.getByRole("group", { name: "Entities" }).getByRole("option", { name: /P-101/ });
     assert.equal(await record.getAttribute("href"), "#/e/equipment%3AP-101");
-    // A name lists what it finds first, and Ops IQ waits, in view, at the foot.
+    // A name lists what it finds first, and IQ waits, in view, at the foot.
     const last = page.locator(".app-search-results [role=option]").last();
     assert.equal(await last.getAttribute("href"), "#/ask?q=P-101&send=1");
-    await last.getByText("Ask Ops IQ", { exact: true }).waitFor();
+    await last.getByText("Ask IQ", { exact: true }).waitFor();
     assert.ok(await last.isVisible());
     await box.press("Escape");
     assert.equal(await page.locator(".app-search").count(), 0);
   }
-  // A question puts Ops IQ first, with or without a question word; Enter asks it on Ops IQ's page, once.
+  // A question puts IQ first, with or without a question word; Enter asks it on IQ's page, once.
   await page.keyboard.press("/");
-  const box = page.getByRole("combobox", { name: "Search pages and entities, or ask Ops IQ" });
+  const box = page.getByRole("combobox", { name: "Search pages and entities, or ask IQ" });
   await box.fill("P-101 trips after the restart");
   assert.equal(await page.locator(".app-search-results [role=option]").first().getAttribute("href"),
     "#/ask?q=P-101+trips+after+the+restart&send=1");
   await box.fill("why did P-101 trip?");
   assert.equal(await page.locator(".app-search-results [role=option]").first().getAttribute("href"), "#/ask?q=why+did+P-101+trip%3F&send=1");
   await box.press("Enter");
-  await page.getByRole("heading", { name: "Ops IQ", exact: true }).waitFor();
+  await page.getByRole("heading", { name: "IQ", exact: true }).waitFor();
   await page.waitForFunction(() => location.hash === "#/ask");
   await page.getByText("why did P-101 trip?", { exact: true }).first().waitFor();
   assert.equal(asked?.question, "why did P-101 trip?");
@@ -11277,7 +11277,7 @@ test("A planner reads the portfolio as one tree, opens a business plan, writes a
   assert.deepEqual(errors, []);
 });
 
-test("Skills lists each skill by area, and a draft reads against the live playbook before it is published (Ops IQ)", async () => {
+test("Skills lists each skill by area, and a draft reads against the live playbook before it is published (IQ)", async () => {
   const row = (over = {}) => ({ skill: "maintenance-integrity/compression", name: "compression", title: "Compression",
     area: "maintenance-integrity", area_label: "Maintenance & Integrity", owner: "maintenance-integrity",
     owner_label: "Maintenance & Integrity", agents: ["maintenance-integrity"], shared: false,
@@ -11349,7 +11349,7 @@ test("Skills lists each skill by area, and a draft reads against the live playbo
   assert.deepEqual(errors, []);
 });
 
-test("Knowledge holds each learned fact for a person, with what it would end, beside suggested lessons and skill drafts (Ops IQ)", async () => {
+test("Knowledge holds each learned fact for a person, with what it would end, beside suggested lessons and skill drafts (IQ)", async () => {
   const fact = (over = {}) => ({ id: 7, text: "OK-J07-05 lifts through GLV-4.", subject: "lift valve", entity_ids: ["fz-well-1"],
     entities: [{ id: "fz-well-1", label: "OK-J07-05" }], valid_from: "2025-07-02", valid_to: null, learned_at: "2026-11-23T09:00:00+00:00",
     episode: "a1", episode_question: "What changed on OK-J07-05's gas lift?", sources: [], status: "proposed", invalidated_by: null,
@@ -11375,7 +11375,7 @@ test("Knowledge holds each learned fact for a person, with what it would end, be
   });
   await page.route("**/assistant/facts/*/reject", (route) => { sent.push(["reject", route.request().postDataJSON().note]); return route.fulfill({ json: fact({ status: "rejected" }) }); });
   await page.goto(`${url}/#/knowledge`);
-  // Without AI access the Ops IQ group still holds Knowledge: deciding calls no model.
+  // Without AI access the IQ group still holds Knowledge: deciding calls no model.
   await page.getByRole("link", { name: "Facts (2)" }).waitFor();
   const first = page.locator(".knowledge-fact").first();
   await first.getByText("OK-J07-05 lifts through GLV-3.").waitFor();  // what approving it ends
@@ -11406,7 +11406,7 @@ test("Knowledge holds each learned fact for a person, with what it would end, be
   assert.deepEqual(errors, []);
 });
 
-test("Evals shows each skill and kind of output with its latest checks and grade, a run's results, and the questions an engineer keeps (Ops IQ)", async () => {
+test("Evals shows each skill and kind of output with its latest checks and grade, a run's results, and the questions an engineer keeps (IQ)", async () => {
   const paused = { available: false, why: "AI is paused: this month's model spend ($50.00) has reached its budget of $50.00." };
   const run = (over = {}) => ({ id: 5, origin: "run", subject: "outputs:daily_report", status: "done", by: "olga", at: "2026-11-24T08:00:00+00:00",
     finished_at: "2026-11-24T08:00:01+00:00", scores: { score: 0.5, items: 2, passed: 1, operating_instructions: 1 }, score: 0.5,

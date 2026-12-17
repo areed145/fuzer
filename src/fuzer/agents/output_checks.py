@@ -1,4 +1,4 @@
-"""Checks on what the agents wrote and Fuzer kept (Ops IQ, Evals): entity summaries, report notes and daily reports.
+"""Checks on what the agents wrote and Fuzer kept (IQ, Evals): entity summaries, report notes and daily reports.
 
 Each was written from facts kept beside it, so it can be checked against them without a model: every point cites what
 it rests on, every citation and number is in the facts, and nothing tells anyone to operate the plant. The daily

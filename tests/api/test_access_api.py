@@ -874,7 +874,7 @@ def test_demo_account_operates_asks_and_audits_as_demo_but_cannot_configure(runt
     assert signed["actor"] == "user:demo" and DEMO_TOKEN not in str(signed)
     me = runtime.get("/auth/me").json()["user"]
     assert me["display_name"] == "Demo account" and not me["owner"]
-    # It operates and asks Ops IQ, so a demonstration shows the whole product.
+    # It operates and asks IQ, so a demonstration shows the whole product.
     assert me["roles"] == ["ai_user", "operator"] and me["permissions"] == ["ai", "operate", "read"]
     assert runtime.get("/stats").status_code == 200
     result = runtime.post("/board/pins", json={"key": "demo-test", "rank": 2, "reason": "Demo", "by": "system"})
@@ -1010,7 +1010,7 @@ def test_demo_account_signs_in_with_username_and_password_only_while_the_demo_is
                         domain="testserver.local", path="/")
     me = runtime.get("/auth/me").json()["user"]
     assert me["actor"] == "user:demo" and not me["owner"] and "configure" not in me["permissions"]
-    assert "ai" in me["permissions"]  # a demonstration can ask Ops IQ
+    assert "ai" in me["permissions"]  # a demonstration can ask IQ
     assert runtime.get("/stats").status_code == 200
     monkeypatch.setenv("FUZER_DEMO_PASSWORD", "another-password")
     assert runtime.post("/auth/password", json={"username": "demo", "password": "demo"}).status_code == 403

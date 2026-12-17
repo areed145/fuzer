@@ -104,7 +104,7 @@ everything beneath it. The chain the other way is where it sits.
 **Equipment.** The physical item installed at a tag, known by its serial number. Pumps get swapped; tags stay.
 
 **Eval.** How well a skill answers its eval questions (the facts a good answer must name, the right specialist) or
-how sound what the agents wrote is against its facts, run on Ops IQ, Evals and kept with its history. Its **grade** is
+how sound what the agents wrote is against its facts, run on IQ, Evals and kept with its history. Its **grade** is
 a model's reading of each result from 1 to 5, which waits while no model may be called.
 
 **Exception.** Anything that should be worked, raised the same way by every source: one per open condition, with
@@ -114,8 +114,8 @@ See [how work is routed](work-routing.md).
 **Excursion.** A process value outside its alarm limits, integrity operating window or learned normal range while
 its unit runs.
 
-**Fact.** A short, dated statement about an entity that Ops IQ learned from a conversation, cited as `fact:<id>`.
-A new fact is **proposed** until a person **approves** it on Ops IQ, Knowledge (only then does an answer recall it,
+**Fact.** A short, dated statement about an entity that IQ learned from a conversation, cited as `fact:<id>`.
+A new fact is **proposed** until a person **approves** it on IQ, Knowledge (only then does an answer recall it,
 and it ends the facts it replaces) or **rejects** it. Not "memory item". See [agents](agents.md#knowledge-review).
 
 **Field job.** A case as a field operator sees it on My work: the instruction, where to go, what was found, what
@@ -131,6 +131,11 @@ line citing its case. The incoming lead acknowledges it.
 
 **IOW.** Integrity operating window: a limit that protects equipment integrity rather than the process.
 
+**IQ.** The operations agent: it answers a question from the register, the work and the readings, citing what
+it used. Its sign is its gradient, Fuzer's teal running into indigo: the search button wears it (search and asking
+are one way in), and so does every way to ask it ("Ask IQ about this asset") and its row in app search; nothing
+else in the app does. Its page is `#/ask`. To ask is the verb ("Ask IQ"); IQ is the name, never "the assistant" or "Ask" as a page.
+
 **Job.** One piece of execution inside a case: done at a place, by a kind of crew, in a window. A case has none (desk
 work) or several. On screen a **field job** or a **desk job**; the **Jobs** page is the technical schedules and runs.
 
@@ -138,7 +143,7 @@ work) or several. On screen a **field job** or a **desk job**; the **Jobs** page
 every kind; a page shows that label, or the more specific word a record carries (a compressor's template, a
 drawing's document type).
 
-**Knowledge.** Ops IQ's review queue: the facts, lessons and skill drafts the agents propose, waiting for a person to
+**Knowledge.** IQ's review queue: the facts, lessons and skill drafts the agents propose, waiting for a person to
 decide. Not "inbox" or "approvals". See [agents](agents.md#knowledge-review).
 
 **Logistics.** What the plan asks to be sent each day: each crew's jobs, the crews that travel out and back, the
@@ -166,11 +171,6 @@ need opens a case or joins an open one. In code; on screen it is shown by its ty
 **Note.** What a person writes on a report, pinned to its scope and period, kept with who wrote it and when (the `note`
 panel). A note may carry live values, `{production.oil}`, that read the measure for the note's own period.
 
-**Ops IQ.** The operations agent: it answers a question from the register, the work and the readings, citing what
-it used. Its sign is its gradient, Fuzer's teal running into indigo: the search button wears it (search and asking
-are one way in), and so does every way to ask it ("Ask Ops IQ about this asset") and its row in app search; nothing
-else in the app does. Its page is `#/ask`. To ask is the verb ("Ask Ops IQ"); Ops IQ is the name, never "the assistant" or "Ask" as a page.
-
 **Options.** The choices for a piece of field work, side by side on a case in To dispatch, With a desk or Back from
 the field (and from its row on All work): **Dispatch now**, **Ride along with the next visit** (someone already at
 the asset, or a scheduled plan item on its equipment: a field job for the visit's operator, asking what was reported),
@@ -178,7 +178,7 @@ the asset, or a scheduled plan item on its equipment: a field job for the visit'
 past the engineer to the ops lead). Each says when it would be done, the production deferred until then in bbl and $,
 the risk of waiting, and whether it is ready; one is **recommended** with its reason, never Shelve. Choosing another
 takes an optional reason; the choice is kept on the case and counted as the recommendation
-**taken** or not, per work type, on Work performance, and per skill on Ops IQ, Skills (with a brief followed in full).
+**taken** or not, per work type, on Work performance, and per skill on IQ, Skills (with a brief followed in full).
 Not "proposal" (that is an agent's suggested change).
 
 **Outage.** Planned work that takes plant down, as Plan's Outages card reads it: a schedule whose activities need the
@@ -280,7 +280,7 @@ comes back by itself. Safety work and a safety report cannot be shelved, and Opt
 person's other sites is listed as **At your other sites**, never "other fields".
 
 **Skill.** A playbook (its SKILL.md) an agent follows for one kind of work, with the tools it may call and the eval
-questions it is held to. A skill's owner changes it on Ops IQ, Skills: a change is a **draft**, and a person
+questions it is held to. A skill's owner changes it on IQ, Skills: a change is a **draft**, and a person
 **publishes** it behind the skill's eval (it goes live only if it scores no lower than the live version) or **sets it
 aside**; **roll back** makes the version before it live again. Not "prompt" or "pack" on screen. See [agents](agents.md).
 

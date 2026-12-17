@@ -1,4 +1,4 @@
-"""Ops IQ, Evals: the questions people keep for a skill, a skill's eval run with its answers scored, the checks on what
+"""IQ, Evals: the questions people keep for a skill, a skill's eval run with its answers scored, the checks on what
 the agents wrote, and the model's grade, which waits and says why while no model may be called."""
 
 import json
