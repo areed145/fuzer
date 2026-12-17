@@ -1,4 +1,4 @@
-"""The sample crew (#1073) on the Okan field: only a project whose bundle asks for one gets it; it works the queue on
+"""The sample crew (#1073) on the Ocant field: only a project whose bundle asks for one gets it; it works the queue on
 today's clock through the ordinary domain operations (field jobs out and back, desks taking and closing, rounds
 walked), leaves about one in ten for nobody, and never touches work a real person holds."""
 
@@ -26,8 +26,8 @@ def crew_types():
 
 
 @pytest.fixture(scope="module")
-def conn(okan_db):
-    c = okan_db.conn
+def conn(ocant_db):
+    c = ocant_db.conn
     engine.load_defaults(c)
     c.commit()
     return c

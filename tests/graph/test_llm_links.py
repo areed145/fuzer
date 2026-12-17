@@ -10,7 +10,7 @@ from fuzer.core.pack import load_pack
 from fuzer.graph import llm_links, queries
 from fuzer.ops import pipeline
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 
 
 class FakeClaude:
@@ -30,7 +30,7 @@ class FakeClaude:
             mentions, events = [], []
             if "20-K-2200B" in e["text"] and "20-K-2200B" in ids:
                 mentions = [{"text": "20-K-2200B", "candidate_id": ids["20-K-2200B"], "confidence": 0.95,
-                             "note": "Okan train B second-stage compressor"}]
+                             "note": "Ocant train B second-stage compressor"}]
                 events = [{"type": "trip", "summary": "20-K-2200B tripped on high vibration",
                            "involves": [{"candidate_id": ids["20-K-2200B"], "role": "subject"},
                                         {"candidate_id": "c999", "role": "location"}],
@@ -45,8 +45,8 @@ pytestmark = pytest.mark.sequence  # (#137) the reader's cache over time: read, 
 
 
 @pytest.fixture(scope="module")
-def conn(okan_db):
-    c = okan_db.conn
+def conn(ocant_db):
+    c = ocant_db.conn
     yield c
 
 
@@ -56,7 +56,7 @@ def test_candidates_cover_ambiguous_tags_and_area_names(conn):
     keys = {k for _, k in cands}
     assert {"10-PT-2001", "20-PT-2001", "30-PT-2001", "40-PT-2001", "50-PT-2001", "20-V-2001"} <= keys
     cands = llm_links.candidates_for("20-K-2200B on GGCP tripped", PACK, reg)
-    assert ("tag", "20-K-2200B") in cands and ("area", "OKAN-20") in cands
+    assert ("tag", "20-K-2200B") in cands and ("area", "OCANT-20") in cands
 
 
 def test_dry_run_calls_nothing(conn):

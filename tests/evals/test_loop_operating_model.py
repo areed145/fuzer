@@ -1,6 +1,6 @@
-"""P8.1 (#810): an operating model exported from one database and applied in another runs the same there. Okan's
+"""P8.1 (#810): an operating model exported from one database and applied in another runs the same there. Ocant's
 model is changed away from the standard (a role's SLA and escalation, a work setting), exported as a package, and
-applied to a second copy of Okan that still runs the standard; the loop eval (P1.7) then goes the same way, step for
+applied to a second copy of Ocant that still runs the standard; the loop eval (P1.7) then goes the same way, step for
 step, on both."""
 
 import re
@@ -14,7 +14,7 @@ from fuzer.workflow import operating_model as om
 
 pytestmark = pytest.mark.sequence
 
-SECOND = "okan_om_second"
+SECOND = "ocant_om_second"
 
 
 def _steps(res: dict) -> dict:
@@ -24,14 +24,14 @@ def _steps(res: dict) -> dict:
 
 
 @pytest.fixture
-def second(okan_db, monkeypatch):
-    """Another copy of Okan, made from the same template as this module's, untouched by it: it runs the standard."""
+def second(ocant_db, monkeypatch):
+    """Another copy of Ocant, made from the same template as this module's, untouched by it: it runs the standard."""
     from fuzer.core import db, settings
 
     admin = make_conninfo(db.database_url(), dbname="postgres")
     with db.connect(autocommit=True, url=admin) as a:
         a.execute(f'drop database if exists "{SECOND}" with (force)')
-        a.execute(f'create database "{SECOND}" template "tpl_okan"')
+        a.execute(f'create database "{SECOND}" template "tpl_ocant"')
     url = make_conninfo(db.database_url(), dbname=SECOND)
     yield url
     monkeypatch.undo()
@@ -41,17 +41,17 @@ def second(okan_db, monkeypatch):
         a.execute(f'drop database if exists "{SECOND}" with (force)')
 
 
-def test_a_package_moved_between_databases_runs_the_loop_the_same(okan_db, second, tmp_path, monkeypatch):
+def test_a_package_moved_between_databases_runs_the_loop_the_same(ocant_db, second, tmp_path, monkeypatch):
     from fuzer.core import db, settings
 
-    conn = okan_db.conn
+    conn = ocant_db.conn
     engine.load_defaults(conn)
     conn.execute("update work_role set default_sla = 'PT2H', escalate_to = 'engineer' where name = 'data_steward'")
     settings.set(conn, "exceptions.join_hours", 24, by="ana", project_name=settings.project())
     conn.commit()
     assert {(d["part"], d["key"]) for d in om.deviations(conn, "standard")} == {
         ("roles", "data_steward"), ("settings", "exceptions.join_hours")}
-    out = om.export(conn, tmp_path / "okan-v2", "okan-local", 2, "Okan with a faster data steward")
+    out = om.export(conn, tmp_path / "ocant-v2", "ocant-local", 2, "Ocant with a faster data steward")
     here = loop.run(conn)
     assert not here["failed"], "\n".join(here["failed"])
 
@@ -61,8 +61,8 @@ def test_a_package_moved_between_databases_runs_the_loop_the_same(okan_db, secon
     with db.connect(url=second) as other:
         engine.load_defaults(other)
         other.commit()
-        assert len(om.deviations(other, tmp_path / "okan-v2")) == 2  # it still runs the standard
-        done = om.apply(other, tmp_path / "okan-v2", by="test")
+        assert len(om.deviations(other, tmp_path / "ocant-v2")) == 2  # it still runs the standard
+        done = om.apply(other, tmp_path / "ocant-v2", by="test")
         assert done["deviations"] == 0 and done["digest"] == out["digest"]
         assert om.applied(other)["version"] == 2
         assert other.execute("select default_sla from work_role where name = 'data_steward'").fetchone()[

@@ -11,8 +11,8 @@ from fuzer.core.pack import load_pack
 from fuzer.ops import pipeline
 from fuzer.sources import llm_pids
 
-PACK = load_pack("okan")
-SHEET = "OKAN-20-PID-005"
+PACK = load_pack("ocant")
+SHEET = "OCANT-20-PID-005"
 
 
 class FakeVision:
@@ -25,7 +25,7 @@ class FakeVision:
 
     @staticmethod
     def topology(sheet, truth):
-        """Lines, off-page ends and loops as drawn; on OKAN-20-PID-006 (train C) it misses the off-page end, so
+        """Lines, off-page ends and loops as drawn; on OCANT-20-PID-006 (train C) it misses the off-page end, so
         the inlet separator's line to train C is shown by one sheet only."""
         boxes = llm_pids.tile_boxes(*truth["size"])
 
@@ -34,7 +34,7 @@ class FakeVision:
             return {"tile": tile, "x": x - boxes[tile - 1][0], "y": y - boxes[tile - 1][1]}
 
         offpage = [{**{k: o[k] for k in ("direction", "sheet", "tag", "other", "line")}, **at(o["x"], o["y"])}
-                   for o in truth["offpage"] if sheet != "OKAN-20-PID-006"]
+                   for o in truth["offpage"] if sheet != "OCANT-20-PID-006"]
         return {"connections": [{"from": c["from"], "to": c["to"], "line": c["line"], "via": c["via"], "stream": ""}
                                 for c in truth["connections"] if c.get("to") and not c.get("offpage")],
                 "offpage": offpage, "loops": [{"members": lp["members"]} for lp in truth["loops"]],
@@ -94,9 +94,9 @@ class FakeVision:
 
 
 @pytest.fixture(scope="module")
-def setup(okan_db):
-    c = okan_db.conn
-    data = okan_db.data
+def setup(ocant_db):
+    c = ocant_db.conn
+    data = ocant_db.data
     yield c, json.loads((data / "pid_truth.json").read_text())
 
 
@@ -171,7 +171,7 @@ def test_drawing_endpoint_places_readings(setup, read):
     assert d["connections"] and all(c["from_id"] and c["to_id"] for c in d["connections"])
     # train B's line from the inlet separator: both sheets show it, and the viewer can open the other sheet
     [end] = d["offpage"]
-    assert end["status"] == "confirmed" and end["sheet"] == "OKAN-20-PID-003" and end["sheet_id"]
+    assert end["status"] == "confirmed" and end["sheet"] == "OCANT-20-PID-003" and end["sheet_id"]
     placed = next(o for o in truth[SHEET]["offpage"] if o["sheet"] == end["sheet"])
     assert abs(end["x"] - placed["x"]) <= 1 and abs(end["y"] - placed["y"]) <= 1  # the connector, to tap on the sheet
     assert d["loops"] and all(len(lp["members"]) >= 2 for lp in d["loops"])
@@ -185,11 +185,11 @@ def test_drawing_endpoint_places_readings(setup, read):
 def test_a_reading_that_names_another_sheet_opens_it():
     from fuzer.graph.queries.documents import _sheet_links
 
-    marks = [{"text": "TO OKAN-20-PID-004", "status": "not_a_tag", "x": 1, "y": 2},
-             {"text": "OKAN 20 PID 003", "status": "not_a_tag"},  # this sheet's own number isn't a link
+    marks = [{"text": "TO OCANT-20-PID-004", "status": "not_a_tag", "x": 1, "y": 2},
+             {"text": "OCANT 20 PID 003", "status": "not_a_tag"},  # this sheet's own number isn't a link
              {"text": "20-V-2001", "status": "linked", "id": "fz-tag-1"}]
-    _sheet_links(marks, {"OKAN-20-PID-004": "fz-doc-4", "OKAN-20-PID-003": "fz-doc-3"}, "OKAN-20-PID-003")
-    assert marks[0]["sheet_id"] == "fz-doc-4" and marks[0]["sheet"] == "OKAN-20-PID-004"
+    _sheet_links(marks, {"OCANT-20-PID-004": "fz-doc-4", "OCANT-20-PID-003": "fz-doc-3"}, "OCANT-20-PID-003")
+    assert marks[0]["sheet_id"] == "fz-doc-4" and marks[0]["sheet"] == "OCANT-20-PID-004"
     assert "sheet_id" not in marks[1] and "sheet_id" not in marks[2]
 
 
@@ -251,7 +251,7 @@ def test_lines_cross_sheets_where_both_drawings_agree(setup, read):
     assert ("20-V-2001", "20-V-2101C") not in pipes
     q = conn.execute("select payload from review_item where kind = 'pid_connection' and status = 'open'").fetchall()
     assert [(r["payload"]["from"], r["payload"]["to"]) for r in q] == [("20-V-2001", "20-V-2101C")]
-    # loops are kept with the reading; Okan's controllers and control valves aren't in the register
+    # loops are kept with the reading; Ocant's controllers and control valves aren't in the register
     loops = conn.execute("select result->'loops' as l from llm_extraction where source_key = %s", (SHEET,)).fetchone()
     assert loops["l"] and all(len(lp["members"]) >= 2 for lp in loops["l"])
 
@@ -283,7 +283,7 @@ def test_benchmark_scores_each_element_and_level(setup, read):
     assert llm_pids.gate(worse, s) == ["loops recall fell from 1.0 to 0.9"]
 
 
-def test_tables_and_notes_are_read_and_checked(setup, read, okan_db):
+def test_tables_and_notes_are_read_and_checked(setup, read, ocant_db):
     """The alarm and trip tables land as design limits on each instrument's point, checked against the DCS and AF:
     an alarm an MOC moved without the drawing following, or never configured, is found (#475). Design ratings
     land as measurements, notes are kept with the tags they name, and the viewer gets all three."""
@@ -295,7 +295,7 @@ def test_tables_and_notes_are_read_and_checked(setup, read, okan_db):
     # the drawing's limits never count: the alarms that count still come from the DCS and AF
     assert not conn.execute("select 1 from point_limit where basis = 'design' and source <> 'pid'").fetchone()
     found = {i["point"] for i in limits.issues(conn, None) if i["fault"] == "drawing"}
-    planted = json.loads((okan_db.data / "answer_keys" / "limits.json").read_text())
+    planted = json.loads((ocant_db.data / "answer_keys" / "limits.json").read_text())
     moved = {t["point"] for t in planted if t["fault"] in ("disagree", "missing") and t["point"]}
     assert found and found & moved
     m = conn.execute("select quantity, value, unit, method from measurement m join entity_label l using (fuzer_id) "
@@ -317,7 +317,7 @@ def test_pfds_are_read_with_their_trains_and_streams(setup, read):
     """A PFD's typical-of-3 items expand to each train's tag, its streams become piping marked with the stream
     number, and the heat and material balance lands as each stream's design case on the item it leaves (#475)."""
     conn, truth = setup
-    r = conn.execute("select result from llm_extraction where source_key = 'OKAN-20-PFD-002'").fetchone()["result"]
+    r = conn.execute("select result from llm_extraction where source_key = 'OCANT-20-PFD-002'").fetchone()["result"]
     assert {"20-K-2100A", "20-K-2100B", "20-K-2100C"} <= {m["key"] for m in r["mentions"]}
     assert {("20-V-2001", "20-V-2101C"), ("20-K-2100B", "20-E-2150B")} <= {(c["from"], c["to"]) for c in r["connections"]}
     assert not {("20-K-2100A", "20-E-2150B")} & {(c["from"], c["to"]) for c in r["connections"]}  # trains stay apart
@@ -327,7 +327,7 @@ def test_pfds_are_read_with_their_trains_and_streams(setup, read):
     rows = conn.execute(
         """select m.quantity, m.value, m.unit, m.location from measurement m join entity_label l using (fuzer_id)
            where l.label = '20-K-2100B' and m.method = 'pfd_design' order by quantity""").fetchall()
-    st4 = next(s for s in truth["OKAN-20-PFD-002"]["streams"] if s["from"] == "20-K-2100A/B/C")
+    st4 = next(s for s in truth["OCANT-20-PFD-002"]["streams"] if s["from"] == "20-K-2100A/B/C")
     assert {r["quantity"] for r in rows} == {"design_case_pressure", "design_case_temperature", "design_case_flow"}
     assert all(r["location"] == f"stream {st4['n']}" for r in rows)
     flow = next(r for r in rows if r["quantity"] == "design_case_flow")

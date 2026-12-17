@@ -1,4 +1,4 @@
-"""CO2 corrosion screening (#368): Okan's production lines carry the same water at much the same temperature, so the
+"""CO2 corrosion screening (#368): Ocant's production lines carry the same water at much the same temperature, so the
 model predicts them alike; J03's wet flowline measures far more of its prediction than its peers and is out of
 step. The prediction is a stated screening model, never a verdict."""
 
@@ -7,12 +7,12 @@ import json
 from fuzer.analysis import co2_corrosion
 
 
-def test_the_wet_flowline_corrodes_out_of_step_with_its_prediction(okan_db):
-    conn = okan_db.conn
+def test_the_wet_flowline_corrodes_out_of_step_with_its_prediction(ocant_db):
+    conn = ocant_db.conn
     out = co2_corrosion.screen(conn)
     assert out["summary"]["lines"] >= 10 and out["summary"]["compared"] >= 10
     top = out["lines"][0]
-    key = json.loads((okan_db.data / "answer_keys" / "co2_corrosion.json").read_text())
+    key = json.loads((ocant_db.data / "answer_keys" / "co2_corrosion.json").read_text())
     assert top["flag"] == "out_of_step" and top["line"] == key["out_of_step"]
     assert out["summary"]["flagged"] == [top["line"]]
     # its water is its peers' water: the line, not the chemistry, is what differs
@@ -28,8 +28,8 @@ def test_the_wet_flowline_corrodes_out_of_step_with_its_prediction(okan_db):
     conn.rollback()
 
 
-def test_no_water_chemistry_means_no_prediction(okan_db):
-    out = co2_corrosion.screen(okan_db.conn, until="2023-06-01")
+def test_no_water_chemistry_means_no_prediction(ocant_db):
+    out = co2_corrosion.screen(ocant_db.conn, until="2023-06-01")
     assert out["verdict"] == "no_water_chemistry" and out["lines"] == []
 
 

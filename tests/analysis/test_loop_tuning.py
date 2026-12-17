@@ -33,9 +33,9 @@ def test_a_fit_recovers_a_known_model_and_simc_gives_a_range():
         lt.fit_step(t, np.full_like(t, 50.0), pv, 60)
 
 
-def test_each_step_test_recovers_its_known_model(okan_db):
-    conn = okan_db.conn
-    key = json.loads((okan_db.data / "answer_keys" / "step_tests.json").read_text())
+def test_each_step_test_recovers_its_known_model(ocant_db):
+    conn = ocant_db.conn
+    key = json.loads((ocant_db.data / "answer_keys" / "step_tests.json").read_text())
     for test, truth in key.items():
         got = lt.tuning(conn, test)
         m = got["model"]
@@ -52,8 +52,8 @@ def test_each_step_test_recovers_its_known_model(okan_db):
     assert lo < hi and fic["model"]["gain_pct_per_pct"] == pytest.approx(5.2 * 100 / 600, rel=GAIN_TOL)
 
 
-def test_the_retune_is_compared_before_and_after(okan_db):
-    conn = okan_db.conn
+def test_the_retune_is_compared_before_and_after(ocant_db):
+    conn = ocant_db.conn
     fic = lt.tuning(conn, "ST-2025-001")
     assert [c["kc"] for c in fic["changed_since"]] == [0.3]
     ba = fic["before_after"]
@@ -87,13 +87,13 @@ def test_no_tool_can_write_to_a_controller():
     assert '"Method": "GET"' in inspect.getsource(pi_web_api.Client.batch)  # the batch only carries reads
 
 
-def test_the_tool_and_chart_carry_the_fit_and_its_boundary(okan_db):
+def test_the_tool_and_chart_carry_the_fit_and_its_boundary(ocant_db):
     from fuzer.agents.capabilities import operations
     from fuzer.plots import general
 
     got = operations.loop_tuning("ST-2025-002")
     assert got["loop"] == "10-PIC-2001" and got["suggested"]["action"] == "direct"  # opening the valve lowers pressure
     assert "management of change" in got["boundary"] and "error" in operations.loop_tuning("10-LIC-2002")
-    fig = general.step_fit(okan_db.conn, "ST-2025-002")
+    fig = general.step_fit(ocant_db.conn, "ST-2025-002")
     assert [d["name"] for d in fig.data] == ["value (every second)", "fitted model", "controller output (%)"]
     assert fig.summary["fit_quality"]["r2"] >= 0.9 and fig.summary["window"]["sample_s"] == 1

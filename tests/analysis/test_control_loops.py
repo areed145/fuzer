@@ -1,4 +1,4 @@
-"""Control loops (#355): Okan's loop list lands each loop as one entity owning its PV, SP, OP and mode points, and
+"""Control loops (#355): Ocant's loop list lands each loop as one entity owning its PV, SP, OP and mode points, and
 the planted faults read on them: the test separator's sticky level valve, the export flow controller out of valve,
 and the lift gas header's pressure controller left in manual. The loops are synthetic and say so."""
 
@@ -7,9 +7,9 @@ import json
 from fuzer.analysis import control_loops as cl
 
 
-def test_a_loops_points_resolve_as_one_entity(okan_db):
-    conn = okan_db.conn
-    key = json.loads((okan_db.data / "answer_keys" / "control_loops.json").read_text())
+def test_a_loops_points_resolve_as_one_entity(ocant_db):
+    conn = ocant_db.conn
+    key = json.loads((ocant_db.data / "answer_keys" / "control_loops.json").read_text())
     all_loops = cl.loops(conn)
     assert {x["loop"] for x in all_loops} == set(key)
     lic = cl.loop(conn, "10-lic-2003")
@@ -18,8 +18,8 @@ def test_a_loops_points_resolve_as_one_entity(okan_db):
     assert cl.loop(conn, "20-PIC-3003")["points"]["mode"] == "OK_GGCP:20-PIC-3003.MODE"
 
 
-def test_the_planted_faults_read_on_the_loop_points(okan_db):
-    conn = okan_db.conn
+def test_the_planted_faults_read_on_the_loop_points(ocant_db):
+    conn = ocant_db.conn
     stuck = cl.series(conn, "10-LIC-2003", days=1, until="2025-02-13T00:00")
     assert stuck["synthetic"] and len(stuck["times"]) > 250
     assert max(stuck["op"]) - min(stuck["op"]) > 8  # the output ramps across the stick band
@@ -34,8 +34,8 @@ def test_the_planted_faults_read_on_the_loop_points(okan_db):
     assert max(ok["op"]) < 99
 
 
-def test_each_planted_fault_ranks_at_the_top_of_the_worklist(okan_db):
-    conn = okan_db.conn
+def test_each_planted_fault_ranks_at_the_top_of_the_worklist(ocant_db):
+    conn = ocant_db.conn
     feb = cl.health(conn, days=5, until="2025-02-15T00:00")
     assert feb["loops"][0]["loop"] == "10-LIC-2003" and "oscillating" in feb["loops"][0]["flags"]
     assert feb["summary"]["flagged"] == ["10-LIC-2003"] and feb["synthetic"]
@@ -50,10 +50,10 @@ def test_each_planted_fault_ranks_at_the_top_of_the_worklist(okan_db):
     assert fig.summary["verdict"] == "flagged" and fig.data[0]["y"][-1] == dec["loops"][0]["loop"]  # worst on top
 
 
-def test_a_loops_settings_are_dated_and_read_as_of_a_date(okan_db):
+def test_a_loops_settings_are_dated_and_read_as_of_a_date(ocant_db):
     """#358: the DCS configuration export lands each change of a loop's PID settings as dated values: the night
     shift's halved gain on the sticking level loop, then the gain put back once the valve was repaired."""
-    conn = okan_db.conn
+    conn = ocant_db.conn
     lic = cl.settings(conn, "10-LIC-2003")
     assert [h["kc"] for h in lic["history"]] == [2.0, 1.0, 2.0] and lic["in_force"]["kc"] == 2.0
     assert cl.settings(conn, "10-LIC-2003", at="2025-02-14T00:00")["in_force"]["kc"] == 1.0  # detuned, still cycling
@@ -67,15 +67,15 @@ def test_a_loops_settings_are_dated_and_read_as_of_a_date(okan_db):
     assert (fic["op_from"], fic["op_to"], fic["sample_s"]) == (72.0, 77.0, 1.0) and fic["step_at"] == "2025-06-10T10:02:00"
 
 
-def test_a_high_rate_read_shows_a_fast_step_and_is_bounded(okan_db):
+def test_a_high_rate_read_shows_a_fast_step_and_is_bounded(ocant_db):
     """#358: a step test is read every second, fast enough to see the export flow answer the output within seconds,
     which the 5-minute grid can't; a read past the bounds is refused rather than pulling a history."""
     import pytest
 
     from fuzer.analysis.calcs import CalcError
 
-    conn = okan_db.conn
-    key = json.loads((okan_db.data / "answer_keys" / "step_tests.json").read_text())["ST-2025-001"]
+    conn = ocant_db.conn
+    key = json.loads((ocant_db.data / "answer_keys" / "step_tests.json").read_text())["ST-2025-001"]
     got = cl.high_rate(conn, "10-FIC-1001", "2025-06-10T10:01:00", "2025-06-10T10:04:00", 1)
     assert got["synthetic"] and got["step_s"] == 1 and len(got["times"]) == 181 and got["times"][0] == "2025-06-10T10:01:00"
     assert set(got["mode"]) == {0.0} and got["op"][0] == 72.0 and got["op"][-1] == 77.0

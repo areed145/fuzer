@@ -1,4 +1,4 @@
-"""P3.12a (#1179): the inspection source pack brings work. On Okan, OK-PL-005's wall loss leaves it under five years
+"""P3.12a (#1179): the inspection source pack brings work. On Ocant, OK-PL-005's wall loss leaves it under five years
 to retirement, and four vessels' condition inspection plans are past their next date at the end of 2025. Each is
 work for the engineer until a later survey or plan date takes the finding away."""
 
@@ -9,7 +9,7 @@ from fuzer.core.pack import load_pack
 from fuzer.ops import integrity
 from fuzer.sources import packs
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 OVERDUE = {"20-V-2001", "20-V-2002", "30-V-2001", "40-V-2001"}
 
 
@@ -23,8 +23,8 @@ def test_the_inspection_pack_brings_its_detector_and_work_type():
 
 
 @pytest.mark.integration
-def test_an_item_running_out_of_wall_or_overdue_is_work_until_it_is_not(okan_db):
-    conn = okan_db.conn
+def test_an_item_running_out_of_wall_or_overdue_is_work_until_it_is_not(ocant_db):
+    conn = ocant_db.conn
     try:
         out = integrity.watch_inspections(conn, now="2025-12-30")
         got = {r["item"]: r for r in out["raised"]}

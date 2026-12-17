@@ -15,9 +15,9 @@ from fuzer.sources import catalog, connections, ingest, mappings
 
 
 @pytest.fixture
-def data(okan_data):
+def data(ocant_data):
     d = Path(tempfile.mkdtemp(prefix="fzcat"))
-    shutil.copytree(okan_data, d, dirs_exist_ok=True)
+    shutil.copytree(ocant_data, d, dirs_exist_ok=True)
     return d
 
 

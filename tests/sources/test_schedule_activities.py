@@ -47,10 +47,10 @@ links:
 
 
 @pytest.fixture(scope="module")
-def plant(okan_db):
+def plant(ocant_db):
     data = Path(tempfile.mkdtemp(prefix="fzsched"))
-    shutil.copytree(okan_db.data, data, dirs_exist_ok=True)
-    rows, _ = schedules.rows(okan_db.data)
+    shutil.copytree(ocant_db.data, data, dirs_exist_ok=True)
+    rows, _ = schedules.rows(ocant_db.data)
     rows = list({r["activity_id"]: r for r in rows}.values())  # its planted duplicate key would hold the load (#227)
     with (data / "project_schedules.csv").open("w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
@@ -61,7 +61,7 @@ def plant(okan_db):
     from fuzer import api
 
     with TestClient(api.app) as client:
-        yield okan_db.conn, client
+        yield ocant_db.conn, client
     mp.undo()
 
 
@@ -72,7 +72,7 @@ def test_activities_join_the_graph(plant):
     r = client.post("/sources/project_schedules/load", json={"yaml": ACTIVITIES, "by": "ana"})
     assert r.status_code == 200, r.text
     assert r.json()["loaded"] == ["project_schedules"], r.json()
-    pipeline.rebuild(conn, load_pack("okan"))
+    pipeline.rebuild(conn, load_pack("ocant"))
 
     kinds = {r["kind"]: r["n"] for r in conn.execute(
         "select kind, count(*) as n from entity where retired_at is null and merged_into is null group by kind")}
@@ -101,7 +101,7 @@ def test_the_turnaround_s_curve_from_the_loaded_schedule(plant):
     conn.execute("""update source_system s set date_format = '%d/%m/%Y' from source_dataset d
                     where d.system_id = s.id and d.name = 'project_schedules'""")
     ingest.ingest(conn, os.environ["FUZER_DATA_DIR"], exports=["project_schedules"], full=True)  # read again, same file
-    pipeline.rebuild(conn, load_pack("okan"))
+    pipeline.rebuild(conn, load_pack("ocant"))
     conn.execute("update source_dataset set fingerprint = null where name = 'project_schedules'")  # a later load reads it
     conn.commit()
     fig = client.get("/analytics/figures/turnaround-progress", params={"revision": "OK-TAR-2026"})
@@ -129,11 +129,11 @@ def test_the_planning_system_s_schedules_land_on_the_integrated_plan(plant):
     conn.execute("""update source_system s set date_format = '%d/%m/%Y' from source_dataset d
                     where d.system_id = s.id and d.name = 'project_schedules'""")
     ingest.ingest(conn, os.environ["FUZER_DATA_DIR"], exports=["project_schedules"], full=True)
-    pipeline.rebuild(conn, load_pack("okan"))
+    pipeline.rebuild(conn, load_pack("ocant"))
     conn.execute("update source_dataset set fingerprint = null where name = 'project_schedules'")
     conn.commit()  # kept past this test's rollback: a later load here reads the table again
     plan.sync_work_orders(conn)
-    template = Path(__file__).resolve().parents[2] / "fakeplant" / "bundles" / "okan" / "schedules" / "OK-TAR-2026.yaml"
+    template = Path(__file__).resolve().parents[2] / "fakeplant" / "bundles" / "ocant" / "schedules" / "OK-TAR-2026.yaml"
     import yaml
     schedule.import_template(conn, yaml.safe_load(template.read_text()), "tests")
     out = schedule.sync_activities(conn)

@@ -8,8 +8,8 @@ from fuzer.ops import timeline
 
 
 @pytest.fixture(scope="module")
-def okan(okan_db):
-    return okan_db.conn
+def ocant(ocant_db):
+    return ocant_db.conn
 
 
 def _trip(conn):
@@ -31,14 +31,14 @@ def _shift(iso, hours):
     return (datetime.fromisoformat(iso) + timedelta(hours=hours)).isoformat(timespec="minutes")
 
 
-def test_a_compressor_trip_shows_in_its_lanes(okan):
-    trip = _trip(okan)
-    assert trip, "Okan has a timed compressor downtime"
+def test_a_compressor_trip_shows_in_its_lanes(ocant):
+    trip = _trip(ocant)
+    assert trip, "Ocant has a timed compressor downtime"
     from fuzer.analysis import trips
 
-    case = raise_exception(okan, trips.TYPE, "TIMELINE-TRIP", "Compressor trip", "test", refs=[trip["unit"]],
+    case = raise_exception(ocant, trips.TYPE, "TIMELINE-TRIP", "Compressor trip", "test", refs=[trip["unit"]],
                            finding=Finding("test", "deterministic", start=trip["start"]))
-    out = timeline.lanes(okan, trip["unit"], _shift(trip["start"], -24), _shift(trip["start"], 24))
+    out = timeline.lanes(ocant, trip["unit"], _shift(trip["start"], -24), _shift(trip["start"], 24))
     lanes = {lane["key"]: lane["events"] for lane in out["lanes"]}
     assert [lane["key"] for lane in out["lanes"]] == ["alarms", "log", "cases", "maintenance", "downtime"]
     assert trip["id"] in [e["id"] for e in lanes["downtime"]]
@@ -48,38 +48,38 @@ def test_a_compressor_trip_shows_in_its_lanes(okan):
         assert [e["start"] for e in events] == sorted(e["start"] for e in events)
         for e in events:
             assert e["kind"] and e["start"] and (e["id"] or e.get("item_id"))
-    okan.rollback()
+    ocant.rollback()
 
 
-def test_records_outside_the_window_are_left_out(okan):
-    trip = _trip(okan)
-    out = timeline.lanes(okan, trip["unit"], _shift(trip["start"], -96), _shift(trip["start"], -72))
+def test_records_outside_the_window_are_left_out(ocant):
+    trip = _trip(ocant)
+    out = timeline.lanes(ocant, trip["unit"], _shift(trip["start"], -96), _shift(trip["start"], -72))
     assert trip["id"] not in [e["id"] for lane in out["lanes"] for e in lane["events"]]
 
 
-def test_an_instrument_reads_on_its_equipment(okan):
-    trip = _trip(okan)
-    instrument = okan.execute("select src from edge where rel = 'part_of' and dst = %s order by 1 limit 1",
+def test_an_instrument_reads_on_its_equipment(ocant):
+    trip = _trip(ocant)
+    instrument = ocant.execute("select src from edge where rel = 'part_of' and dst = %s order by 1 limit 1",
                               (trip["unit"],)).fetchone()["src"]
-    out = timeline.lanes(okan, instrument, _shift(trip["start"], -24), _shift(trip["start"], 24))
+    out = timeline.lanes(ocant, instrument, _shift(trip["start"], -24), _shift(trip["start"], 24))
     assert out["unit"] == trip["unit"]
 
 
-def test_unknown_entity_and_a_backwards_window(okan):
-    assert timeline.lanes(okan, "fz-nope", "2025-01-01", "2025-01-02") == {"error": "unknown entity"}
-    trip = _trip(okan)
-    assert "error" in timeline.lanes(okan, trip["unit"], "2025-01-02", "2025-01-01")
+def test_unknown_entity_and_a_backwards_window(ocant):
+    assert timeline.lanes(ocant, "fz-nope", "2025-01-01", "2025-01-02") == {"error": "unknown entity"}
+    trip = _trip(ocant)
+    assert "error" in timeline.lanes(ocant, trip["unit"], "2025-01-02", "2025-01-01")
 
 
-def test_the_api_takes_the_widest_trend_window(okan):
+def test_the_api_takes_the_widest_trend_window(ocant):
     """The lanes sit under a trend, which can span 30 days each side: 60 days is answered, more is refused."""
     from fastapi import HTTPException
 
     from fuzer.api import entities
 
-    trip = _trip(okan)
-    out = entities.entity_timeline(trip["unit"], _shift(trip["start"], -720), _shift(trip["start"], 720), conn=okan)
+    trip = _trip(ocant)
+    out = entities.entity_timeline(trip["unit"], _shift(trip["start"], -720), _shift(trip["start"], 720), conn=ocant)
     assert out["lanes"] is not None and "error" not in out
     with pytest.raises(HTTPException) as refused:
-        entities.entity_timeline(trip["unit"], _shift(trip["start"], -720), _shift(trip["start"], 744), conn=okan)
+        entities.entity_timeline(trip["unit"], _shift(trip["start"], -720), _shift(trip["start"], 744), conn=ocant)
     assert refused.value.status_code == 400 and "60 days" in refused.value.detail

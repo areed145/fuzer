@@ -25,8 +25,8 @@ mentions:
 
 
 @pytest.fixture(scope="module")
-def conn(okan_db):
-    return okan_db.conn
+def conn(ocant_db):
+    return ocant_db.conn
 
 
 def test_builtin_covers_what_the_register_holds(conn):
@@ -139,10 +139,10 @@ def test_check_mapping_warnings(conn):
     assert len(w) == len(set(w))
 
 
-def test_api_edits_with_who_and_why(okan_db, monkeypatch):
+def test_api_edits_with_who_and_why(ocant_db, monkeypatch):
     from fastapi.testclient import TestClient
 
-    monkeypatch.setenv("FUZER_DATABASE_URL", okan_db.url)
+    monkeypatch.setenv("FUZER_DATABASE_URL", ocant_db.url)
     from fuzer import api
 
     with TestClient(api.app) as c:

@@ -1,6 +1,6 @@
 """P6.5: the register learns from stewards. Values a source writes that name nothing are answered by people as aliases;
 ten like answers make one proposed rule, with the values it would answer; accepting it answers the rest, and the next
-rebuild resolves them, counted in the source's link coverage. Proved on Okan (a legacy permit system's prefix) and on
+rebuild resolves them, counted in the source's link coverage. Proved on Ocant (a legacy permit system's prefix) and on
 Kestrel (another's suffix), with nothing about either written in the code."""
 
 import pytest
@@ -56,8 +56,8 @@ def _learn(conn, affix: tuple[str, str]) -> dict:
     return out["rule"]
 
 
-def test_ten_like_answers_teach_a_rule_that_answers_the_rest_on_okan(okan_db):
-    conn = okan_db.conn
+def test_ten_like_answers_teach_a_rule_that_answers_the_rest_on_ocant(ocant_db):
+    conn = ocant_db.conn
     rule = _learn(conn, ("eq", ""))
     [listed] = learned.listing(conn)
     assert listed["status"] == "accepted" and listed["answers"] > 0 and "SAP equipment key with 'EQ' before" in listed["rule"]

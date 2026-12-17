@@ -8,7 +8,7 @@ from pathlib import Path
 import dagster as dg
 import pytest
 
-from fakeplant import okan
+from fakeplant import ocant
 from fuzer.core import db
 from fuzer.ops import jobs
 
@@ -20,12 +20,12 @@ def fuzer():
     os.environ.pop("FUZER_DATABASE_URL", None)
     os.environ.setdefault("FUZER_PGDATA", tempfile.mkdtemp(prefix="fzpg"))
     data = Path(tempfile.mkdtemp(prefix="fzdata"))
-    okan.generate(data)
+    ocant.generate(data)
     with db.connect() as c:
         db.reset(c)
         from fuzer.core import projects
 
-        projects.save(c, "okan", {"pack": "okan"}, "tests")
+        projects.save(c, "ocant", {"pack": "ocant"}, "tests")
     return jobs.Fuzer(data_dir=str(data), database_url=db.database_url())
 
 
@@ -95,7 +95,7 @@ def test_sensor_runs_only_changed_exports(fuzer):
     assert isinstance(jobs.new_exports(ctx), dg.SkipReason)  # nothing changed
 
     logs = Path(fuzer.data_dir) / "oplogs.csv"
-    logs.write_text(logs.read_text() + "LOG-2025-01-01-99999,2025-01-01T06:00:00,OKAN,OIM,Train A restarted.\n")
+    logs.write_text(logs.read_text() + "LOG-2025-01-01-99999,2025-01-01T06:00:00,OCANT,OIM,Train A restarted.\n")
     ctx = dg.build_sensor_context(cursor=first.cursor, resources={"fuzer": fuzer})
     third = jobs.new_exports(ctx)
     assert {k.path[-1] for k in third.run_requests[0].asset_selection} == {"oplogs", "register"}
@@ -114,7 +114,7 @@ def test_check_flags_tag_missing_from_sap(fuzer):
     import json
     af = Path(fuzer.data_dir) / "pi_af.json"
     elements = json.loads(af.read_text())
-    elements.append({"path": "OKAN\\Area 20\\20-P-1099A", "template": "Centrifugal Pump", "attributes": []})
+    elements.append({"path": "OCANT\\Area 20\\20-P-1099A", "template": "Centrifugal Pump", "attributes": []})
     af.write_text(json.dumps(elements))
     result = dg.materialize([*jobs.SOURCES, jobs.register, jobs.tags_missing_from_sap], resources={"fuzer": fuzer},
                             selection=["pi_af", "register"])
@@ -192,7 +192,7 @@ def test_minute_schedules_start_a_run_only_when_something_is_due(fuzer):
     with fuzer.connect() as conn:
         conn.execute("delete from work_notify_cursor")
         conn.commit()
-    assert _requested(fuzer, "work_notify") == ["okan"]  # the first scan sets where notifying starts
+    assert _requested(fuzer, "work_notify") == ["ocant"]  # the first scan sets where notifying starts
     with fuzer.connect() as conn:
         notify.scan(conn)
         assert not notify.pending(conn)
@@ -201,7 +201,7 @@ def test_minute_schedules_start_a_run_only_when_something_is_due(fuzer):
         conn.execute("insert into work_notification (key, person, kind, text, link, channel, delivery) "
                      "values ('t:1', 'ana', 'assigned', 'Yours.', '#/work', 'email', 'queued')")
         conn.commit()
-    assert _requested(fuzer, "work_notify") == ["okan"]  # a message is waiting to be sent
+    assert _requested(fuzer, "work_notify") == ["ocant"]  # a message is waiting to be sent
     with fuzer.connect() as conn:
         conn.execute("delete from work_notification where key = 't:1'")
         conn.commit()
@@ -211,7 +211,7 @@ def test_minute_schedules_start_a_run_only_when_something_is_due(fuzer):
         conn.execute("insert into writeback (system, kind, idem_key, state, drafted_by, due_at) "
                      "values ('sap', 'notification', 't:1', 'approved', 'tests', now() - interval '1 minute')")
         conn.commit()
-    assert _requested(fuzer, "writeback_run") == ["okan"]
+    assert _requested(fuzer, "writeback_run") == ["ocant"]
     with fuzer.connect() as conn:
         conn.execute("delete from writeback where idem_key = 't:1'")
         conn.commit()
@@ -220,15 +220,15 @@ def test_minute_schedules_start_a_run_only_when_something_is_due(fuzer):
     with fuzer.connect() as conn:
         conn.execute("insert into study (kind, params, created_by) values ('correlate', '{}', 'tests')")
         conn.commit()
-    assert _requested(fuzer, "studies_job") == ["okan"]
+    assert _requested(fuzer, "studies_job") == ["ocant"]
     with fuzer.connect() as conn:
         conn.execute("delete from study where created_by = 'tests'")
         conn.commit()
-    assert _requested(fuzer, "work_tick") == ["okan"]  # jobs without a check run every tick
+    assert _requested(fuzer, "work_tick") == ["ocant"]  # jobs without a check run every tick
 
 
 def test_a_failed_due_check_starts_the_run(fuzer):
     def broken(conn):
         raise RuntimeError("no such table")
 
-    assert jobs.has_work(fuzer, "okan", broken)
+    assert jobs.has_work(fuzer, "ocant", broken)

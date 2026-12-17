@@ -38,9 +38,9 @@ def test_harrier_outages_know_the_contracts_and_delivery_points_they_hit(c):
     assert {h["contract"] for h in tank["hits"]} == {"HR-TML-201"} and tank["hits"][0]["point"] == "F1-FT-6010"
 
 
-def test_okan_and_kestrel_load_no_contracts_and_their_outages_hit_no_one(okan_db, kestrel_db):
+def test_ocant_and_kestrel_load_no_contracts_and_their_outages_hit_no_one(ocant_db, kestrel_db):
     """P5.22: the register is an optional source; a site that exports none has outages that hit no customer."""
-    for conn in (okan_db.conn, kestrel_db):
+    for conn in (ocant_db.conn, kestrel_db):
         pipeline.sync_plan(conn)
         got = outages.outages(conn)
         conn.rollback()

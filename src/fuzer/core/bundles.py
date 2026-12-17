@@ -118,6 +118,9 @@ def read(path: Path) -> dict:
     roster = _roster(manifest, root, m.get("roster"))
     schedules = _schedules(manifest, root, m.get("schedules"))
     model = _operating_model(manifest, m.get("operating_model"))
+    renamed_from = m.get("renamed_from")
+    if renamed_from is not None and (not isinstance(renamed_from, str) or not NAME.fullmatch(renamed_from)):
+        raise BundleError(f"{manifest}: renamed_from must be the project's earlier name (got {renamed_from!r})")
     not_applicable = _not_applicable(manifest, m.get("packs_not_applicable"))
     digest = hashlib.sha256(json.dumps({"manifest": m, "pack": raw_pack, "source_packs": raw_packs, "roster": roster,
                                         "schedules": schedules},
@@ -127,7 +130,7 @@ def read(path: Path) -> dict:
                       "description": m.get("description") or "", "source_packs": source_packs,
                       "roster": roster, "schedules": schedules, "operating_model": model,
                       "packs_not_applicable": not_applicable}}
-    return {"name": name, "config": cfg, "pack": pack, "root": str(root)}
+    return {"name": name, "config": cfg, "pack": pack, "root": str(root), "renamed_from": renamed_from}
 
 
 def _yaml(manifest: Path, path: Path, what: str):

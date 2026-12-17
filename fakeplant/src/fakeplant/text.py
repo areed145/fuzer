@@ -47,7 +47,7 @@ def styled(text: str, style: str) -> str:
 
 
 def _short_tag(floc: str) -> str:
-    """How an operator types an item: OKAN-20-K2200B -> K2200B."""
+    """How an operator types an item: OCANT-20-K2200B -> K2200B."""
     return floc.rsplit("-", 1)[-1]
 
 

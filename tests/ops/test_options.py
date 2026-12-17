@@ -1,4 +1,4 @@
-"""Options with consequences on a case (P5.20, #1251), on Okan: a gas lift compressor trips and four wells drop out.
+"""Options with consequences on a case (P5.20, #1251), on Ocant: a gas lift compressor trips and four wells drop out.
 Each option says when it is done, the production deferred until then in bbl and $, the risk of waiting, readiness and
 clashes; one is recommended with the factor that decided it; one call carries it out and the choice, the
 recommendation and the reason stay on the case and are counted per work type."""
@@ -14,12 +14,12 @@ WELLS = ["OK-J01-01", "OK-J01-02", "OK-J01-03", "OK-J01-04"]
 
 
 @pytest.fixture(scope="module")
-def conn(okan_db):
+def conn(ocant_db):
     from fuzer.analysis import trips  # noqa: F401  declares machine_trip
     from fuzer.core import work
     from fuzer.workflow import engine
 
-    c = okan_db.conn
+    c = ocant_db.conn
     engine.load_defaults(c)
     work.add_person(c, "sam", ["operator"], "test")
     work.add_person(c, "riley", ["ops_lead", "engineer"], "test")
@@ -99,7 +99,7 @@ def test_a_condition_costing_nothing_rides_along_with_the_visit(conn):
 
 
 def test_a_visit_rides_along_only_on_the_same_equipment_not_anywhere_in_the_area(conn):
-    """#1358: every field report in Okan's compression area (half its tags) was offered the one gas turbine PM there.
+    """#1358: every field report in Ocant's compression area (half its tags) was offered the one gas turbine PM there.
     A visit is offered on the asset itself or what it is part of (a temperature on its exchanger), not elsewhere in
     the area."""
     from fuzer.core import exceptions as port
@@ -514,7 +514,7 @@ def test_options_never_recommend_shelve(conn, report_type):
     assert options.recommend(blocked, None, 5000)[0] == "escalate"
     no_basis = [_opt("dispatch", 0, 4, None), _opt("shelve", 0, 700, None), _opt("escalate", 0, 28, None)]
     assert options.recommend(no_basis, None, 5000)[0] == "dispatch"
-    # on Okan: a tidy-up with no limit or leak in it still offers a shelf, and never recommends it
+    # on Ocant: a tidy-up with no limit or leak in it still offers a shelf, and never recommends it
     tidy = raise_report(conn, "guard", f"Loose coupling guard at the wellhead of {WELLS[2]}", [f"well:{WELLS[2]}"])
     out = options.for_exception(conn, tidy["id"])
     assert by_key(out)["shelve"]["available"] is True and out["recommended"] != "shelve", out["reason"]

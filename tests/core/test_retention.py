@@ -6,8 +6,8 @@ from datetime import UTC, datetime, timedelta
 from fuzer.core import retention, settings
 
 
-def test_defaults_keep_the_audit_and_drop_only_ended_sessions(okan_db):
-    conn = okan_db.conn
+def test_defaults_keep_the_audit_and_drop_only_ended_sessions(ocant_db):
+    conn = ocant_db.conn
     assert settings.get(conn, "audit.retention_days") == 0 and settings.get(conn, "assistant.retention_days") == 0
     conn.execute("insert into access_account (id, tenant_id, object_id, display_name) values ('ret-test', 't', 'ret-test', "
                  "'Retention test') "
@@ -27,8 +27,8 @@ def test_defaults_keep_the_audit_and_drop_only_ended_sessions(okan_db):
     assert retention.policy(conn)["audit"] == "access events are kept indefinitely"
 
 
-def test_set_periods_delete_what_is_past_them_and_say_so(okan_db):
-    conn = okan_db.conn
+def test_set_periods_delete_what_is_past_them_and_say_so(ocant_db):
+    conn = ocant_db.conn
     settings.set(conn, "audit.retention_days", 2555, by="test", reason="seven years, for the test")
     now = datetime.now(UTC)
     conn.execute("insert into access_event (actor, action, at) values ('user:ret-old', 'signed_in', %s), "

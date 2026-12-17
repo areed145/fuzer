@@ -119,8 +119,8 @@ jobs:
           --durations=30 --junitxml=test-results/e2e.xml
       - name: "Ops eval (#103) on the fake plant with a scripted Claude, failing under its floors"
         run: |
-          uv run fakeplant demo --data /tmp/okan
-          FUZER_DATA_DIR=/tmp/okan uv run fuzer --pack okan eval --ops --full --since 2024-11-04T00:00 --until 2024-11-10T00:00
+          uv run fakeplant demo --data /tmp/ocant
+          FUZER_DATA_DIR=/tmp/ocant uv run fuzer --pack ocant eval --ops --full --since 2024-11-04T00:00 --until 2024-11-10T00:00
       - name: Upload end-to-end test timings
         if: always()
         uses: actions/upload-artifact@v4

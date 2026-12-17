@@ -1,5 +1,5 @@
 """Trend views (P5.12a) on Kestrel, a gas plant built from its seed bundle: its compressors open on the same template
-as Okan's, from measurement roles, and one with few points says what it lacks."""
+as Ocant's, from measurement roles, and one with few points says what it lacks."""
 
 from fuzer.analysis import trend_view
 

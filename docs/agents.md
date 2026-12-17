@@ -67,7 +67,7 @@ are also supported):
   assistant remembers" lets engineers correct, end or delete facts (`/assistant/facts`). Everyone
   sees everything for now; group access follows #29.
 - **Quality.** `fuzer eval --agents` asks the questions in `answer_keys/assistant.json` (each
-  domain, across domains, missing data and escalation, on Okan). It scores the facts each answer must name, citations,
+  domain, across domains, missing data and escalation, on Ocant). It scores the facts each answer must name, citations,
   absence of operating instructions, and routing to specialists, with cost and time per answer.
   Tests drive the whole team with a scripted fake SDK client (no network).
 - **Charts.** Each chart is a tool (`plot_*`, `src/fuzer/plots/`): the server reads the data
@@ -166,7 +166,7 @@ same thing in the area: the same suffix, or for a historian PV the same instrume
 such as a field's pressures declining together, is not counted. Neither is a change made mostly in one day, such as a
 choke moved or a pump swapped, nor days shut in. The drift must already show in the week before the window, so a
 sudden upset is left to the multivariate model. The model is asked when a stretch or a drift is left once what a
-detection covers is set aside. On Okan this shows OK-NWP-G3's gas rate falling a sixth at the same choke through
+detection covers is set aside. On Ocant this shows OK-NWP-G3's gas rate falling a sixth at the same choke through
 August 2025, while the other gas wells hold. Where measurement roles are known, the watch's drifts are judged as the
 slow-drift detector judges them (below): only the points it reads, set against their role on their class of equipment,
 with stopped or shut-in days left out and a point coming back to normal not taken for one. A well's pressure easing as
@@ -177,7 +177,7 @@ hand.
 **Equipment health checks.** The watch is also shown the area's equipment checked against its own OEM curves
 (`analysis/calcs.py`: a pump's head at its flow, a turbine's heat rate at its load, a choke's flow coefficient, a stage's
 efficiency, a cooler's approach, two meters on one stream), where the check came out flagged. No rule raises these, so
-a flagged check is evidence only the watch weighs. On Okan this shows 20-GT-2000B's heat rate creeping and OK-J12-02's
+a flagged check is evidence only the watch weighs. On Ocant this shows 20-GT-2000B's heat rate creeping and OK-J12-02's
 choke wearing, neither of which any detector raises.
 
 **The slow-drift detector (P3.11a).** `ops/drift.py` (`peer_drifts`) does the same comparison as a statistical
@@ -232,7 +232,7 @@ equipment class and which way the value moved against the week before, with how 
 that role on that class whose average over a fitted duration moves past a fitted threshold (0.8 of the smallest confirmed
 shift), scored on the bundle's replay. A person, never an agent, publishes it, and it runs as the `promoted_rules`
 window detector in the SRE scan. The watch then leaves alone a stretch on equipment a detection covers (or one of its
-train), so once the rule catches the pattern the question isn't asked and nothing is spent. On Okan,
+train), so once the rule catches the pattern the question isn't asked and nothing is spent. On Ocant,
 `tests/ops/test_promote.py` takes 20-K-2300A's discharge temperature climbing before its 2024 trips to a published rule
 that catches the held-out July 2025 trip. The alarm limits catch that climb too, so on a full scan the watch already
 leaves it alone: the test shows the promotion with the rule as the only detector.

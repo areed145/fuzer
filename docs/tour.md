@@ -1,8 +1,8 @@
 # A tour of the app
 
-What each part of the web UI is for, shown on the Okan demo. The screenshots were taken in December 2026 from the
+What each part of the web UI is for, shown on the Ocant demo. The screenshots were taken in December 2026 from the
 live demo deployment, signed in as the view-only demo account, on a desktop (1440 by 900), an iPad and a phone.
-Okan is a fictional field and its data is synthetic; its sample crew works the queue on today's clock, so the work
+Ocant is a fictional field and its data is synthetic; its sample crew works the queue on today's clock, so the work
 on the screens is live, and the people are not real.
 
 The menu holds nine destinations, in this order: **Tower**, **Work**, **Plan**, **Explore**, **Ops IQ**,
@@ -57,7 +57,7 @@ register, Tower points to the Sources setup wizard instead.
 
 === "A place chosen"
 
-    ![Okan Satellite 1 chosen on the map: its counts and most urgent work at the top of Needs you](assets/screens/guides/tower-place-desktop.png){ loading=lazy }
+    ![Ocant Satellite 1 chosen on the map: its counts and most urgent work at the top of Needs you](assets/screens/guides/tower-place-desktop.png){ loading=lazy }
 
 === "Charts layer"
 
@@ -228,8 +228,8 @@ workflow roles. **Routing** shows the routing table and dry-runs an intake.
 
 ## The guided introduction
 
-The guided tour and the Okan investigation are no longer in the menu. They still open at `#/demo` and
-`#/investigate/okan`: a five-step introduction, and one train B compressor issue followed from the asset to its
+The guided tour and the Ocant investigation are no longer in the menu. They still open at `#/demo` and
+`#/investigate/ocant`: a five-step introduction, and one train B compressor issue followed from the asset to its
 source records and a cited finding. Neither generates data, calls a model or changes work when a page loads.
 
-![The Okan investigation, step 1 of 4](assets/screens/investigation.png){ loading=lazy }
+![The Ocant investigation, step 1 of 4](assets/screens/investigation.png){ loading=lazy }

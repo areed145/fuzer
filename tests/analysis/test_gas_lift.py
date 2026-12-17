@@ -1,5 +1,5 @@
 """P3.1c (#341): a gas-lifted well heading, its casing pressure surging regularly, is raised for the production
-engineer as a candidate; on Okan, the first gas-lifted well the fake plant leaves alone heads in late December 2025."""
+engineer as a candidate; on Ocant, the first gas-lifted well the fake plant leaves alone heads in late December 2025."""
 
 import json
 import time
@@ -10,12 +10,12 @@ from fuzer.analysis import gas_lift
 from fuzer.core import detectors
 from fuzer.core.pack import load_pack
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 
 
 @pytest.fixture(scope="module")
-def conn(okan_db):
-    return okan_db.conn
+def conn(ocant_db):
+    return ocant_db.conn
 
 
 def test_a_heading_well_is_raised_until_its_casing_settles(conn):

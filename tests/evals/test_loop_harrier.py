@@ -20,7 +20,7 @@ def test_every_type_of_work_on_harrier_completes_the_loop(harrier_db, field_jobs
     assert arrived["machine_trip"] == "compressor_trips" and arrived["machine_health"] == "machine_health"
     assert arrived["iow_breach"] == "iow_breaches" and arrived["upset"] == "the SRE scan's window detectors"
     assert done["machine_trip"]["steps"]["arrive"].endswith("G1-K-7001")
-    # the register build's questions, the deliveries and the drawing revision, as on Okan and Kestrel
+    # the register build's questions, the deliveries and the drawing revision, as on Ocant and Kestrel
     assert arrived["measurement_role_to_confirm"] == arrived["conflicting_sources"] == "the register build"
     assert arrived["drawing_line_to_confirm"] == "a delivery of pid_sheets and the rebuild after it"
     assert arrived["round_finding"] == "an operator's reading on R-G1-02"
@@ -50,4 +50,4 @@ def test_every_type_of_work_on_harrier_completes_the_loop(harrier_db, field_jobs
     [vru] = harrier_db.execute("select * from work_item where type = 'machine_trip'").fetchall()
     assert brief.owner(harrier_db, dict(vru))["path"] == "maintenance-integrity/compression"
     harrier_db.rollback()
-    field_jobs_kept("harrier", res)  # its field jobs, rendered at 390 px like Okan's
+    field_jobs_kept("harrier", res)  # its field jobs, rendered at 390 px like Ocant's

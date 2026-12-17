@@ -1,5 +1,5 @@
-# What each work detector should raise on Harrier, for the sweep scorer (P3.6, #844). The format is Okan's
-# (fakeplant/bundles/okan/evals/detections.yaml). Harrier's history is relative to today, as its data is; the events
+# What each work detector should raise on Harrier, for the sweep scorer (P3.6, #844). The format is Ocant's
+# (fakeplant/bundles/ocant/evals/detections.yaml). Harrier's history is relative to today, as its data is; the events
 # are its process model's (exports/process_model.json) and its deliveries.
 detectors:
   loop_oscillation:

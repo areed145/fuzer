@@ -1,4 +1,4 @@
-"""Production forecast against actual (P7.3b, #336), on the Okan field: each well's tests against its own decline, so a
+"""Production forecast against actual (P7.3b, #336), on the Ocant field: each well's tests against its own decline, so a
 new loss stands apart from natural decline. OK-J03-02's water breakthrough in June 2025 is the known change; a well
 with too few tests before the window is listed, never fitted."""
 
@@ -13,9 +13,9 @@ def _w(out: dict, name: str) -> dict:
     return next(w for w in out["wells"] if w["well"] == name)
 
 
-def test_a_known_decline_change_shows_in_the_gap(okan_db):
-    conn = okan_db.conn
-    out = fa.forecast_vs_actual(conn)  # the year to Okan's latest daily report
+def test_a_known_decline_change_shows_in_the_gap(ocant_db):
+    conn = ocant_db.conn
+    out = fa.forecast_vs_actual(conn)  # the year to Ocant's latest daily report
     assert (out["since"], out["until"]) == ("2024-12-31", "2025-12-31")
     j = _w(out, "OK-J03-02")
     assert j["verdict"] == "below_forecast" and j["below_since"] == "2025-06-08"  # the breakthrough, not before it
@@ -35,8 +35,8 @@ def test_a_known_decline_change_shows_in_the_gap(okan_db):
     conn.rollback()
 
 
-def test_a_well_with_too_few_tests_is_listed_not_fitted(okan_db):
-    conn = okan_db.conn
+def test_a_well_with_too_few_tests_is_listed_not_fitted(ocant_db):
+    conn = ocant_db.conn
     out = fa.forecast_vs_actual(conn, since="2024-04-01", until="2025-04-01")  # three months of tests before it
     assert out["wells"] == [] and out["not_fitted"]
     nf = out["not_fitted"][0]
@@ -46,7 +46,7 @@ def test_a_well_with_too_few_tests_is_listed_not_fitted(okan_db):
     conn.rollback()
 
 
-def test_forecast_against_actual_reaches_people_and_agents(okan_db):
+def test_forecast_against_actual_reaches_people_and_agents(ocant_db):
     from fuzer import api
     client = TestClient(api.app)
     r = client.get("/plant/forecast-vs-actual")
@@ -57,7 +57,7 @@ def test_forecast_against_actual_reaches_people_and_agents(okan_db):
     assert "OK-J03-02" in got["field"]["below_forecast"]
     one = mcp_server.forecast_vs_actual(well="OK-J03-02")
     assert one["wells"][0]["points"]
-    conn = okan_db.conn
+    conn = ocant_db.conn
     fig = production.forecast_vs_actual(conn, one["wells"][0]["id"])
     assert fig.summary["verdict"] == "below_forecast" and fig.summary["below_since"] == "2025-06-08"
     assert production.forecast_vs_actual(conn).data[0]["y"][0] == "OK-J03-02"

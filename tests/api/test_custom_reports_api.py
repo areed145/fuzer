@@ -10,7 +10,7 @@ pytestmark = pytest.mark.sequence
 ANA, BEN = "user:ana", "user:ben"
 
 
-def test_a_copy_keeps_its_origin_and_draws_like_the_standard_report(okan_db):
+def test_a_copy_keeps_its_origin_and_draws_like_the_standard_report(ocant_db):
     from fuzer import api
 
     with TestClient(api.app) as client:
@@ -34,7 +34,7 @@ def test_a_copy_keeps_its_origin_and_draws_like_the_standard_report(okan_db):
         assert client.get(f"/reports/{key}/panels/backlog", params={"by": BEN}).status_code == 404
 
 
-def test_saving_bumps_the_version_checks_it_and_restores(okan_db):
+def test_saving_bumps_the_version_checks_it_and_restores(ocant_db):
     from fuzer import api
 
     with TestClient(api.app) as client:
@@ -74,7 +74,7 @@ def test_saving_bumps_the_version_checks_it_and_restores(okan_db):
         assert client.put("/reports/work", json={"definition": d, "by": ANA}).status_code == 403
 
 
-def test_a_draft_panel_reads_before_it_is_saved(okan_db):
+def test_a_draft_panel_reads_before_it_is_saved(ocant_db):
     from fuzer import api
 
     with TestClient(api.app) as client:
@@ -87,7 +87,7 @@ def test_a_draft_panel_reads_before_it_is_saved(okan_db):
         assert client.get(f"/reports/{key}", params={"by": ANA}).json()["definition"]["rows"] == []  # nothing saved
 
 
-def test_sharing_with_everyone_or_a_role(okan_db):
+def test_sharing_with_everyone_or_a_role(ocant_db):
     from fuzer import api
 
     with TestClient(api.app) as client:
@@ -108,7 +108,7 @@ def test_sharing_with_everyone_or_a_role(okan_db):
         assert client.get(f"/reports/{key}", params={"by": ANA}).status_code == 404
 
 
-def test_the_model_offers_what_fits_the_scope(okan_db):
+def test_the_model_offers_what_fits_the_scope(ocant_db):
     from fuzer import api
 
     with TestClient(api.app) as client:

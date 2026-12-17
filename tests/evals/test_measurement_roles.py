@@ -47,7 +47,7 @@ def test_instrument_letters_come_from_the_tag_grammar_or_an_isa_tag():
 
 
 # What compressor monitoring reads about a point (P1.4c): its role and the ISO 14224 class of what it is on, never
-# its description, its units or the letters in a tag name. The run signal and vibration are checked on Okan with the
+# its description, its units or the letters in a tag name. The run signal and vibration are checked on Ocant with the
 # descriptions blanked and the tags renamed (tests/analysis/test_trips.py).
 _TAG_WORDS = re.compile(r"description|\buom\b|ilike|mm/s|\"rpm\"|\"kW\"|-[A-Z]{1,3}-")
 
@@ -91,8 +91,8 @@ def _check(res):
     assert res["confident_misses"] == 0, [m for m in res["misses"] if m["confidence"] >= roles.CONFIDENT]
 
 
-def test_at_least_90_percent_of_okan_roles_are_right_and_the_rest_go_to_a_steward(okan_db):
-    _check(roles_eval.score(okan_db.conn, okan_db.data))
+def test_at_least_90_percent_of_ocant_roles_are_right_and_the_rest_go_to_a_steward(ocant_db):
+    _check(roles_eval.score(ocant_db.conn, ocant_db.data))
 
 
 def test_at_least_90_percent_of_kestrel_roles_are_right_and_the_rest_go_to_a_steward(kestrel_db):

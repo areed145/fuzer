@@ -1,5 +1,5 @@
 """P3.1b (#339): a well test overdue against the well's own interval, or a water cut or GOR shift on its latest test,
-is routed to the production engineer; on Okan, OK-J03-02's June 2025 water breakthrough."""
+is routed to the production engineer; on Ocant, OK-J03-02's June 2025 water breakthrough."""
 
 from datetime import datetime, timedelta
 
@@ -9,7 +9,7 @@ from fuzer.analysis import well_tests
 from fuzer.core import detectors
 from fuzer.core.pack import load_pack
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 
 
 def _tests(wcs, gors=None, every=30, start=datetime(2025, 1, 5)):
@@ -37,8 +37,8 @@ def test_each_check_reads_the_wells_own_history():
 
 
 @pytest.fixture(scope="module")
-def conn(okan_db):
-    return okan_db.conn
+def conn(ocant_db):
+    return ocant_db.conn
 
 
 def test_a_well_whose_water_cut_jumps_is_raised_until_a_newer_test_settles_it(conn):

@@ -13,7 +13,7 @@ from fuzer.workflow import work_drafts
 
 
 @pytest.fixture
-def conn(okan_db):
+def conn(ocant_db):
     with db.connect() as c:
         c.execute("delete from work_draft")
         c.commit()

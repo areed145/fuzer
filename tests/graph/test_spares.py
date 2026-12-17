@@ -6,12 +6,12 @@ import pytest
 from fuzer.core.pack import load_pack
 from fuzer.graph import queries
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 
 
 @pytest.fixture(scope="module")
-def conn(okan_db):
-    c = okan_db.conn
+def conn(ocant_db):
+    c = ocant_db.conn
     yield c
 
 

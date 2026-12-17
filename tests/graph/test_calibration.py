@@ -58,8 +58,8 @@ def _calibrate_and_adopt(conn, keys: Path) -> tuple[dict, dict, dict, dict]:
     return before, measured, adopted, _straight_through(conn, keys)
 
 
-def test_okan_straight_through_stays_99_percent_correct_when_calibrated(okan_db):
-    conn, keys = okan_db.conn, okan_db.data / "answer_keys"
+def test_ocant_straight_through_stays_99_percent_correct_when_calibrated(ocant_db):
+    conn, keys = ocant_db.conn, ocant_db.data / "answer_keys"
     before, measured, adopted, after = _calibrate_and_adopt(conn, keys)
     conn.commit()
     assert before["precision"] >= 0.99 and after["precision"] >= 0.99, (before, after)

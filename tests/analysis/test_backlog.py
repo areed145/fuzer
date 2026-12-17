@@ -1,4 +1,4 @@
-"""Backlog health (#474) for the work management specialist on Okan: ageing, urgent overdue work and unplanned
+"""Backlog health (#474) for the work management specialist on Ocant: ageing, urgent overdue work and unplanned
 notifications on bad actors are flagged with their thresholds, and the open orders are ranked by value / risk."""
 
 import pytest
@@ -6,12 +6,12 @@ import pytest
 from fuzer.analysis import backlog
 from fuzer.core.pack import load_pack
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 
 
 @pytest.fixture(scope="module")
-def conn(okan_db):
-    yield okan_db.conn
+def conn(ocant_db):
+    yield ocant_db.conn
 
 
 def test_backlog_health_flags_and_ranks(conn):
@@ -28,7 +28,7 @@ def test_backlog_health_flags_and_ranks(conn):
     assert "90 days" in h["basis"] and "25 %" in h["basis"]
 
 
-def test_capability_returns_health(okan_db):
+def test_capability_returns_health(ocant_db):
     from fuzer.agents.capabilities import maintenance
     h = maintenance.backlog_health("2025-12-30", limit=3)
     assert len(h["ranked"]) <= 3 and "flags" in h

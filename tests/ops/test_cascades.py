@@ -1,4 +1,4 @@
-"""Upsets that belong together: related upsets, the triage view, merging cases and recurring cascades, on Okan's
+"""Upsets that belong together: related upsets, the triage view, merging cases and recurring cascades, on Ocant's
 5 November 2024 scan (train C's trip)."""
 
 import pytest
@@ -6,15 +6,15 @@ import pytest
 from fuzer.core.pack import load_pack
 from fuzer.ops import cascades, sre
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 
 
 @pytest.fixture(scope="module")
-def conn(okan_db):
+def conn(ocant_db):
     from fuzer.ops import sre_handoff
     from fuzer.workflow import engine
 
-    c = okan_db.conn
+    c = ocant_db.conn
     engine.load_defaults(c)
     sre.scan(c, PACK, "2024-11-05T00:00", "2024-11-05T18:00")
     sre_handoff.handoff(c, PACK, ask=lambda q: {"answer": "no diagnosis"}, max_diagnoses=0)

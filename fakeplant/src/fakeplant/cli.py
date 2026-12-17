@@ -5,24 +5,24 @@ import json
 import os
 from pathlib import Path
 
-from . import lake, okan
+from . import lake, ocant
 
 # All fake output lives here, one folder per asset (git-ignored).
 DATA = Path(__file__).resolve().parents[2] / "data"
-PACKS = {"okan": "okan"}
+PACKS = {"ocant": "ocant"}
 
 
 def main(argv=None):
     p = argparse.ArgumentParser(prog="fakeplant", description="Fake source exports for Fuzer.")
     sub = p.add_subparsers(dest="cmd", required=True)
     g = sub.add_parser("generate", help="write fake source exports")
-    g.add_argument("--out", default=None, help="output folder (default: fakeplant/data/okan)")
+    g.add_argument("--out", default=None, help="output folder (default: fakeplant/data/ocant)")
     d = sub.add_parser("demo", help="reset the Fuzer database, generate, ingest and rebuild")
-    d.add_argument("--data", dest="out", default=None, help="output folder (default: fakeplant/data/okan)")
-    d.add_argument("--pack", choices=["okan"], default="okan", help="asset pack")
-    sc = sub.add_parser("schedules", help="Okan project schedules as a Delta table, a source with no mapping (#227)")
-    sc.add_argument("--out", default="fakeplant/data/okan_lake", help="lake folder (the table is <out>/project_schedules)")
-    sc.add_argument("--okan", default="fakeplant/data/okan", help="the Okan exports it is built from")
+    d.add_argument("--data", dest="out", default=None, help="output folder (default: fakeplant/data/ocant)")
+    d.add_argument("--pack", choices=["ocant"], default="ocant", help="asset pack")
+    sc = sub.add_parser("schedules", help="Ocant project schedules as a Delta table, a source with no mapping (#227)")
+    sc.add_argument("--out", default="fakeplant/data/ocant_lake", help="lake folder (the table is <out>/project_schedules)")
+    sc.add_argument("--ocant", default="fakeplant/data/ocant", help="the Ocant exports it is built from")
     sc.add_argument("--update", action="store_true", help="write version 1: progress moves, a finish slips, a row goes")
     sc.add_argument("--fixed", action="store_true", help="without the copied row (the planner's fix for the held load)")
     dw = sub.add_parser("drawings", help="draw a hand-written bundle's smart P&IDs and record where each tag sits")
@@ -35,14 +35,14 @@ def main(argv=None):
     of = sub.add_parser("oilfield", help="rewrite a folder of metric exports in US oilfield units, in place")
     of.add_argument("folder", help="e.g. fakeplant/bundles/kestrel/exports")
     h = sub.add_parser("historian", help="serve a fake PI Web API and ADX over the fake plant's points")
-    h.add_argument("--data", dest="out", default=None, help="exports folder (default: fakeplant/data/okan)")
+    h.add_argument("--data", dest="out", default=None, help="exports folder (default: fakeplant/data/ocant)")
     h.add_argument("--host", default="127.0.0.1")
     h.add_argument("--port", type=int, default=8100)
     for x in (g, d):
         x.add_argument("--format", choices=["csv", "parquet"], default="csv",
                        help="parquet writes each table as a lake-style folder of Parquet part files")
     args = p.parse_args(argv)
-    args.out = getattr(args, "out", None) or str(DATA / "okan")
+    args.out = getattr(args, "out", None) or str(DATA / "ocant")
 
     if args.cmd == "generate":
         _print(generate(args))
@@ -65,9 +65,9 @@ def main(argv=None):
     elif args.cmd == "schedules":
         from . import schedules
 
-        if not (Path(args.okan) / "sap_work_orders.csv").is_file():
-            raise SystemExit(f"No Okan exports in {args.okan}; run `fakeplant generate` first.")
-        _print(schedules.write(Path(args.okan), Path(args.out), args.update, args.fixed))
+        if not (Path(args.ocant) / "sap_work_orders.csv").is_file():
+            raise SystemExit(f"No Ocant exports in {args.ocant}; run `fakeplant generate` first.")
+        _print(schedules.write(Path(args.ocant), Path(args.out), args.update, args.fixed))
     elif args.cmd == "historian":
         from . import historian
 
@@ -97,9 +97,9 @@ def make(out) -> dict:
 
 def generate(args) -> dict:
     out = Path(args.out)
-    stats = okan.generate(out)
+    stats = ocant.generate(out)
     # the planning system's own export, read by Fuzer's built-in P6 source (P5.18). Written here, not by
-    # okan.generate: the plant the tests share has no planning system connected, which the add-a-source walk needs
+    # ocant.generate: the plant the tests share has no planning system connected, which the add-a-source walk needs
     from . import schedules
     from .common import _write_csv
 

@@ -1,4 +1,4 @@
-"""End-to-end: Okan data -> embedded Postgres -> pipeline -> API."""
+"""End-to-end: Ocant data -> embedded Postgres -> pipeline -> API."""
 
 import os
 import tempfile
@@ -8,13 +8,13 @@ import pytest
 from fastapi.testclient import TestClient
 from psycopg.types.json import Jsonb
 
-from fakeplant import okan
+from fakeplant import ocant
 from fuzer.core import db
 from fuzer.core.pack import load_pack
 from fuzer.ops import pipeline
 from fuzer.sources import ingest
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 
 pytestmark = pytest.mark.sequence
 
@@ -24,12 +24,12 @@ def conn():
     os.environ.pop("FUZER_DATABASE_URL", None)
     os.environ["FUZER_PGDATA"] = tempfile.mkdtemp(prefix="fzpg")
     data = tempfile.mkdtemp(prefix="fzdata")
-    okan.generate(data)
+    ocant.generate(data)
     with db.connect() as c:
         db.reset(c)
         from fuzer.core import projects
 
-        projects.save(c, "okan", {"pack": "okan"}, "tests")
+        projects.save(c, "ocant", {"pack": "ocant"}, "tests")
         ingest.ingest(c, data)
         pipeline.rebuild(c, PACK)
         c.data = data
@@ -157,7 +157,7 @@ def test_part_of_a_tag_finds_the_tag_before_records_named_after_it(api):
 
 def test_api_lookup_text(api):
     out = api.get("/lookup", params={"text": "Train B down on OK_GGCP, lift gas short to OKA_ST2"}).json()
-    assert {"OKAN-20", "OKAN-40"} <= {m["key"] for m in out}
+    assert {"OCANT-20", "OCANT-40"} <= {m["key"] for m in out}
     assert all(m["fuzer_id"] for m in out)
 
 
@@ -173,7 +173,7 @@ def test_text_links_aliases_to_tags_and_area(conn):
             (entry,),
         )
     }
-    assert {"20-LT-2001", "20-V-2001", "OKAN-20"} <= linked
+    assert {"20-LT-2001", "20-V-2001", "OCANT-20"} <= linked
 
 
 def test_api_ontology(api):
@@ -216,8 +216,8 @@ def test_graph_honors_dated_installations(api, conn):
 
 
 def test_snapshot_ingest_removes_and_retires(conn, tmp_path):
-    data = tmp_path / "okan"
-    okan.generate(data)
+    data = tmp_path / "ocant"
+    ocant.generate(data)
     lines = (data / "oplogs.csv").read_text().splitlines()
     (data / "oplogs.csv").write_text("\n".join(lines[:-1]) + "\n")
     with db.connect() as c:

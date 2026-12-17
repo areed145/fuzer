@@ -113,6 +113,6 @@ its tier; [work types](work-types.md) lists what each raises and where that goes
 ## One register, many projects
 
 Everything specific to a facility lives in its **asset pack** (YAML): naming grammars, source priorities, the
-taxonomy, and the units and areas. Okan (an offshore oil field) is the main demo; Kestrel Ridge (a gas plant) and
+taxonomy, and the units and areas. Ocant (an offshore oil field) is the main demo; Kestrel Ridge (a gas plant) and
 Harrier (a crude pipeline and terminal with no wells) boot from their own seed bundles with no code of their own.
 [Extend Fuzer](extend.md) shows how to add one.

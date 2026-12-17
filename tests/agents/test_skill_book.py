@@ -10,8 +10,8 @@ SKILL = "maintenance-integrity/compression"
 
 
 @pytest.fixture(scope="module")
-def conn(okan_db):
-    return okan_db.conn
+def conn(ocant_db):
+    return ocant_db.conn
 
 
 @pytest.fixture(autouse=True)

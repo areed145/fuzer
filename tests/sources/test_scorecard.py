@@ -42,10 +42,10 @@ def _degraded(data: Path, name: str, share: float = 0.6) -> Path:
     return folder
 
 
-def test_a_seeded_drop_in_one_export_is_one_case_for_its_owner(okan_db):
+def test_a_seeded_drop_in_one_export_is_one_case_for_its_owner(ocant_db):
     from fuzer import api
 
-    conn, data = okan_db.conn, Path(okan_db.data)
+    conn, data = ocant_db.conn, Path(ocant_db.data)
     t = scorecard.trend(conn, "sap_equipment")
     assert t and t[-1]["completeness"] and t[-1]["validity"] is not None  # recorded by the rebuild
     assert not _open(conn)

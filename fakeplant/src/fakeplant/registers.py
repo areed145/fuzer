@@ -4,7 +4,7 @@
           the description ("2ND STAGE COMPRESSOR - 20-K2200B"), serials are bare numbers and often
           missing, and makers are sometimes misspelt or left blank.
 - Maximo: the maintenance contractor's register of what is installed now. Locations like
-          "OKAN/20/K-2200B" (the area read from the text), serials as "sn-70123", makers in capitals.
+          "OCANT/20/K-2200B" (the area read from the text), serials as "sn-70123", makers in capitals.
 
 Most records carry a serial and merge with their SAP item on it. Some planted cases make every other
 matching path run (see PLANTED): a record with no serial that scores high enough to merge on tag, maker

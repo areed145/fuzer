@@ -1,4 +1,4 @@
-"""Agentic SRE detection (#96): the detectors replayed on Okan's injected upsets (#103), the scheduled
+"""Agentic SRE detection (#96): the detectors replayed on Ocant's injected upsets (#103), the scheduled
 scan's watermark and dedupe, and the daily checks on the slow stories."""
 
 from datetime import datetime, timedelta
@@ -12,17 +12,17 @@ from fuzer.evals import replay
 from fuzer.ops import pipeline, sre
 from fuzer.sources import timeseries
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 
 
 @pytest.fixture(scope="module")
-def data(okan_data):
-    return okan_data
+def data(ocant_data):
+    return ocant_data
 
 
 @pytest.fixture(scope="module")
-def conn(okan_db):
-    c = okan_db.conn
+def conn(ocant_db):
+    c = ocant_db.conn
     yield c
 
 
@@ -154,7 +154,7 @@ def test_alarms_already_on_at_the_start_are_standing():
 
 
 def test_a_new_detection_does_not_chain_every_standing_alarm_into_its_upset():
-    """#455: on Okan's first scan, low wellhead pressure alarms already on across 24 wells, chained through their
+    """#455: on Ocant's first scan, low wellhead pressure alarms already on across 24 wells, chained through their
     manifolds, became one upset of 26 assets as soon as one new alarm joined. Now the new detection brings along
     only standing alarms on its own point or unit, or next to it; the rest stay standing."""
     t0 = datetime(2024, 6, 10)

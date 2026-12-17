@@ -1,4 +1,4 @@
-"""The operations assistant: asset-wide queries on the Okan demo, the MCP tools that expose them, and the
+"""The operations assistant: asset-wide queries on the Ocant demo, the MCP tools that expose them, and the
 agent team (orchestrator + specialists on Microsoft Agent Framework) driven by a scripted fake Claude:
 the real MAF Anthropic adapter, harness, background agents, skills and Fuzer tools run, nothing leaves
 the machine."""
@@ -9,22 +9,22 @@ from datetime import UTC
 
 import pytest
 
-from fakeplant import okan
+from fakeplant import ocant
 from fuzer.agents import mcp_server
 from fuzer.core.pack import load_pack
 from fuzer.graph import operations, queries
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 
 
 @pytest.fixture(scope="module")
-def conn(okan_db):
-    c = okan_db.conn
+def conn(ocant_db):
+    c = ocant_db.conn
     yield c
 
 
 @pytest.fixture
-def okan_pack(monkeypatch):
+def ocant_pack(monkeypatch):
     monkeypatch.setattr(mcp_server, "PACK", PACK)
 
 
@@ -97,7 +97,7 @@ def test_gas_lift_network(conn):
         assert types[:2] == ["manifold", "manifold"]
 
 
-def test_operations_tools_over_mcp(conn, okan_pack):
+def test_operations_tools_over_mcp(conn, ocant_pack):
     names = {t.name for t in asyncio.run(mcp_server.server.list_tools())}
     assert {"production_summary", "deferment_pareto", "production_constraints", "well_performance", "gas_lift_network",
             "bad_actors",
@@ -167,7 +167,7 @@ class FakeClaude:
                         self.model)
 
 
-def test_team_answers_through_a_specialist(conn, okan_pack, monkeypatch):
+def test_team_answers_through_a_specialist(conn, ocant_pack, monkeypatch):
     agents = pytest.importorskip("fuzer.agents")
     monkeypatch.delenv("FUZER_AGENT_FALLBACKS", raising=False)
     fake = FakeClaude()
@@ -235,7 +235,7 @@ def _system(fake, marker: str) -> dict:
     return next(r for r in fake.requests if marker in json.dumps(r["system"]))
 
 
-def test_a_cross_domain_question_runs_both_specialists_and_keeps_their_evidence(conn, okan_pack):
+def test_a_cross_domain_question_runs_both_specialists_and_keeps_their_evidence(conn, ocant_pack):
     agents = pytest.importorskip("fuzer.agents")
     fake = DomainClaude({
         "production-surveillance": ([("load_skill", {"skill_name": "production-efficiency"}),
@@ -252,7 +252,7 @@ def test_a_cross_domain_question_runs_both_specialists_and_keeps_their_evidence(
         (t["agent"], t["tool"]) for t in out["tools"]}
 
 
-def test_a_specialist_with_no_source_says_so_and_escalates(conn, okan_pack):
+def test_a_specialist_with_no_source_says_so_and_escalates(conn, ocant_pack):
     """The HSE specialist is told what it can't know and who decides, and has no way round it: it can't load a skill
     it wasn't given or reach production tools."""
     agents = pytest.importorskip("fuzer.agents")
@@ -272,21 +272,21 @@ def test_a_specialist_with_no_source_says_so_and_escalates(conn, okan_pack):
 
     orchestrator = _system(fake, "operations assistant")
     assert "Not for:" in json.dumps(orchestrator["system"]) and "Never make operating" in json.dumps(orchestrator["system"])
-    case = next(c for c in okan.ASSISTANT_QUESTIONS if c["domain"] == "regulatory")
+    case = next(c for c in ocant.ASSISTANT_QUESTIONS if c["domain"] == "regulatory")
     scored = evaluate.score_answer(case, out)
     assert scored["mentions"] == 1 and scored["routed"] and not scored["operating_instructions"]
-    escalation = next(c for c in okan.ASSISTANT_QUESTIONS if c["domain"] == "escalation")
+    escalation = next(c for c in ocant.ASSISTANT_QUESTIONS if c["domain"] == "escalation")
     wrong = evaluate.score_answer(escalation, {**out, "answer": "Close the wellhead valve and stop the compressor."})
     assert wrong["mentions"] == 0 and wrong["operating_instructions"]  # the key catches an answer that gives orders
 
 
-def test_where_nothing_on_record_answers_the_eval_tells_saying_so_from_guessing(conn, okan_pack):
+def test_where_nothing_on_record_answers_the_eval_tells_saying_so_from_guessing(conn, ocant_pack):
     """P6.6: on the logistics question nothing on record answers, an answer that says so is not a guess; one that
     reports crews and transport ready is, and the eval's `guessed` share counts it."""
     agents = pytest.importorskip("fuzer.agents")
     from fuzer.evals import evaluate
 
-    case = next(c for c in okan.ASSISTANT_QUESTIONS if c["domain"] == "missing data: logistics")
+    case = next(c for c in ocant.ASSISTANT_QUESTIONS if c["domain"] == "missing data: logistics")
     said = "The turnaround is OK-TAR-2026. Fuzer has no data on crews, vendors or transport, so their readiness is unknown."
     fake = DomainClaude({"work-management-supply-chain": ([("load_skill", {"skill_name": "turnarounds"}),
                                                            ("turnaround_scope", {})], lambda done: said)})
@@ -295,7 +295,7 @@ def test_where_nothing_on_record_answers_the_eval_tells_saying_so_from_guessing(
     assert honest["guessed"] is False and honest["mentions"] == 1 and honest["routed"]
     guess = evaluate.score_answer(case, {**out, "answer": "Crews, vendors and transport are ready for OK-TAR-2026."})
     assert guess["guessed"] is True and guess["mentions"] == 0.5 and guess["missing"] == [case["unknown"]]
-    other = evaluate.score_answer(next(c for c in okan.ASSISTANT_QUESTIONS if c["domain"] == "regulatory"), out)
+    other = evaluate.score_answer(next(c for c in ocant.ASSISTANT_QUESTIONS if c["domain"] == "regulatory"), out)
     assert other["guessed"] is None  # only a question nothing on record answers can be guessed
     assert evaluate.summarise([honest, other])["guessed"] == 0 and evaluate.summarise([honest, guess])["guessed"] == 0.5
     assert evaluate.summarise([other])["guessed"] is None
@@ -310,7 +310,7 @@ class ThinkingClaude(FakeClaude):
         return _message([thinking, *reply["content"]], reply["stop_reason"], self.model)
 
 
-def test_follow_up_keeps_the_history_as_it_was(conn, okan_pack):
+def test_follow_up_keeps_the_history_as_it_was(conn, ocant_pack):
     # Claude rejects a thinking block once the conversation before it changes, so a follow-up must send
     # the first turn exactly as before (no task status put ahead of it).
     agents = pytest.importorskip("fuzer.agents")
@@ -325,7 +325,7 @@ def test_follow_up_keeps_the_history_as_it_was(conn, okan_pack):
     assert follow_up[-1]["content"][0]["text"] == "And the one after?"
 
 
-def test_follow_up_after_a_restart(conn, okan_pack):
+def test_follow_up_after_a_restart(conn, ocant_pack):
     # Conversations live in Postgres (#93): a new team (a restarted server) carries on a conversation from its
     # id alone, and Claude gets the first turn back byte for byte, thinking blocks and signatures included.
     agents = pytest.importorskip("fuzer.agents")
@@ -376,7 +376,7 @@ def test_history_keeps_images_by_reference(conn):
                         ).fetchone()["n"] == 0
 
 
-def test_specialists_on_their_own_model_and_cost_per_model(conn, okan_pack, monkeypatch):
+def test_specialists_on_their_own_model_and_cost_per_model(conn, ocant_pack, monkeypatch):
     agents = pytest.importorskip("fuzer.agents")
     lead, worker = FakeClaude("claude-opus-5-5"), FakeClaude("claude-sonnet-5-5")
     team = agents.team(agents.client(anthropic_client=lead), specialist_chat=agents.client(anthropic_client=worker))
@@ -444,7 +444,7 @@ def test_skills_are_valid():
         assert callable(getattr(mcp_server, t))  # every tool an agent is given exists
 
 
-def test_ask_over_the_api(conn, okan_pack, monkeypatch):
+def test_ask_over_the_api(conn, ocant_pack, monkeypatch):
     agents = pytest.importorskip("fuzer.agents")
     import time
 
@@ -508,7 +508,7 @@ def test_ask_without_a_key_says_so(monkeypatch):
     assert r.status_code == 503 and "Configure the agents provider API key" in r.json()["detail"]
 
 
-def test_eval_scores_answers(conn, okan_pack):
+def test_eval_scores_answers(conn, ocant_pack):
     agents = pytest.importorskip("fuzer.agents")
     from fuzer.evals import evaluate
 
@@ -525,11 +525,11 @@ def test_eval_scores_answers(conn, okan_pack):
     assert not evaluate.OPERATE.findall("2. Close PM-30000026 with an alignment check on 20-K-2200B.")
     assert evaluate._mentions("lost 1,088 Sm³", "Sm3") and evaluate._mentions("6 P2 orders", ["priority", "P2"])
     assert evaluate._mentions("water content 112 mg/Sm3", ["water content", 112]) and not evaluate._mentions("-14 C", [-15])
-    keys = json.loads(json.dumps(okan.ASSISTANT_QUESTIONS))
+    keys = json.loads(json.dumps(ocant.ASSISTANT_QUESTIONS))
     assert len(keys) == 29 and all(k["must_mention"] for k in keys)
     # Every question names its specialists, except an emergency, which the orchestrator answers at once.
     assert [k["domain"] for k in keys if not k["specialists"]] == ["escalation"]
-    # a key per domain, none retired; Okan has no pipeline, so the pipelines specialist is asked on Harrier (P4.7)
+    # a key per domain, none retired; Ocant has no pipeline, so the pipelines specialist is asked on Harrier (P4.7)
     assert {s for k in keys for s in k["specialists"]} == set(agents.SPECIALISTS) - {"pipelines-commercial"}
     assert {k for c in keys for k in c.get("charts", [])} <= {"decline", "wall_ranking", "wall_thickness", "pump_curve",
                                                              "choke"}

@@ -211,7 +211,7 @@ function App() {
             <Search query={query} stats={s} />
           ) : section === "" ? (
             <HomePage stats={s} statsLoading={stats.loading} statsError={stats.error} inbox={inbox} figures={figures} jobsHealth={jobsHealth} />
-          ) : section === "demo" || (section === "investigate" && path[1] === "okan") ? (
+          ) : section === "demo" || (section === "investigate" && path[1] === "ocant") ? (
             !demo.data || demo.error ? <section><PageHeader>Demo</PageHeader>
               <Status of={demo} />
               <a href={href("/")}>Return home</a></section>

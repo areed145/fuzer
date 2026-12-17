@@ -1,4 +1,4 @@
-"""The project-schedules Delta table for #227: built from Okan's records, read by Fuzer's Delta connector, with
+"""The project-schedules Delta table for #227: built from Ocant's records, read by Fuzer's Delta connector, with
 the mess the answer key lists, and a second version for the update step."""
 
 import tempfile
@@ -8,9 +8,9 @@ from fakeplant import schedules
 from fuzer.sources import connectors
 
 
-def test_schedules_delta_table(okan_data):
+def test_schedules_delta_table(ocant_data):
     lake = Path(tempfile.mkdtemp(prefix="fzlake"))
-    out = schedules.write(okan_data, lake)
+    out = schedules.write(ocant_data, lake)
     assert out["version"] == 0
     c = connectors.find(lake, "project_schedules")
     assert c.kind == "delta" and "project_schedules" in connectors.datasets(lake)
@@ -22,7 +22,7 @@ def test_schedules_delta_table(okan_data):
     assert max(r["percent_complete"] for r in rows) == 112 and any(r["location"] == "FLARE-TIP-9" for r in rows)
     assert all(r["start"] is None or r["start"][2] == "/" for r in rows)  # dd/mm/yyyy
 
-    again = schedules.write(okan_data, lake, update=True)
+    again = schedules.write(ocant_data, lake, update=True)
     assert again["version"] == 1
     v1 = list(connectors.find(lake, "project_schedules").rows())
     assert not any(r["activity_id"] == "OK-MOC-0233" for r in v1) and max(r["percent_complete"] for r in v1) == 100

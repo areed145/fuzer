@@ -12,7 +12,7 @@ from fuzer.core import db, work
 from fuzer.core.pack import load_pack
 from fuzer.ops import disposition, earning, tuning
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 NOW = datetime.now(UTC)
 
 

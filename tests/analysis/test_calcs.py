@@ -1,6 +1,6 @@
 """Diagnostic calcs (#105 A, C, F): checks that return a number against what it should be, with their
 basis and sources; instrument health and change detection on any series; what changed between two
-times. Each on made-up series where the answer is known, then on the Okan stories."""
+times. Each on made-up series where the answer is known, then on the Ocant stories."""
 
 import asyncio
 import json
@@ -19,18 +19,18 @@ from fuzer.graph import operations, queries
 from fuzer.plots import maintenance, production
 from fuzer.sources import timeseries
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 EVIDENCE = {"value", "expected", "deviation", "deviation_pct", "flag", "basis", "sources"}
 
 
 @pytest.fixture(scope="module")
-def data(okan_data):
-    return okan_data
+def data(ocant_data):
+    return ocant_data
 
 
 @pytest.fixture(scope="module")
-def conn(okan_db):
-    c = okan_db.conn
+def conn(ocant_db):
+    c = ocant_db.conn
     yield c
 
 
@@ -40,7 +40,7 @@ def spec(data):
 
 
 @pytest.fixture
-def okan_pack(monkeypatch):
+def ocant_pack(monkeypatch):
     monkeypatch.setattr(mcp_server, "PACK", PACK)
 
 
@@ -72,7 +72,7 @@ def test_every_check_returns_evidence_and_names_its_users(conn):
              "rotating_health": refs["pump_curve"], "surge": fid(conn, "20-K-2100C"),
              "heat_rate": fid(conn, "20-GT-2000B"), "motor_load": refs["pump_curve"],
              "corrosion_circuit": line["fuzer_id"], "test_check": refs["decline"],
-             "deferment_attribution": fid(conn, "OKAN-63"), "vessel_loading": fid(conn, "10-V-2001"),
+             "deferment_attribution": fid(conn, "OCANT-63"), "vessel_loading": fid(conn, "10-V-2001"),
              "compressor_trip": k, "protection": k, "seal_gas": fid(conn, "20-K-2300B"),
              "lube_oil": fid(conn, "20-GT-2000A"), "surge_events": fid(conn, "20-K-2100C"),
              "gas_performance": fid(conn, "20-K-2200A"), "power_balance": fid(conn, "20-GT-2000A"),
@@ -80,7 +80,7 @@ def test_every_check_returns_evidence_and_names_its_users(conn):
              "remaining_life": fid(conn, "20-K-2300B"), "failed_starts": k, "loop_oscillation": fid(conn, "10-V-2003"),
              "inspection_plan": fid(conn, "20-V-2001"), "spares_coverage": k,
              "allocation_factor": fid(conn, "10-FT-3001")}
-    # Okan has no reciprocating compressor or gas engine: tests/analysis/test_recip.py (Kestrel)
+    # Ocant has no reciprocating compressor or gas engine: tests/analysis/test_recip.py (Kestrel)
     recip = {"rod_load", "valve_health", "engine_cylinders"}
     recip |= {"contactor_foaming", "treated_gas", "regenerator", "chiller"}  # no gas treating: test_treating.py (Kestrel)
     recip |= {"meter_agreement"}  # no two meters on one stream: test_metering.py (Kestrel)
@@ -100,7 +100,7 @@ def test_every_check_returns_evidence_and_names_its_users(conn):
                                        "method": calcs.run(conn, "wall_loss", refs["wall_loss"])["method"]}
 
 
-def test_checks_flag_the_okan_stories_as_of_then(conn):
+def test_checks_flag_the_ocant_stories_as_of_then(conn):
     """Run as of a past time, each check finds the injected story; run today, the fixed ones are clear."""
     pump = fid(conn, "10-P-1001A")
     worn = calcs.pump_curve(conn, pump, until="2025-09-01")
@@ -214,7 +214,7 @@ def test_detect_changes_on_made_up_series():
     assert len(drift) == 1 and 0.55 < drift[0]["per_day"] < 0.8
 
 
-# --- C on Okan ------------------------------------------------------------------------------------
+# --- C on Ocant ------------------------------------------------------------------------------------
 
 def _event(spec, unit, kind):
     return next(e for e in spec["events"] if e["unit"] == unit and e["kind"] == kind)
@@ -280,7 +280,7 @@ def test_dates_without_a_time_count_on_the_windows_of_their_day():
 
 # --- tools and charts ---------------------------------------------------------------------------
 
-def test_tools_and_charts(conn, okan_pack):
+def test_tools_and_charts(conn, ocant_pack):
     out = mcp_server.calc("pump_curve", "10-P-1001A", until="2025-09-01")
     assert out["flag"] == "head_loss" and out["check"] == "pump_curve"
     assert "error" in mcp_server.calc("decline", "20-K-2200B")  # a compressor has no well tests
@@ -323,7 +323,7 @@ def test_the_wet_flowline_leads_its_corrosion_circuit_and_retires_soon(conn):
 
 
 def test_pm_intervals_are_read_against_how_each_class_fails(conn):
-    """P4.2g (#345): Okan's centrifugal compressors wear out and their 180-day PM sits inside the characteristic life;
+    """P4.2g (#345): Ocant's centrifugal compressors wear out and their 180-day PM sits inside the characteristic life;
     its gas turbines fail at random and its centrifugal pumps early in life, so a fixed interval won't help either;
     a class with too few failures says so; inspection plans never enter the advice."""
     def run(label):

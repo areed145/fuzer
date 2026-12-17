@@ -6,7 +6,7 @@ import os
 import re
 from pathlib import Path
 
-from ..core import bundles, db, projects
+from ..core import bundles, db, projects, renames
 from ..core.pack import current_pack
 from ..ops import pipeline
 from ..resources import BUNDLES
@@ -99,6 +99,9 @@ def seed(conn, bundle: Path) -> dict:
     conn.execute("select pg_advisory_lock(%s)", (LOCK,))
     try:
         db.init_schema(conn)
+        if (old := b.get("renamed_from")) and projects.active(conn) == old:
+            done = renames.rename(conn, old, b["name"])  # once: afterwards the database's first project is the new name
+            print(f"Project {old} renamed {b['name']}: {done['rows']} rows in {done['columns']} columns", flush=True)
         if (first := projects.active(conn)) and first != b["name"]:
             raise RuntimeError(f"this database's first project is {first}, not {b['name']}; no data was reset")
         roots = {r["source_key"] for r in conn.execute(

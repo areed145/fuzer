@@ -67,13 +67,13 @@ def test_only_a_live_facilitys_datasets_get_rows():
     assert live_rows.wrap("sap_equipment", object()) is not None
 
 
-def test_a_live_facilitys_rows_land_through_ingest_beside_its_own(okan_db):
+def test_a_live_facilitys_rows_land_through_ingest_beside_its_own(ocant_db):
     """The live rows go through the same load as the export's own: keyed, mapped, versioned, and rolled dates left
     alone (they are relative)."""
     from fuzer.sources import ingest
 
-    conn = okan_db.conn
-    report = ingest.ingest(conn, okan_db.data, ["oplogs", "ec_downtime", "sap_notifications"], trigger="test")
+    conn = ocant_db.conn
+    report = ingest.ingest(conn, ocant_db.data, ["oplogs", "ec_downtime", "sap_notifications"], trigger="test")
     conn.commit()
     assert set(report["loaded"]) == {"oplogs", "ec_downtime", "sap_notifications"}
     got = {r["record_type"]: r["n"] for r in conn.execute(

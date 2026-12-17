@@ -20,18 +20,18 @@ from fuzer.graph import queries
 from fuzer.sources import mappings
 from fuzer.workflow import engine
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 
 
 @pytest.fixture(scope="module")
-def data(okan_data):
-    return okan_data
+def data(ocant_data):
+    return ocant_data
 
 
 @pytest.fixture(scope="module")
-def conn(okan_db):
-    c = okan_db.conn
-    c.stats = okan_db.built.stats
+def conn(ocant_db):
+    c = ocant_db.conn
+    c.stats = ocant_db.built.stats
     engine.load_defaults(c)
     limits.learn(c, PACK, "2025-01-01", "2025-03-31")  # a quiet quarter: no stories running
     yield c
@@ -68,11 +68,11 @@ def test_mappings_read_af_traits_dcs_alarms_and_iows():
         ("hi", 291.2, "iow", "critical", 120.0, "2025-01-01", None)]
     assert iow[0].note.startswith("IOW-001 rev B")
 
-    af = m[("pi_af", "element")].limits("OKAN\\10 OKA_PP\\10-V-2001", {"attributes": [
+    af = m[("pi_af", "element")].limits("OCANT\\10 OKA_PP\\10-V-2001", {"attributes": [
         {"name": "Pressure", "pi_point": "oka_pp.10pt2001.pv", "uom": "barg", "Hi": 14, "HiHi": 15.5},
         {"name": "Level", "pi_point": "OKA_PP.10LT2001.PV", "uom": "%"}]}, PACK)
     assert [(x.record, x.limit_type, x.value) for x in af] == [
-        ("pi_af:element:OKAN\\10 OKA_PP\\10-V-2001#1", "hihi", 224.8089), ("pi_af:element:OKAN\\10 OKA_PP\\10-V-2001#1", "hi", 203.0532)]
+        ("pi_af:element:OCANT\\10 OKA_PP\\10-V-2001#1", "hihi", 224.8089), ("pi_af:element:OCANT\\10 OKA_PP\\10-V-2001#1", "hi", 203.0532)]
     assert af[0].of == [("timeseries", "OKA_PP.10PT2001.PV")]
 
 

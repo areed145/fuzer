@@ -1,5 +1,5 @@
 """A second facility from its own seed bundle (#376): Kestrel Ridge boots in a fresh database with nothing
-from Okan, and the pack follows the database a process connects to, not an import-time global."""
+from Ocant, and the pack follows the database a process connects to, not an import-time global."""
 
 import re
 from datetime import UTC, timedelta
@@ -29,7 +29,7 @@ KESTREL_DATASETS = {
 KESTREL_ENTITIES = 461  # with 24 completion components (#61), 14 closed permits (P6.5), Operator rounds points, 4 Teams threads (P5.8),
 # 5 safeguards and 3 bypasses (P3.9a), 5 change records (P3.9b, #755) and 4 safeguard demands (P4.2e), and the isolation
 # glycol pump B's lapsed permit still holds (P3.14), and 18 business plan lines
-OKAN = ROOT / "fakeplant" / "bundles" / "okan"
+OCANT = ROOT / "fakeplant" / "bundles" / "ocant"
 
 
 # ---- pack-defined tag grammar ------------------------------------------------------------------------
@@ -44,7 +44,7 @@ def kestrel_pack():
     ("KRGP:B1.VT2003.PV", None, "B1-VT-2003"),     # PI point
     ("C1-P-3002A", None, "C1-P-3002A"),
     ("P3002A (C1 DEHY)", "C1", "C1-P-3002A"),      # Maximo location, area from the text
-    ("10-PT-3003", None, None),                    # an Okan tag: two-digit area, not a Kestrel one
+    ("10-PT-3003", None, None),                    # an Ocant tag: two-digit area, not a Kestrel one
     ("A1-PT-101", None, None),                     # Kestrel loops have four digits
 ])
 def test_kestrel_tag_grammar(kestrel_pack, text, area, expected):
@@ -52,11 +52,11 @@ def test_kestrel_tag_grammar(kestrel_pack, text, area, expected):
 
 
 def test_area_is_read_in_the_packs_format(kestrel_pack):
-    okan = packs.load_pack("okan")
+    ocant = packs.load_pack("ocant")
     assert kestrel_pack.tags.area_in("P3002A (C1 DEHY)") == "C1"
     assert kestrel_pack.tags.area_in("Train 20 inlet") is None
-    assert okan.tags.area_in("Train 20 inlet") == "20"
-    assert okan.tags.area_in("P3002A (C1 DEHY)") is None
+    assert ocant.tags.area_in("Train 20 inlet") == "20"
+    assert ocant.tags.area_in("P3002A (C1 DEHY)") is None
     assert kestrel_pack.tags.is_area("B1") and not kestrel_pack.tags.is_area("10")
 
 
@@ -95,7 +95,7 @@ def test_bundle_paths_are_relative_to_the_bundle_and_the_pack_is_carried():
     ({"bundle": 1, "name": "Bad Name"}, {}, "name must be"),
     ({"bundle": 1, "name": "x"}, None, "pack file"),
     ({"bundle": 1, "name": "x"}, {"name": "x"}, "not a valid asset pack"),
-    ({"bundle": 1, "name": "x", "project": {"pack": "okan"}}, None, "project.pack is set by the bundle"),
+    ({"bundle": 1, "name": "x", "project": {"pack": "ocant"}}, None, "project.pack is set by the bundle"),
 ])
 def test_malformed_bundles_fail_explicitly(tmp_path, manifest, pack, error):
     if pack is None and "project" in manifest:
@@ -105,18 +105,18 @@ def test_malformed_bundles_fail_explicitly(tmp_path, manifest, pack, error):
 
 
 def test_every_facility_is_a_shipped_bundle_and_fuzer_packages_none():
-    """P1.6a: Okan's pack lives in its bundle like Kestrel's; src/fuzer holds no packs and no project files."""
+    """P1.6a: Ocant's pack lives in its bundle like Kestrel's; src/fuzer holds no packs and no project files."""
     from fuzer.resources import PACKAGE
 
     assert not (PACKAGE / "packs").exists() and not (ROOT / "projects").exists()
-    assert {"okan", "kestrel"} <= set(bundles.shipped()) == set(projects.repo_names())
-    for name, facility in (("okan", "OKAN"), ("kestrel", "KRGP")):
+    assert {"ocant", "kestrel"} <= set(bundles.shipped()) == set(projects.repo_names())
+    for name, facility in (("ocant", "OCANT"), ("kestrel", "KRGP")):
         assert packs.load_pack(name).facility == facility
         cfg = projects.config(None, name)  # no database row: the shipped bundle's project
         assert cfg["source"] == "repository" and cfg["pack_config"]["facility"] == facility
         assert packs.for_project(cfg).facility == facility
         assert Path(cfg["data"]).is_absolute()
-    assert projects.config(None, "okan")["data"] == str(ROOT / "fakeplant" / "data" / "okan")
+    assert projects.config(None, "ocant")["data"] == str(ROOT / "fakeplant" / "data" / "ocant")
     with pytest.raises(LookupError, match="no seed bundle"):
         packs.load_pack("nowhere")
     with pytest.raises(projects.ProjectError):
@@ -132,7 +132,7 @@ def test_nothing_facility_specific_remains_under_src_fuzer():
     for name in bundles.shipped():
         b = bundles.read(bundles.find(name))
         words |= {name.lower(), b["pack"].facility.lower()}
-    assert {"okan", "kestrel", "krgp"} <= words
+    assert {"ocant", "kestrel", "krgp"} <= words
     pattern = re.compile(r"\b(" + "|".join(sorted(map(re.escape, words))) + r")\b", re.IGNORECASE)
     hits = []
     for path in sorted(PACKAGE.rglob("*")):
@@ -236,7 +236,7 @@ def serving(monkeypatch):
     settings._first.clear()
 
 
-def test_kestrel_boots_from_its_bundle_with_nothing_from_okan(kestrel_url, serving):
+def test_kestrel_boots_from_its_bundle_with_nothing_from_ocant(kestrel_url, serving):
     from fuzer.api import home, investigation
     from fuzer.ops import pipeline
     from fuzer.sources import ingest
@@ -344,7 +344,7 @@ def test_kestrel_boots_from_its_bundle_with_nothing_from_okan(kestrel_url, servi
     stats = client.get("/stats").json()
     assert (stats["pack"], stats["facility"]) == ("kestrel", "KRGP")
     assert stats["entities"]["tag"] == 82
-    assert client.get("/demo/okan/investigation").status_code >= 400  # the Okan journey isn't Kestrel's
+    assert client.get("/demo/ocant/investigation").status_code >= 400  # the Ocant journey isn't Kestrel's
     assert client.get("/demo/investigation").status_code == 404  # and Kestrel's bundle defines none
 
 
@@ -357,22 +357,22 @@ def test_each_database_serves_its_own_pack(kestrel_url, serving):
     with db.connect(url=kestrel_url) as conn:
         db.init_schema(conn)
         assert bundles.init(conn, KESTREL, by="test")["status"] == "initialised"
-    okan_url = _fresh("okan_bundle")
+    ocant_url = _fresh("ocant_bundle")
     try:
-        with db.connect(url=okan_url) as conn:
+        with db.connect(url=ocant_url) as conn:
             db.init_schema(conn)
-            assert bundles.init(conn, OKAN, by="test")["status"] == "initialised"  # config only; no exports needed
-        serving(okan_url)
-        assert deps.pack().facility == "OKAN" and mcp_server.PACK.facility == "OKAN"
+            assert bundles.init(conn, OCANT, by="test")["status"] == "initialised"  # config only; no exports needed
+        serving(ocant_url)
+        assert deps.pack().facility == "OCANT" and mcp_server.PACK.facility == "OCANT"
         serving(kestrel_url)
         assert deps.pack().facility == "KRGP" and mcp_server.PACK.facility == "KRGP"
         assert "facility KRGP" in mcp_server.instructions(deps.pack())
     finally:
-        _drop("okan_bundle")
+        _drop("ocant_bundle")
 
 
 def test_a_database_without_a_project_serves_no_default_pack(serving, capsys):
-    """Phase 5: there is no Okan fallback. A database that holds no project names that, and says how to fix it;
+    """Phase 5: there is no Ocant fallback. A database that holds no project names that, and says how to fix it;
     the first project is the one a bundle stored with the `public` register, not a setting."""
     from fuzer.cli import main
 
@@ -388,14 +388,14 @@ def test_a_database_without_a_project_serves_no_default_pack(serving, capsys):
             assert settings.project() is None
         with pytest.raises(SystemExit, match="No project to serve"):
             main(["rebuild"])
-        main(["init", "--bundle", str(OKAN)])  # works on an empty database
+        main(["init", "--bundle", str(OCANT)])  # works on an empty database
         assert '"status": "initialised"' in capsys.readouterr().out
         packs.clear_cache()
         settings._first.clear()
         with db.connect(url=url) as conn:
-            assert projects.active(conn) == "okan" and packs.current_pack(conn).facility == "OKAN"
+            assert projects.active(conn) == "ocant" and packs.current_pack(conn).facility == "OCANT"
             assert conn.execute("select count(*) as n from setting where key = 'project.active'").fetchone()["n"] == 0
-        assert settings.project() == "okan"  # settings are scoped to the first project without naming it anywhere
+        assert settings.project() == "ocant"  # settings are scoped to the first project without naming it anywhere
     finally:
         _drop("no_project_yet")
 
@@ -424,26 +424,26 @@ def test_a_bundle_missing_its_own_exports_folder_fails(tmp_path):
 # ---- several projects in one database (multi-project phase 2) ---------------------------------------
 
 def test_two_projects_share_one_database_without_seeing_each_other(serving, monkeypatch):
-    """Okan is the database's first project (public); Kestrel is added beside it in its own schema, ingested and
+    """Ocant is the database's first project (public); Kestrel is added beside it in its own schema, ingested and
     rebuilt there. Each project's code sees only its own register, pack and settings; accounts stay shared."""
     from fuzer.api import deps
     from fuzer.ops import pipeline
     from fuzer.sources import ingest
 
     deps.rebuilder.wait()  # an earlier test's rebuild on the default queue finishes first, so it can't land here
-    okan_before = deps.rebuilder.status()["last"]
+    ocant_before = deps.rebuilder.status()["last"]
     url = _fresh("two_projects")
     serving(url)
     monkeypatch.setenv("FUZER_TIMESERIES", "synthetic")  # as on Render: process-wide, meant for the first project
-    monkeypatch.setenv("FUZER_DATA_DIR", "/srv/okan")
+    monkeypatch.setenv("FUZER_DATA_DIR", "/srv/ocant")
     try:
         with db.connect(url=url) as conn:
             db.init_schema(conn)
-            assert bundles.init(conn, OKAN, by="test")["status"] == "initialised"
+            assert bundles.init(conn, OCANT, by="test")["status"] == "initialised"
             added = bundles.init(conn, KESTREL, by="test")
             assert (added["status"], added["schema"]) == ("added", "proj_kestrel")
             assert bundles.init(conn, KESTREL, by="test")["status"] == "unchanged"
-            assert projects.active(conn) == "okan"  # the first project stays the database's default
+            assert projects.active(conn) == "ocant"  # the first project stays the database's default
             conn.execute("insert into access_account (id, tenant_id, object_id, display_name, enabled, owner) "
                          "values ('a1', 't', 'o', 'Ana', true, true)")
             conn.commit()
@@ -461,10 +461,10 @@ def test_two_projects_share_one_database_without_seeing_each_other(serving, monk
                 from fuzer.sources import timeseries
 
                 assert projects.field("data") == added["data"] and projects.field("timezone") == "America/Denver"
-                # Its own historian: Kestrel's process model, from its own data folder, not Okan's.
+                # Its own historian: Kestrel's process model, from its own data folder, not Ocant's.
                 provider = timeseries.provider()
                 assert provider.name == "synthetic" and provider.model and provider.model.covers("KRGP:B1.PT2001.PV")
-                assert provider.model.climate["mean"] == 10.0  # inland Colorado, not Okan's offshore tropics
+                assert provider.model.climate["mean"] == 10.0  # inland Colorado, not Ocant's offshore tropics
                 # Its historian has values, and they move together: yesterday's compressor trip (placed relative to
                 # today, #456) drops the compressor's discharge pressure from about 66 barg to its settle-out pressure.
                 from fuzer.analysis import values
@@ -479,16 +479,16 @@ def test_two_projects_share_one_database_without_seeing_each_other(serving, monk
                 deps.rebuilder.request()
                 deps.rebuilder.wait()
                 assert deps.rebuilder.last["stats"]["entities"] == KESTREL_ENTITIES, deps.rebuilder.last
-            assert deps.rebuilder.status()["last"] == okan_before  # Okan's queue didn't run
-            assert projects.field("data") == "/srv/okan" and projects.field("timeseries") == "synthetic"
+            assert deps.rebuilder.status()["last"] == ocant_before  # Ocant's queue didn't run
+            assert projects.field("data") == "/srv/ocant" and projects.field("timeseries") == "synthetic"
 
-            # Back in the first project: none of Kestrel's records or entities, and Okan's pack.
+            # Back in the first project: none of Kestrel's records or entities, and Ocant's pack.
             assert conn.execute("select count(*) as n from source_record").fetchone()["n"] == 0
             assert conn.execute("select count(*) as n from entity").fetchone()["n"] == 0
-            assert packs.current_pack(conn).facility == "OKAN" and deps.pack().facility == "OKAN"
+            assert packs.current_pack(conn).facility == "OCANT" and deps.pack().facility == "OCANT"
             n = conn.execute("select count(*) as n from proj_kestrel.entity").fetchone()["n"]
             assert n >= KESTREL_ENTITIES  # Kestrel's register is where it was built
-            with projects.use(conn, "okan"), db.connect(url=url) as o:
+            with projects.use(conn, "ocant"), db.connect(url=url) as o:
                 assert o.execute("select count(*) as n from entity").fetchone()["n"] == 0
     finally:
         _drop("two_projects")
@@ -507,10 +507,10 @@ def test_scheduled_jobs_run_once_per_project_in_its_own_schema(serving, tmp_path
     try:
         with db.connect(url=url) as conn:
             db.init_schema(conn)
-            bundles.init(conn, OKAN, by="test")
+            bundles.init(conn, OCANT, by="test")
             added = bundles.init(conn, KESTREL, by="test")
-        fuzer = jobs.Fuzer(data_dir=str(tmp_path), database_url=url)  # Okan's folder: empty here
-        assert fuzer.targets() == [("kestrel", added["data"]), ("okan", str(tmp_path))]
+        fuzer = jobs.Fuzer(data_dir=str(tmp_path), database_url=url)  # Ocant's folder: empty here
+        assert fuzer.targets() == [("kestrel", added["data"]), ("ocant", str(tmp_path))]
 
         schedule = next(s for s in jobs.schedules if s.job_name == "refresh_all")
         from datetime import datetime
@@ -520,20 +520,20 @@ def test_scheduled_jobs_run_once_per_project_in_its_own_schema(serving, tmp_path
             with dg.build_schedule_context(instance=instance, resources={"fuzer": fuzer},
                                            scheduled_execution_time=at) as ctx:
                 runs = schedule.evaluate_tick(ctx).run_requests
-            assert sorted(r.tags[jobs.PROJECT_TAG] for r in runs) == ["kestrel", "okan"]
+            assert sorted(r.tags[jobs.PROJECT_TAG] for r in runs) == ["kestrel", "ocant"]
             # A project whose previous run is still going skips the tick rather than queue another behind it.
             instance.add_run(dg.DagsterRun(job_name="refresh_all", run_id="still-running",
                                            status=dg.DagsterRunStatus.STARTED, tags=jobs.project_tags("kestrel")))
             with dg.build_schedule_context(instance=instance, resources={"fuzer": fuzer},
                                            scheduled_execution_time=at) as ctx:
                 runs = schedule.evaluate_tick(ctx).run_requests
-            assert [r.tags[jobs.PROJECT_TAG] for r in runs] == ["okan"]
+            assert [r.tags[jobs.PROJECT_TAG] for r in runs] == ["ocant"]
             # The five-minute jobs start one run for every project together, not a process each.
             tick = next(s for s in jobs.schedules if s.job_name == "work_tick")
             with dg.build_schedule_context(instance=instance, resources={"fuzer": fuzer},
                                            scheduled_execution_time=at) as ctx:
                 runs = tick.evaluate_tick(ctx).run_requests
-            assert [r.tags[jobs.PROJECTS_TAG] for r in runs] == ["kestrel,okan"]
+            assert [r.tags[jobs.PROJECTS_TAG] for r in runs] == ["kestrel,ocant"]
             assert jobs.PROJECT_TAG not in runs[0].tags
             # So do the other light ones: source health, the provider poll and the detectors up to hourly.
             for name in ("source_health", "providers_poll", "detect_hourly"):
@@ -541,18 +541,18 @@ def test_scheduled_jobs_run_once_per_project_in_its_own_schema(serving, tmp_path
                 with dg.build_schedule_context(instance=instance, resources={"fuzer": fuzer},
                                                scheduled_execution_time=at) as ctx:
                     runs = light.evaluate_tick(ctx).run_requests
-                assert [r.tags[jobs.PROJECTS_TAG] for r in runs] == ["kestrel,okan"], name
+                assert [r.tags[jobs.PROJECTS_TAG] for r in runs] == ["kestrel,ocant"], name
 
         scope = db.scope()
-        done = jobs.work_tick.execute_in_process(resources={"fuzer": fuzer}, tags={jobs.PROJECTS_TAG: "kestrel,okan"})
+        done = jobs.work_tick.execute_in_process(resources={"fuzer": fuzer}, tags={jobs.PROJECTS_TAG: "kestrel,ocant"})
         said = capfd.readouterr().err
-        assert done.success and said.index("kestrel: work tick:") < said.index("okan: work tick:")
+        assert done.success and said.index("kestrel: work tick:") < said.index("ocant: work tick:")
         assert db.scope() == scope  # the run's process is left in the scope it started in
         broken = jobs.work_tick.execute_in_process(resources={"fuzer": fuzer}, raise_on_error=False,
-                                                   tags={jobs.PROJECTS_TAG: "nowhere,okan"})
+                                                   tags={jobs.PROJECTS_TAG: "nowhere,ocant"})
         assert not broken.success  # one project failing fails the run, after the others were done
         said = capfd.readouterr().err
-        assert "nowhere: failed:" in said and "okan: work tick:" in said
+        assert "nowhere: failed:" in said and "ocant: work tick:" in said
 
         sensed = jobs.new_exports(dg.build_sensor_context(resources={"fuzer": fuzer}))
         assert [r.tags[jobs.PROJECT_TAG] for r in sensed.run_requests] == ["kestrel"]  # only Kestrel has exports
@@ -565,7 +565,7 @@ def test_scheduled_jobs_run_once_per_project_in_its_own_schema(serving, tmp_path
         meta = {e.asset_key.path[-1]: e.materialization.metadata for e in result.get_asset_materialization_events()}
         assert meta["register"]["entities"].value == KESTREL_ENTITIES
         with db.connect(url=url, schema="public") as conn:
-            assert conn.execute("select count(*) as n from entity").fetchone()["n"] == 0  # Okan's is untouched
+            assert conn.execute("select count(*) as n from entity").fetchone()["n"] == 0  # Ocant's is untouched
             assert conn.execute("select count(*) as n from proj_kestrel.entity").fetchone()["n"] >= KESTREL_ENTITIES
     finally:
         db.set_default(before)

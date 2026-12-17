@@ -53,7 +53,7 @@ def refresh_logs():
 def test_a_failed_run_reaches_the_webhook_with_its_project_and_a_link_to_the_run(webhook):
     instance = dg.DagsterInstance.ephemeral()
     result = refresh_logs.execute_in_process(instance=instance, raise_on_error=False,
-                                             tags={jobs.PROJECT_TAG: "okan"})
+                                             tags={jobs.PROJECT_TAG: "ocant"})
     run = result.dagster_run
     context = dg.build_run_status_sensor_context(
         sensor_name="alert_on_failure", dagster_instance=instance, dagster_run=run,
@@ -63,7 +63,7 @@ def test_a_failed_run_reaches_the_webhook_with_its_project_and_a_link_to_the_run
 
     assert len(webhook) == 1
     text = webhook[0]["text"]
-    assert text.startswith(f"Fuzer (okan): job 'refresh_logs' failed (run {run.run_id[:8]})")
+    assert text.startswith(f"Fuzer (ocant): job 'refresh_logs' failed (run {run.run_id[:8]})")
     assert text.endswith(f"Jobs: https://fuzer.example/#/jobs/run/{run.run_id}")
 
 
@@ -87,14 +87,14 @@ class Instance:
 
 
 def test_a_failing_sensor_is_reported_once_and_again_after_it_recovers_and_fails_again():
-    inst = Instance({"new_exports": ("SENSOR", tick(100, "FAILURE", "permission denied: /data/okan")),
+    inst = Instance({"new_exports": ("SENSOR", tick(100, "FAILURE", "permission denied: /data/ocant")),
                      "work_tick_schedule": ("SCHEDULE", tick(100, "SUCCESS")),
                      "dataset_schedules": ("SENSOR", tick(90, "SKIPPED"))})
     new, seen = jobs.failed_ticks(inst, {})
     assert [(f["kind"], f["name"], f["error"]) for f in new] == [("sensor", "new_exports",
-                                                                  "permission denied: /data/okan")]
+                                                                  "permission denied: /data/ocant")]
 
-    inst.latest["new_exports"] = ("SENSOR", tick(400, "FAILURE", "permission denied: /data/okan"))
+    inst.latest["new_exports"] = ("SENSOR", tick(400, "FAILURE", "permission denied: /data/ocant"))
     assert jobs.failed_ticks(inst, seen)[0][0]["at"] == 400  # still failing, a later tick: said again
     assert jobs.failed_ticks(inst, {"new_exports": 400})[0] == []  # the same tick: said once
 
@@ -159,7 +159,7 @@ def test_a_run_a_deploy_interrupted_is_not_reported_but_one_with_no_stop_beside_
     monkeypatch.setenv("DAGSTER_HOME", str(tmp_path))
     _no_stops()
     instance = dg.DagsterInstance.ephemeral()
-    run, event, ended = _marked_failed(instance, {jobs.PROJECT_TAG: "okan", "dagster/schedule_name": "logs_schedule"})
+    run, event, ended = _marked_failed(instance, {jobs.PROJECT_TAG: "ocant", "dagster/schedule_name": "logs_schedule"})
     assert "marked as failed from outside the execution context" in event.dagster_event.message
     jobs.alert_on_failure(_context(instance, run, event))  # no stop recorded: an unexplained death is reported
     assert len(webhook) == 1
@@ -214,7 +214,7 @@ def test_a_sensor_refresh_a_deploy_interrupted_is_started_again_and_not_reported
     monkeypatch.setenv("DAGSTER_HOME", str(tmp_path))
     _no_stops()
     instance = dg.DagsterInstance.ephemeral()
-    run, event, ended = _marked_failed(instance, {jobs.PROJECT_TAG: "okan", "dagster/sensor_name": "new_exports",
+    run, event, ended = _marked_failed(instance, {jobs.PROJECT_TAG: "ocant", "dagster/sensor_name": "new_exports",
                                                   "changed_exports": "wells"})
     run = run._replace(job_name="refresh_all", asset_selection=frozenset({dg.AssetKey("wells"), dg.AssetKey("register")}))
     stops.mark_stopped(now=ended + 20)
@@ -223,7 +223,7 @@ def test_a_sensor_refresh_a_deploy_interrupted_is_started_again_and_not_reported
     got = jobs.rerun_interrupted(ctx)
     assert isinstance(got, dg.RunRequest) and got.run_key == f"rerun:{run.run_id}"
     assert set(got.asset_selection) == {dg.AssetKey("wells"), dg.AssetKey("register")}
-    assert got.tags[jobs.PROJECT_TAG] == "okan" and got.tags["changed_exports"] == "wells"
+    assert got.tags[jobs.PROJECT_TAG] == "ocant" and got.tags["changed_exports"] == "wells"
     assert got.tags[jobs.RERUNS_TAG] == "1" and not any(k.startswith("dagster/") for k in got.tags)
     jobs.alert_on_failure(ctx)
     assert webhook == []

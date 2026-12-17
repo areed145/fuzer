@@ -7,13 +7,13 @@ from fuzer.core.pack import load_pack
 from fuzer.core.taxonomy import Taxonomy
 from fuzer.graph import queries
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 
 
 @pytest.fixture(scope="module")
-def conn(okan_db):
-    c = okan_db.conn
-    c.stats = okan_db.built.stats
+def conn(ocant_db):
+    c = ocant_db.conn
+    c.stats = ocant_db.built.stats
     yield c
 
 
@@ -76,7 +76,7 @@ def test_members_include_subtypes(conn):
 
 
 def test_hierarchy_levels(conn):
-    g = queries.entity(conn, fid(conn, "OKAN"))["golden"]
+    g = queries.entity(conn, fid(conn, "OCANT"))["golden"]
     assert g["iso14224_level"]["value"] == "installation" and g["isa95_level"]["value"] == "site"
 
 
@@ -87,7 +87,7 @@ def test_entity_links_are_capped_with_totals(conn):
 
 
 def test_pack_extensions():
-    pack = load_pack("okan")
+    pack = load_pack("ocant")
     pack.classification = {**pack.classification, "extra_classes": {
         "FH": {"name": "Fired heaters", "category": "mechanical", "types": {"BX": "Box"}}},
         "tag_functions": {**pack.classification["tag_functions"], "H": "FH.BX"}}

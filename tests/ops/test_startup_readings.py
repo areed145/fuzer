@@ -10,7 +10,7 @@ from fuzer.graph import llm_links
 from fuzer.ops import pipeline
 from fuzer.sources import llm_curves, llm_docs, llm_pids
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 
 
 def _skip_other_readers(monkeypatch):
@@ -19,8 +19,8 @@ def _skip_other_readers(monkeypatch):
     monkeypatch.setattr(llm_curves, "queue_reviews", lambda conn, pack: 0)
 
 
-def test_startup_reads_once_and_only_rereads_changed_text(okan_db, monkeypatch):
-    conn = okan_db.conn
+def test_startup_reads_once_and_only_rereads_changed_text(ocant_db, monkeypatch):
+    conn = ocant_db.conn
     conn.execute("delete from source_record where source = 'oplog' or "
                  "(source = 'ec' and record_type in ('daily_report', 'downtime'))")
     conn.execute("insert into source_record (source, record_type, source_key, payload) "
@@ -29,7 +29,7 @@ def test_startup_reads_once_and_only_rereads_changed_text(okan_db, monkeypatch):
     conn.commit()
     fake = FakeClaude()
     create = fake.beta.messages.create
-    scope = db.Scope("okan")
+    scope = db.Scope("ocant")
 
     def scoped_create(**kwargs):
         assert db.scope() == scope
@@ -88,8 +88,8 @@ def test_keyless_startup_applies_cached_readings_without_model_calls(monkeypatch
     assert any("Configure the provider API key" in msg for msg in reports) == bool(pending)
 
 
-def test_startup_recovers_datasheet_reviews_after_interrupted_read(okan_db, monkeypatch):
-    conn = okan_db.conn
+def test_startup_recovers_datasheet_reviews_after_interrupted_read(ocant_db, monkeypatch):
+    conn = ocant_db.conn
     row = conn.execute("select source_key, payload from source_record where source = 'edms' "
                        "and record_type = 'document' and payload->>'doc_type' = 'datasheet' limit 1").fetchone()
     conn.execute("insert into llm_extraction (source, source_key, text_hash, model, prompt_version, result) "

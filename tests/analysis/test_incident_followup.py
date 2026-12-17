@@ -1,4 +1,4 @@
-"""Repeat incidents and corrective work ageing (#350), on the Okan field: train A's 2nd-stage compressor (20-K-2300A)
+"""Repeat incidents and corrective work ageing (#350), on the Ocant field: train A's 2nd-stage compressor (20-K-2300A)
 trips five times over two years, twice after the corrective work on an earlier trip was recorded closed. Linked work is
 a proxy, not an action register."""
 
@@ -10,8 +10,8 @@ from fuzer.analysis import incident_followup as fu
 from fuzer.plots import troubleshooting
 
 
-def test_repeats_per_unit_and_work_that_closed_before_a_repeat(okan_db):
-    out = fu.repeats(okan_db.conn)  # two years to Okan's latest daily report
+def test_repeats_per_unit_and_work_that_closed_before_a_repeat(ocant_db):
+    out = fu.repeats(ocant_db.conn)  # two years to Ocant's latest daily report
     top = out["units"][0]
     assert top["unit"] == "20-K-2300A" and top["repeat"] and top["incidents"] == 5
     assert len(top["days_between"]) == 4 and all(d > 0 for d in top["days_between"])
@@ -28,10 +28,10 @@ def test_repeats_per_unit_and_work_that_closed_before_a_repeat(okan_db):
     assert any(not u["repeat"] for u in out["units"])
 
 
-def test_open_linked_work_is_aged_at_the_latest_day(okan_db):
-    conn = okan_db.conn
+def test_open_linked_work_is_aged_at_the_latest_day(ocant_db):
+    conn = ocant_db.conn
     out = fu.repeats(conn)
-    assert out["summary"]["open_orders"] == 0  # Okan's linked orders are all closed
+    assert out["summary"]["open_orders"] == 0  # Ocant's linked orders are all closed
     wo = out["closed_work"][0]["id"]
     conn.execute("insert into golden (fuzer_id, field, value, source, rule) values (%s, 'status', %s, 'test', 'test') "
                  "on conflict (fuzer_id, field) do update set value = excluded.value", (wo, Jsonb("REL")))
@@ -44,12 +44,12 @@ def test_open_linked_work_is_aged_at_the_latest_day(okan_db):
     conn.rollback()
 
 
-def test_repeats_reach_people_and_agents(okan_db):
+def test_repeats_reach_people_and_agents(ocant_db):
     from fuzer import api
     r = TestClient(api.app).get("/incidents/repeats")
     assert r.status_code == 200, r.text
     assert r.json()["units"][0]["unit"] == "20-K-2300A"
     assert mcp_server.incident_repeats()["summary"]["repeat_units"] >= 1
-    fig = troubleshooting.incident_repeats(okan_db.conn)
+    fig = troubleshooting.incident_repeats(ocant_db.conn)
     assert fig.data[0]["name"] == "incidents" and fig.summary["came_back_after_closed_work"]
-    okan_db.conn.rollback()
+    ocant_db.conn.rollback()

@@ -1,4 +1,4 @@
-"""Okan's stage capacities and the paper trail an old asset keeps them in.
+"""Ocant's stage capacities and the paper trail an old asset keeps them in.
 
 The hidden truth is one rating per flow stage, dated. Three registers hold it the way a 1998 field
 does: design values from the original datasheets (bbl/d, MMscf/d), a yearly production engineering

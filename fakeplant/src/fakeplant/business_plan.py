@@ -5,7 +5,7 @@ over a quarter, with the hours and cost it estimates; the estimates sit a little
 takes, so plan against actual shows a variance both ways. A few lines plan work nothing has started on yet.
 
     export(folder, seed)   the lines, for any folder with sap_floc.csv, sap_work_orders.csv and
-                           sap_maintenance_plans.csv: generated dates (Okan) or relative ones (`today-30d`, Kestrel
+                           sap_maintenance_plans.csv: generated dates (Ocant) or relative ones (`today-30d`, Kestrel
                            and Harrier), written back in the same form
     write(folder, seed)    the lines as business_plan_lines.csv in that folder
 

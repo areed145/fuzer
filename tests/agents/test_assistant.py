@@ -13,12 +13,12 @@ from fuzer.core.pack import load_pack
 from fuzer.graph import lessons, llm_links, queries
 from fuzer.ops import pipeline
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 
 
 @pytest.fixture(scope="module")
-def conn(okan_db):
-    c = okan_db.conn
+def conn(ocant_db):
+    c = ocant_db.conn
     lessons.MIN_INCIDENTS = 1
     pipeline.rebuild(c, PACK)  # the reader picks candidates from the register
     llm_links.run(c, PACK, client=FakeClaude(), workers=1, sources=["oplog"])
@@ -27,7 +27,7 @@ def conn(okan_db):
     lessons.MIN_INCIDENTS = 2
 
 
-def test_brief_for_the_okan_compressor_incident(conn):
+def test_brief_for_the_ocant_compressor_incident(conn):
     march = next(i for i in queries.incidents(conn, queries.resolve_ref(conn, PACK, "20-K-2200B"))["items"]
                  if i["start"].startswith("2024-03"))
     b = assistant.brief(conn, PACK, march["id"])
@@ -37,7 +37,7 @@ def test_brief_for_the_okan_compressor_incident(conn):
     assert b["process_values"]["series"] and b["process_values"]["provider"] == "synthetic"
 
 
-def test_brief_suggests_matching_okan_guide(conn):
+def test_brief_suggests_matching_ocant_guide(conn):
     incident = next(i for i in queries.incidents(conn, queries.resolve_ref(conn, PACK, "20-V-2001"))["items"]
                     if i["start"] == "2024-11-05")
     b = assistant.brief(conn, PACK, incident["id"])

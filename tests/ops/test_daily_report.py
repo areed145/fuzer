@@ -13,13 +13,13 @@ from fuzer.graph import operations
 from fuzer.ops import daily_report
 from fuzer.workflow import engine
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 pytestmark = pytest.mark.sequence  # (#137) days closed, then late records make a new version, then the draft and the reporter
 
 
 @pytest.fixture(scope="module")
-def conn(okan_db):
-    c = okan_db.conn
+def conn(ocant_db):
+    c = ocant_db.conn
     engine.load_defaults(c)
     yield c
 
@@ -79,7 +79,7 @@ def test_efficiency_is_the_registered_metric_for_the_report_day(conn):
 
 
 def test_a_gas_figure_frozen_for_a_week_is_said_not_reported(conn):
-    """#1386 (tour C, A8): gas 109,476 Mscf on both days read as a reading. Okan's daily reports give the same gas
+    """#1386 (tour C, A8): gas 109,476 Mscf on both days read as a reading. Ocant's daily reports give the same gas
     export and flare every day of late December; lift gas changes. The report says the frozen ones are not reported,
     and the Gas produced and Gas flared stats are unknown with that said, not a total of the stuck figure."""
     from fuzer.core import metrics

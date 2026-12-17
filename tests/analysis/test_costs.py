@@ -1,4 +1,4 @@
-"""Work order cost and the cost of unreliability (P7.3c, #335 and #352), on the Okan field. Okan's SAP export states no
+"""Work order cost and the cost of unreliability (P7.3c, #335 and #352), on the Ocant field. Ocant's SAP export states no
 currency, so its cost is in an unknown currency: counted, shown, never summed with a known one."""
 
 from fastapi.testclient import TestClient
@@ -16,9 +16,9 @@ def _set_currency(conn, ids: list[str], cur: str) -> None:
                      "'test') on conflict (fuzer_id, field) do update set value = excluded.value", (i, Jsonb(cur)))
 
 
-def test_spend_never_mixes_currencies_and_counts_orders_without_cost(okan_db):
-    conn = okan_db.conn
-    out = costs.spend(conn, by="type", limit=0)  # the year to Okan's latest daily report
+def test_spend_never_mixes_currencies_and_counts_orders_without_cost(ocant_db):
+    conn = ocant_db.conn
+    out = costs.spend(conn, by="type", limit=0)  # the year to Ocant's latest daily report
     assert out["currencies"] == ["unknown"] and not out["mixed_currencies"]
     assert out["orders_without_cost"] and out["orders_without_cost"] < out["orders"]
     assert out["without_cost_pct"] == round(100 * out["orders_without_cost"] / out["orders"], 1)
@@ -39,11 +39,11 @@ def test_spend_never_mixes_currencies_and_counts_orders_without_cost(okan_db):
     conn.rollback()
 
 
-def test_the_cost_of_unreliability_adds_parts_only_in_one_currency(okan_db):
-    conn = okan_db.conn
-    pack = load_pack("okan")
+def test_the_cost_of_unreliability_adds_parts_only_in_one_currency(ocant_db):
+    conn = ocant_db.conn
+    pack = load_pack("ocant")
     out = costs.unreliability(conn, pack, limit=0)
-    assert out["price"] == {"oil_bbl": 75.0, "currency": "USD", "source": "pack okan"}
+    assert out["price"] == {"oil_bbl": 75.0, "currency": "USD", "source": "pack ocant"}
     sep = next(u for u in out["units"] if u["unit"] == "40-V-2002")
     assert sep["lost_oil_value"] == round(sep["lost_oil_bbl"] * 75) and list(sep["order_cost"]) == ["unknown"]
     parts = sep["order_cost"]["unknown"]
@@ -58,7 +58,7 @@ def test_the_cost_of_unreliability_adds_parts_only_in_one_currency(okan_db):
     conn.rollback()
 
 
-def test_costs_reach_people_and_agents(okan_db):
+def test_costs_reach_people_and_agents(ocant_db):
     from fuzer import api
     client = TestClient(api.app)
     r = client.get("/plant/cost-of-unreliability")
@@ -67,9 +67,9 @@ def test_costs_reach_people_and_agents(okan_db):
     assert mcp_server.maintenance_spend(by="class")["currencies"] == ["unknown"]
     assert "error" in mcp_server.maintenance_spend(by="colour")
     assert mcp_server.cost_of_unreliability()["units"][0]["refs"]
-    conn = okan_db.conn
+    conn = ocant_db.conn
     fig = maintenance.spend(conn, by="unit")
     assert fig.data[0]["name"] == "cost, currency unknown"  # the plot labels an unknown currency as unknown
-    fig = maintenance.unreliability(conn, load_pack("okan"))
+    fig = maintenance.unreliability(conn, load_pack("ocant"))
     assert [t["name"] for t in fig.data] == ["lost oil (USD at 75 per bbl)", "corrective orders, currency unknown"]
     conn.rollback()

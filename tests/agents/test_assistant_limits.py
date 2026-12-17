@@ -6,7 +6,7 @@ from fuzer.agents import service
 from fuzer.core import settings
 
 
-def test_web_assistant_admits_bounded_questions_and_times_out_with_recovery(okan_db, monkeypatch):
+def test_web_assistant_admits_bounded_questions_and_times_out_with_recovery(ocant_db, monkeypatch):
     class Team:
         def create_session(self, **kwargs):
             return object()

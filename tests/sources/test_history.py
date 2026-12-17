@@ -10,21 +10,21 @@ from fuzer.graph import queries
 from fuzer.ops import pipeline
 from fuzer.sources import ingest
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 
 
 pytestmark = pytest.mark.sequence  # (#137) a reload that changes nothing, then one that does
 
 
 @pytest.fixture(scope="module")
-def setup(okan_db, tmp_path_factory):
+def setup(ocant_db, tmp_path_factory):
     """These tests edit the exports, so they get their own copy (the shared one stays as loaded). Manifest
     records hold absolute file paths, so the copy is loaded once and that move isn't counted as history."""
     import shutil
 
-    c = okan_db.conn
+    c = ocant_db.conn
     data = tmp_path_factory.mktemp("history") / "data"
-    shutil.copytree(okan_db.data, data)
+    shutil.copytree(ocant_db.data, data)
     ingest.ingest(c, data)
     c.execute("delete from source_record_history")
     c.commit()

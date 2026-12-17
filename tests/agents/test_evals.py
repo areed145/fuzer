@@ -16,8 +16,8 @@ SKILL = "maintenance-integrity/compression"
 
 
 @pytest.fixture(scope="module")
-def conn(okan_db):
-    return okan_db.conn
+def conn(ocant_db):
+    return ocant_db.conn
 
 
 @pytest.fixture(autouse=True)
@@ -99,7 +99,7 @@ def test_without_a_model_a_skill_run_is_refused_before_spending(conn, monkeypatc
 def _summary(conn, headline, points, facts):
     from psycopg.types.json import Jsonb
 
-    fid = conn.execute("select fuzer_id from entity_label where label = 'OKAN-20'").fetchone()["fuzer_id"]
+    fid = conn.execute("select fuzer_id from entity_label where label = 'OCANT-20'").fetchone()["fuzer_id"]
     conn.execute("insert into entity_summary (fuzer_id, headline, points, facts) values (%s, %s, %s, %s)",
                  (fid, headline, Jsonb(points), Jsonb({"id": fid, **facts})))
     conn.commit()

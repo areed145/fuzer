@@ -34,7 +34,7 @@ people, workflows and AI agents share.
 
 - **Run it**
 
-    [Getting started](getting-started.md) takes you from a clean checkout to the Okan demo;
+    [Getting started](getting-started.md) takes you from a clean checkout to the Ocant demo;
     [a tour of the app](tour.md) shows each page.
 
 - **Build on it**
@@ -58,7 +58,7 @@ flowchart TB
 ```
 
 ![All work: everything that came in, one row per event](assets/screens/guides/ioc-allwork-desktop.png){ loading=lazy }
-*All work on the Okan demo: a fictional field with synthetic data, worked by a sample crew on today's clock.*
+*All work on the Ocant demo: a fictional field with synthetic data, worked by a sample crew on today's clock.*
 
 ## Reading order
 

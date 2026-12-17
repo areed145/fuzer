@@ -1,4 +1,4 @@
-"""What a site hasn't loaded is unknown, never none. Okan's shared test plant has no bypass register and no business
+"""What a site hasn't loaded is unknown, never none. Ocant's shared test plant has no bypass register and no business
 plan: the measures, the report's panels, the AI note's facts and the shift handover say so and why, and Plan against
 actual says it in one line instead of empty panels. Once a bypass register is loaded, nothing in place reads 0."""
 
@@ -24,8 +24,8 @@ def test_the_bypass_measures_say_the_register_s_missing_text():
     assert rowsets.builtin()["bypasses.active"]["from"]["missing"] == safeguards.NO_REGISTER
 
 
-def test_without_a_bypass_register_every_place_says_unknown_and_why(okan_db):
-    conn, pack = okan_db.conn, current_pack()
+def test_without_a_bypass_register_every_place_says_unknown_and_why(ocant_db):
+    conn, pack = ocant_db.conn, current_pack()
     assert not safeguards.loaded(conn)
     v = metrics.value(conn, pack, "safety.bypasses_active", window="1d", at=DAY)
     assert v["value"] is None and v["unknown"] and v["note"] == safeguards.NO_REGISTER
@@ -47,8 +47,8 @@ def test_without_a_bypass_register_every_place_says_unknown_and_why(okan_db):
     assert f["unknown"] == {"Active bypasses": safeguards.NO_REGISTER} and f["sections"]["Active bypasses"] == []
 
 
-def test_a_loaded_register_with_nothing_in_place_reads_zero(okan_db):
-    conn, pack = okan_db.conn, current_pack()
+def test_a_loaded_register_with_nothing_in_place_reads_zero(ocant_db):
+    conn, pack = ocant_db.conn, current_pack()
     tag = conn.execute("select e.fuzer_id from entity e join entity_label l using (fuzer_id) "
                        "where e.kind = 'tag' and l.label = '20-K-2200B'").fetchone()
     tag = tag["fuzer_id"] if tag else conn.execute("select fuzer_id from entity where kind = 'tag' limit 1").fetchone()["fuzer_id"]
@@ -74,8 +74,8 @@ def test_a_loaded_register_with_nothing_in_place_reads_zero(okan_db):
         conn.rollback()
 
 
-def test_without_a_business_plan_the_report_says_so_in_one_line(okan_db):
-    conn, pack = okan_db.conn, current_pack()
+def test_without_a_business_plan_the_report_says_so_in_one_line(ocant_db):
+    conn, pack = ocant_db.conn, current_pack()
     assert not business_plan.loaded(conn)
     v = report_pages.view(conn, pack, "plan", window="qtd", at=DAY)
     assert v["unknown"] == [{"rows": ["headline", "per-program", "lines"], "note": "No business plan loaded"}]

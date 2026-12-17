@@ -5,7 +5,7 @@ what they hand to Fuzer is what a US operator's systems would export. `convert_d
 exports in place: columns named for a metric unit (`whp_barg`, `oil_sm3d`) become their US twins (`whp_psig`,
 `oil_bbld`) with the values converted, a value beside a unit column (`unit`, `engunits`, `eu`, `x_unit`) is
 converted with its unit, and quantities written in free text (operator logs, notification text, procedures) read
-in US units. `fakeplant generate` runs it over Okan after writing; the hand-written bundles were converted with
+in US units. `fakeplant generate` runs it over Ocant after writing; the hand-written bundles were converted with
 `fakeplant oilfield <folder>` once and are kept in US units.
 
 Where a source mixed its units on purpose (older inspection surveys in inches, a lab's few results in degF, the
