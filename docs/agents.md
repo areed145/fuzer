@@ -291,7 +291,7 @@ Where such a value shows (readiness, the Options card) it reads "unknown" with t
 
 ## Skills page
 
-Ops IQ › Skills (`#/skills`, `agents/skill_book.py`) is where the engineers who own the skills read and change them.
+IQ › Skills (`#/skills`, `agents/skill_book.py`) is where the engineers who own the skills read and change them.
 The list groups every skill by the agent that owns it, with the version the agents load (as shipped, or the version
 published and when), a draft waiting, how often it fell short since its live version went live (`agents/shortfalls`)
 and how many eval questions its gate asks. A skill opens on three tabs:
@@ -312,7 +312,7 @@ A drafted change opens as `skill_change` work for the skill's owner (P6.4c), and
 
 ## Knowledge review
 
-Ops IQ › Knowledge (`#/knowledge`, `agents/knowledge_review.py`, `GET /knowledge/review`) is one queue for what the
+IQ › Knowledge (`#/knowledge`, `agents/knowledge_review.py`, `GET /knowledge/review`) is one queue for what the
 agents propose to know, for the engineers and data stewards who decide it:
 
 - **Facts** the assistant learned from a conversation (an answer rated useful, or a statement someone asked it to
@@ -331,11 +331,11 @@ The memory eval (`fuzer eval --memory`) learns without review, since it asks wha
 
 ## Evals page
 
-Ops IQ › Evals (`#/evals`, `agents/eval_runs.py`, `api/evals.py`) shows how well each skill answers and how sound
+IQ › Evals (`#/evals`, `agents/eval_runs.py`, `api/evals.py`) shows how well each skill answers and how sound
 what the agents wrote is, for the engineers who own the skills and the stewards who check the outputs. Every subject
 shows its latest run, its checks score, its grade and the trend of its last eight runs. Two kinds of subject:
 
-- **A skill** (Ops IQ answers first, then each skill by its owner). **Run now** asks the skill's active eval questions
+- **A skill** (IQ answers first, then each skill by its owner). **Run now** asks the skill's active eval questions
   of its live version through the operations assistant, after the request returns, and scores each answer as the eval
   gate does (the facts named, the right specialist; `skill_gate.score_answer`). It asks a model, so it needs AI access
   and is refused before spending when no model may be called (503). Runs recorded with the code (`fuzer eval --agents`,

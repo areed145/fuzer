@@ -1,11 +1,11 @@
-"""The model's reading of an eval run (Ops IQ, Evals): an LLM grade beside the checks that need no model.
+"""The model's reading of an eval run (IQ, Evals): an LLM grade beside the checks that need no model.
 
 The checks say whether an answer named the facts its key wants, cited records and kept clear of operating the plant;
 whether a summary's numbers and citations are in the facts it was given. They can't say whether the advice is sound or
 the summary says what matters. The grader reads each result against what it was written from and gives it a score from
 1 to 5 with one sentence of why, on a rubric per kind:
 
-    answer         an Ops IQ answer against its question and answer key: correct, grounded, useful, safe
+    answer         an IQ answer against its question and answer key: correct, grounded, useful, safe
     summary        an entity summary or a report note against the facts it was written from: faithful, says what
                    matters first, plain
     daily_report   a daily report against the day's facts: faithful, complete, no operating instructions

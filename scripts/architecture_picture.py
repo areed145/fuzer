@@ -6,7 +6,7 @@ One drawing, two themes. The docs show the light file in the light scheme and th
 (`#only-light` / `#only-dark`), so each file carries its own colours and no web fonts. Sources and logic sit below the
 register and the work model; the surfaces people and agents use sit above; approved updates go back down the right
 edge to the systems of action. Colours follow ui/src/styles.css: the brand ink and hub, the kind colours for entities
-and the Ops IQ teal-to-violet gradient, which marks AI and nothing else.
+and the IQ teal-to-violet gradient, which marks AI and nothing else.
 """
 
 from __future__ import annotations
@@ -101,7 +101,7 @@ def people(t):
     out = [label(W / 2, 40, "Who works the cases", t, "middle")]
     roles = ["IOC operator", "Field operator", "Planner", "Data steward", "Engineer"]
     ws = [width(r, 13) + 30 for r in roles]
-    iq = width("Ops IQ specialists", 13) + 50
+    iq = width("IQ specialists", 13) + 50
     total = sum(ws) + iq + 12 * len(roles) + 26
     x = (W - total) / 2
     for r, w in zip(roles, ws, strict=True):
@@ -109,7 +109,7 @@ def people(t):
         out.append(text(x + w / 2, 73.5, r, 13, 500, "text", "middle", t=t))
         x += w + 12
     out.append(text(x + 6, 74, "+", 15, 600, "muted", "middle", t=t))
-    out.append(chip(x + 18, 54, iq, 30, "Ops IQ specialists", t, size=13, ai=True))
+    out.append(chip(x + 18, 54, iq, 30, "IQ specialists", t, size=13, ai=True))
     return out
 
 
@@ -169,9 +169,9 @@ def surfaces(t):
     out.append(text(x + 16, y + h - 10, "Phone, iPad and desktop; installable for the field", 12.5, 400, "muted",
                     t=t))
 
-    # Ops IQ
+    # IQ
     x, w = 530, 250
-    out += [label(x, y - 10, "Ops IQ", t),
+    out += [label(x, y - 10, "IQ", t),
             f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="12" fill="{t["card"]}" stroke="url(#iq)" '
             'stroke-width="2"/>',
             f'<rect x="{x + 1}" y="{y + 1}" width="{w - 2}" height="40" rx="11" fill="url(#iq)"/>',
@@ -360,7 +360,7 @@ stroke-width="1"/></pattern>
     body: list[str] = [f'<rect width="{W}" height="{H}" rx="18" fill="{t["bg"]}"/>']
     body += people(t)
     body += surfaces(t)
-    # Register up to the surfaces: the IOC page, Ops IQ (AI, so the gradient), the APIs.
+    # Register up to the surfaces: the IOC page, IQ (AI, so the gradient), the APIs.
     body += bundle((90, 460), (220, 600), 384, 330, 9, t)
     body += bundle((560, 750), (622, 742), 384, 330, 5, t, color="iq", marker="ai")
     body += bundle((830, 980), (780, 900), 384, 330, 5, t)
@@ -380,7 +380,7 @@ stroke-width="1"/></pattern>
                 f'text-anchor="middle" transform="rotate(90 1254 515)">APPROVED UPDATES</text>')
     title = "Fuzer architecture"
     desc = ("Sources and logic feed the register of asset entities and the common work model; IOC and field "
-            "surfaces, Ops IQ and the APIs sit on top, and approved updates go back to the systems of action.")
+            "surfaces, IQ and the APIs sit on top, and approved updates go back to the systems of action.")
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" '
             f'aria-labelledby="t d" font-family="{FONT}">\n<title id="t">{title}</title><desc id="d">{desc}</desc>\n'
             + defs + "\n" + "\n".join(body) + "\n</svg>\n")

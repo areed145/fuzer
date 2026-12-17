@@ -1,4 +1,4 @@
-"""The eval questions people keep for a skill (Ops IQ, Evals).
+"""The eval questions people keep for a skill (IQ, Evals).
 
 A skill's questions are its pack's answer keys for this project's bundle (shipped, in the bundle's
 evals/<eval>.yaml), the ones people added, and those drawn from the cases behind a published version. A shipped key

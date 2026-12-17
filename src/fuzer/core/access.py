@@ -40,7 +40,7 @@ DEMO_SESSION_HOURS = 12
 # checked without Microsoft. Same switch as the token: off while FUZER_DEMO_TOKEN is unset. The password is "demo"
 # unless FUZER_DEMO_PASSWORD names another.
 DEMO_USERNAME = "demo"
-# It operates and asks Ops IQ (paid AI calls), so a demonstration shows the whole product.
+# It operates and asks IQ (paid AI calls), so a demonstration shows the whole product.
 DEMO_ROLES = ("operator", "ai_user")
 
 
@@ -313,7 +313,7 @@ def demo_password_sign_in(conn, username: str, password: str) -> tuple[Principal
 
 def _demo_session(conn, method: str) -> tuple[Principal, str]:
     """Start a demo account session. The account is created enabled with the operator and AI user roles in the demo
-    projects (demo_projects), so a demonstration can ask Ops IQ; an owner can disable it or change its roles on Users,
+    projects (demo_projects), so a demonstration can ask IQ; an owner can disable it or change its roles on Users,
     and a disabled demo account stays signed out. It never owns or changes configuration, and reads all of it (see
     principal)."""
     created = conn.execute(

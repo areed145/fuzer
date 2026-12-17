@@ -1,4 +1,4 @@
-/** Evals (Ops IQ): how well each skill answers its questions and how sound the summaries, report notes and daily
+/** Evals (IQ): how well each skill answers its questions and how sound the summaries, report notes and daily
  * reports Fuzer kept are, with every run's history (agents/eval_runs). The checks need no model; the grade is the
  * model's reading of each result and waits, saying why, while no model may be called. Engineers keep each skill's
  * questions here: add one, change what a good answer must name, retire one. */

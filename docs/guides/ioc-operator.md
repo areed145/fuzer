@@ -157,7 +157,7 @@ opens the close-out, or open the case and either:
 
 Someone asks "what's going on with the 3rd stage compressor?". Search for the tag at the top of any page, or open
 **Explore > Browse**. The asset page shows its golden values and which system each came from, its open work, recent
-incidents, process trends, documents and drawings, and where it sits in the flow. **Ops IQ** (or **Ask Ops IQ about this asset** on its page) puts the
+incidents, process trends, documents and drawings, and where it sits in the flow. **IQ** (or **Ask IQ about this asset** on its page) puts the
 question to the operations agent, which answers only from loaded evidence and cites every fact. Each question
 is a deliberate, metered call.
 

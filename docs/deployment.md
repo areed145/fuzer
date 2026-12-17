@@ -252,7 +252,7 @@ settings and never in the repository or chat. Microsoft stays the sign-in for pe
   roll back a mapping version, rematch and rebuild (`STEWARD_ACTIONS` in
   `api/security.py`), so the data steward's jobs can be shown end to end. The Users page
   shows it accounts without their Microsoft identifiers. It holds `ai_user` too, so a
-  demonstration can ask Ops IQ (each question is a paid model call); an account made before
+  demonstration can ask IQ (each question is a paid model call); an account made before
   this gets it once on its next sign-in, and an owner can take it away on Users.
 - It can be any role. It holds every human workflow role, so My work shows every
   queue, until someone picks one under **Acting as** in the sidebar (an operator, the

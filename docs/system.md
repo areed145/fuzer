@@ -9,8 +9,8 @@ Data sources, systems of action and the logic that runs on them sit below; the r
 common work model are in the middle; the surfaces people and agents use are on top. Approved updates go back down to
 the system that owns the work. Drawn by `scripts/architecture_picture.py`.
 
-![Fuzer architecture: sources and logic feed the register and the common work model; IOC and field surfaces, Ops IQ and the APIs sit on top; approved updates go back to the systems of action](assets/diagrams/fuzer-architecture-light.svg#only-light)
-![Fuzer architecture: sources and logic feed the register and the common work model; IOC and field surfaces, Ops IQ and the APIs sit on top; approved updates go back to the systems of action](assets/diagrams/fuzer-architecture-dark.svg#only-dark)
+![Fuzer architecture: sources and logic feed the register and the common work model; IOC and field surfaces, IQ and the APIs sit on top; approved updates go back to the systems of action](assets/diagrams/fuzer-architecture-light.svg#only-light)
+![Fuzer architecture: sources and logic feed the register and the common work model; IOC and field surfaces, IQ and the APIs sit on top; approved updates go back to the systems of action](assets/diagrams/fuzer-architecture-dark.svg#only-dark)
 
 ## Layers
 
