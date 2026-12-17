@@ -1,5 +1,5 @@
 """Plan rules (P5.23a, ops/plan_rules.py): a rule typed in words on Plan is read without a model into a typed rule,
-said back, switched off and on, and marks each job on the Okan plan that breaks it."""
+said back, switched off and on, and marks each job on the Ocant plan that breaks it."""
 
 from datetime import timedelta
 from pathlib import Path
@@ -11,12 +11,12 @@ from fuzer.core.plan import PlanError
 from fuzer.ops import plan, plan_rules, schedule
 
 ROOT = Path(__file__).resolve().parents[2]
-TEMPLATE = ROOT / "fakeplant" / "bundles" / "okan" / "schedules" / "OK-TAR-2026.yaml"
+TEMPLATE = ROOT / "fakeplant" / "bundles" / "ocant" / "schedules" / "OK-TAR-2026.yaml"
 
 
 @pytest.fixture(scope="module")
-def c(okan_db):
-    conn = okan_db.conn
+def c(ocant_db):
+    conn = ocant_db.conn
     plan.sync_work_orders(conn)
     schedule.import_template(conn, yaml.safe_load(TEMPLATE.read_text()), "tests")
     conn.commit()
@@ -36,7 +36,7 @@ def _window(c) -> dict[int, list[dict]]:
     return {i["id"]: i["breaks"] for i in shown}
 
 
-def test_a_rule_typed_in_words_flags_the_tiles_that_break_it_on_the_okan_plan(c):
+def test_a_rule_typed_in_words_flags_the_tiles_that_break_it_on_the_ocant_plan(c):
     """A deadline the box-up of 20-K-2200B misses: its bar (and only the jobs the rule names) is marked, the rule is said
     back and lists the job; switched off it marks nothing, and on again it does."""
     a0130 = _act(c, "A0130")

@@ -245,7 +245,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
           </>}
         <ActionStatus busy={busy ? "Setting up owner access..." : null} error={actionError} />
       </Card>
-      <Badge tone="warn">Synthetic Okan data</Badge>
+      <Badge tone="warn">Synthetic Ocant data</Badge>
     </main>
   );
 }

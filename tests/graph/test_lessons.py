@@ -7,15 +7,15 @@ from fuzer.core.pack import load_pack
 from fuzer.graph import knowledge, lessons, queries
 from fuzer.ops import pipeline
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 
 
 pytestmark = pytest.mark.sequence  # (#137) drafted, then reviewed and approved, then scoped
 
 
 @pytest.fixture(scope="module")
-def conn(okan_db):
-    c = okan_db.conn
+def conn(ocant_db):
+    c = ocant_db.conn
     lessons.MIN_INCIDENTS = 1  # the small asset has few repeats
     pipeline.rebuild(c, PACK)
     yield c

@@ -1,4 +1,4 @@
-"""Well test against allocated oil (#338), on the Okan field: the daily report books about three quarters of what the
+"""Well test against allocated oil (#338), on the Ocant field: the daily report books about three quarters of what the
 producing wells offer at their latest tests, every month, so the factor reads low; each well's own downtime is taken
 out, and days with a facility or tag downtime are left out."""
 
@@ -12,8 +12,8 @@ from fuzer.analysis import well_test_factor as tf
 from fuzer.plots import production
 
 
-def test_the_factor_per_month_reads_low_with_its_test_age(okan_db):
-    out = tf.trend(okan_db.conn)
+def test_the_factor_per_month_reads_low_with_its_test_age(ocant_db):
+    out = tf.trend(ocant_db.conn)
     assert out["since"].endswith("-01") and out["months"][0]["month"] == out["since"][:7]  # whole months
     assert out["verdict"] == "low" and "low" in out["flags"]
     s = out["summary"]
@@ -28,8 +28,8 @@ def test_the_factor_per_month_reads_low_with_its_test_age(okan_db):
     assert "status history isn't loaded" in out["note"]
 
 
-def test_a_well_down_all_day_offers_nothing_that_day(okan_db):
-    conn = okan_db.conn
+def test_a_well_down_all_day_offers_nothing_that_day(ocant_db):
+    conn = ocant_db.conn
     before = tf.trend(conn, "2025-10-01", "2025-11-01")["months"][0]
     well = conn.execute(
         "select m.fuzer_id from measurement m join entity e using (fuzer_id) where e.kind = 'well' and m.method = "
@@ -49,12 +49,12 @@ def test_a_well_down_all_day_offers_nothing_that_day(okan_db):
     conn.rollback()
 
 
-def test_the_factor_reaches_people_and_agents(okan_db):
+def test_the_factor_reaches_people_and_agents(ocant_db):
     from fuzer import api
     r = TestClient(api.app).get("/plant/allocation-factor")
     assert r.status_code == 200, r.text
     assert r.json()["verdict"] == "low"
     assert mcp_server.field_allocation_factor()["summary"]["band"] == [0.9, 1.1]
-    fig = production.field_allocation_factor(okan_db.conn)
+    fig = production.field_allocation_factor(ocant_db.conn)
     assert fig.data[0]["name"].startswith("allocated / tested") and fig.summary["flags"]
-    okan_db.conn.rollback()
+    ocant_db.conn.rollback()

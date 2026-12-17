@@ -41,7 +41,7 @@ Keep account approval, application authorization, workflow assignments and Work 
 Work context is presentation focus, never a permission grant, assignment change or impersonation.
 Do not add a context selector/registry until it drives meaningful supported behavior.
 Home personalization is a future direction, not permission to add a ranking/widget engine.
-Keep the user-selected primary destinations Tower (the first page, once Home), Work, Plan, Explore, Ops IQ, Reports, Sources, Jobs and
+Keep the user-selected primary destinations Tower (the first page, once Home), Work, Plan, Explore, IQ, Reports, Sources, Jobs and
 Settings, in that order. Put specialist routes in their owner's secondary navigation, preserving URLs and access
 rules; do not replace this with a catch-all Manage section or duplicate primary specialist entries.
 Shared API requests use the bounded browser queue and coalesce only in-flight read-only calls.
@@ -90,8 +90,8 @@ outcomes and failed-run propagation; do not add transport-specific load rules or
   Keep secret values in deployment storage, expose references/presence only, and state application
   timing honestly: next use versus affected-process restart, never an unverified "restart complete".
 
-For the Okan investigation, run `uv run pytest tests/api/test_investigation_api.py` and
+For the Ocant investigation, run `uv run pytest tests/api/test_investigation_api.py` and
 `npm --prefix ui run build` followed by `npm --prefix ui run test:browser`.
 Include `tests/api/test_access_api.py` for permission/session changes and the affected workflow tests.
-The API tests use the shared disposable Okan database and verify access and SQL read-only boundaries.
+The API tests use the shared disposable Ocant database and verify access and SQL read-only boundaries.
 Browser fixtures verify navigation and recovery; they do not prove live Render behavior.

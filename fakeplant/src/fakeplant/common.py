@@ -1,4 +1,4 @@
-"""Shared helpers for the Okan fake plant."""
+"""Shared helpers for the Ocant fake plant."""
 
 import csv
 from dataclasses import dataclass

@@ -17,22 +17,22 @@ from fuzer.sources import ingest
 
 pytestmark = pytest.mark.integration
 
-DAY = date(2025, 12, 31)  # the day Okan's exports were written: its last quarter is planned and under way
+DAY = date(2025, 12, 31)  # the day Ocant's exports were written: its last quarter is planned and under way
 
 
 @pytest.fixture(scope="module")
-def planned(okan_db):
-    """Okan with its business plan export beside the rest, as `fakeplant generate` writes it, loaded through the
+def planned(ocant_db):
+    """Ocant with its business plan export beside the rest, as `fakeplant generate` writes it, loaded through the
     built-in source and followed by the register build."""
     data = Path(tempfile.mkdtemp(prefix="fzbp"))
-    shutil.copytree(okan_db.data, data, dirs_exist_ok=True)
+    shutil.copytree(ocant_db.data, data, dirs_exist_ok=True)
     wrote = export.write(data)
-    conn = okan_db.conn
+    conn = ocant_db.conn
     assert ingest.ingest(conn, data, exports=["business_plan_lines"])["loaded"] == ["business_plan_lines"]
-    pipeline.rebuild(conn, load_pack("okan"))
-    out = pipeline.follow_register(conn, load_pack("okan"))["plan"]["business_plan"]
+    pipeline.rebuild(conn, load_pack("ocant"))
+    out = pipeline.follow_register(conn, load_pack("ocant"))["plan"]["business_plan"]
     conn.commit()
-    return okan_db, wrote, out
+    return ocant_db, wrote, out
 
 
 def test_the_export_s_lines_are_intent_lines_under_their_plan_and_programs(planned):
@@ -40,7 +40,7 @@ def test_the_export_s_lines_are_intent_lines_under_their_plan_and_programs(plann
     conn = plant.conn
     assert wrote["lines"] >= 20 and out["lines"] == wrote["lines"] and out["skipped"] == 0 and out["matched"] > 0
     plan = conn.execute("select * from work_container where kind = 'business_plan'").fetchone()
-    assert plan["title"] == "OKAN business plan"
+    assert plan["title"] == "OCANT business plan"
     programs = {r["title"] for r in conn.execute("select title from work_container where parent_id = %s", (plan["id"],))}
     assert {"Maintenance", "Inspection", "Turnaround OK-TAR-2026"} <= programs
     lines = conn.execute("select * from work_plan_line where source_key is not null").fetchall()
@@ -59,7 +59,7 @@ def test_plan_against_actual_reads_plan_actual_and_variance(planned):
     got = {p: report_pages.panel_data(conn, pack, "plan", p, window="qtd", at=DAY)
            for p in ("est-hours", "act-hours", "est-cost", "act-cost")}
     assert all(got[p]["value"] and not got[p]["unknown"] for p in ("est-hours", "act-hours", "est-cost")), got
-    # Okan's open orders carry no cost until SAP settles them: none recorded yet, which is not unknown
+    # Ocant's open orders carry no cost until SAP settles them: none recorded yet, which is not unknown
     assert not got["act-cost"]["unknown"] and (got["act-cost"]["value"] or got["act-cost"]["note"])
     table = report_pages.panel_data(conn, pack, "plan", "plan-lines", window="qtd", at=DAY)
     cells = [r["cells"] for r in table["rows"]]

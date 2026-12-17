@@ -172,7 +172,7 @@ untick). It says "12 of N" when it found more than it shows, and reads a trailin
 of a tag still being typed. Searching what work can be about lists each thing once, in the plant: an installed
 equipment as the tag it is installed at, and no equipment installed nowhere (a scrapped pump a second system still
 lists). An answer closes its own steward case at once and comes back with the case as it now stands, so **No work
-needed** answered on the case shows it Done without a reload. The reader's precision on Okan's recorded messages is in [eval results](eval-results.md#message-reader)
+needed** answered on the case shows it Done without a reload. The reader's precision on Ocant's recorded messages is in [eval results](eval-results.md#message-reader)
 (`fuzer eval --messages`).
 
 ## Regulatory and reporting

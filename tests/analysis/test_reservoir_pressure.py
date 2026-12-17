@@ -1,5 +1,5 @@
 """Reservoir pressure (#364): productivity index from paired static and flowing surveys, and a one-tank material
-balance against the reservoir volume taken out net of injection, on Okan's pressure surveys. Every result returns
+balance against the reservoir volume taken out net of injection, on Ocant's pressure surveys. Every result returns
 its assumptions."""
 
 import json
@@ -9,9 +9,9 @@ import pytest
 from fuzer.analysis import reservoir_pressure as rp
 
 
-def test_productivity_index_from_surveys_and_the_well_that_scaled_up(okan_db):
-    conn = okan_db.conn
-    key = json.loads((okan_db.data / "answer_keys" / "pressure.json").read_text())
+def test_productivity_index_from_surveys_and_the_well_that_scaled_up(ocant_db):
+    conn = ocant_db.conn
+    key = json.loads((ocant_db.data / "answer_keys" / "pressure.json").read_text())
     out = rp.productivity(conn)
     assert out["assumptions"] and {w["well"] for w in out["wells"]} == set(key["wells"])
     by = {w["well"]: w for w in out["wells"]}
@@ -25,9 +25,9 @@ def test_productivity_index_from_surveys_and_the_well_that_scaled_up(okan_db):
     conn.rollback()
 
 
-def test_material_balance_recovers_the_tank_and_states_its_assumptions(okan_db):
-    conn = okan_db.conn
-    key = json.loads((okan_db.data / "answer_keys" / "pressure.json").read_text())
+def test_material_balance_recovers_the_tank_and_states_its_assumptions(ocant_db):
+    conn = ocant_db.conn
+    key = json.loads((ocant_db.data / "answer_keys" / "pressure.json").read_text())
     mb = rp.material_balance(conn)
     assert mb["verdict"] == "fitted" and mb["assumptions"] and mb["r2"] > 0.8
     assert mb["psi_per_million_rb"] == pytest.approx(key["k_psi_per_rb"] * 1e6, rel=0.35)
@@ -38,14 +38,14 @@ def test_material_balance_recovers_the_tank_and_states_its_assumptions(okan_db):
     conn.rollback()
 
 
-def test_the_charts_and_the_card_reach_people_and_agents(okan_db):
+def test_the_charts_and_the_card_reach_people_and_agents(ocant_db):
     from fastapi.testclient import TestClient
 
     from fuzer import api
     from fuzer.agents.capabilities import catalog
     from fuzer.plots import ChartError, production
 
-    conn = okan_db.conn
+    conn = ocant_db.conn
     pi = production.productivity_index(conn)
     assert pi.summary["assumptions"] and any(w["verdict"] == "fallen" for w in pi.summary["wells"])
     mb = production.material_balance(conn)

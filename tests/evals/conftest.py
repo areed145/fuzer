@@ -1,5 +1,5 @@
 """Kestrel stood up from its seed bundle in a fresh database, as a deployment would be, for evals that run on both
-bundles. Okan comes from the shared `okan_db` template (tests/conftest.py)."""
+bundles. Ocant comes from the shared `ocant_db` template (tests/conftest.py)."""
 
 import json
 import os
@@ -30,8 +30,8 @@ def _shape(job: dict) -> dict:
 
 def field_jobs_path(bundle: str) -> Path:
     """Each field type's job as the loop eval gave it to the phone on `bundle`, which the browser test renders at
-    390 px (ui/tests/browser.test.mjs). Okan's file kept its first name."""
-    return FIXTURES / ("loop-field-jobs.json" if bundle == "okan" else f"loop-field-jobs-{bundle}.json")
+    390 px (ui/tests/browser.test.mjs). Ocant's file kept its first name."""
+    return FIXTURES / ("loop-field-jobs.json" if bundle == "ocant" else f"loop-field-jobs-{bundle}.json")
 
 
 @pytest.fixture

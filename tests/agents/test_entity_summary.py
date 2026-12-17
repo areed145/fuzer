@@ -33,22 +33,22 @@ def _id(conn, label):
     return conn.execute("select fuzer_id from entity_label where label = %s", (label,)).fetchone()["fuzer_id"]
 
 
-def test_the_facts_roll_up_what_is_beneath(okan_db):
-    conn = okan_db.conn
-    facts = beneath.picture(conn, _id(conn, "OKAN-20"))
-    assert facts["kind"] == "area" and facts["sits_in"] == ["OKAN"]
+def test_the_facts_roll_up_what_is_beneath(ocant_db):
+    conn = ocant_db.conn
+    facts = beneath.picture(conn, _id(conn, "OCANT-20"))
+    assert facts["kind"] == "area" and facts["sits_in"] == ["OCANT"]
     assert facts["beneath"].get("tag") and facts["open_work"]["total"] >= len(facts["open_work"]["top"])
     assert len(json.dumps(facts, default=str)) < 12_000, "small enough for one short call"
     conn.rollback()
 
 
-def test_a_summary_is_written_once_and_kept_for_a_day(okan_db):
-    conn = okan_db.conn
-    ggcp = _id(conn, "OKAN-20")
+def test_a_summary_is_written_once_and_kept_for_a_day(ocant_db):
+    conn = ocant_db.conn
+    ggcp = _id(conn, "OCANT-20")
     fake = FakeSummariser()
     assert summary.fresh(conn, ggcp) is None
     out = summary.write(conn, ggcp, "user:test", client=fake)
-    assert out["headline"].startswith("OKAN-20") and out["points"][0]["cites"] == [ggcp]
+    assert out["headline"].startswith("OCANT-20") and out["points"][0]["cites"] == [ggcp]
     assert fake.requests[0]["model"] == "claude-sonnet-5-5"
     assert fake.requests[0]["output_config"]["effort"] == "medium"
     assert summary.fresh(conn, ggcp)["headline"] == out["headline"]
@@ -57,11 +57,11 @@ def test_a_summary_is_written_once_and_kept_for_a_day(okan_db):
     assert summary.fresh(conn, ggcp) is None and summary.latest(conn, ggcp)["stale"]
 
 
-def test_reading_never_calls_a_model_and_a_fresh_one_is_not_rewritten(okan_db, monkeypatch):
+def test_reading_never_calls_a_model_and_a_fresh_one_is_not_rewritten(ocant_db, monkeypatch):
     app = FastAPI()
     app.include_router(entities.router)
     client = TestClient(app)
-    conn = okan_db.conn
+    conn = ocant_db.conn
     well = _id(conn, "OK-J03-01")
     monkeypatch.setattr(summary.llm, "client", lambda *a, **k: pytest.fail("reading called a model"))
     assert client.get(f"/entities/{well}/summary").json()["summary"] is None

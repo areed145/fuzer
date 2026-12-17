@@ -55,7 +55,7 @@ the work engine, the UI) picks the addition up without code changes.
 ## Add a project
 
 A **project** is one facility: an asset pack, the exports or connections that feed it, a time-series
-provider and a timezone. The [Okan field](walkthrough.md) is the reference project.
+provider and a timezone. The [Ocant field](walkthrough.md) is the reference project.
 
 !!! note "One database, several projects"
     Accounts, access, the project list and settings live in the shared `fuzer` schema. The first project's
@@ -65,8 +65,8 @@ provider and a timezone. The [Okan field](walkthrough.md) is the reference proje
 
 ### 1. Write the asset pack
 
-Everything facility-specific lives in the pack, so no Python changes for a new site. Okan's is
-[`fakeplant/bundles/okan/pack.yaml`](https://github.com/areed145/fuzer/blob/main/fakeplant/bundles/okan/pack.yaml). A
+Everything facility-specific lives in the pack, so no Python changes for a new site. Ocant's is
+[`fakeplant/bundles/ocant/pack.yaml`](https://github.com/areed145/fuzer/blob/main/fakeplant/bundles/ocant/pack.yaml). A
 small pack looks like this (Kestrel Ridge, the second demo facility):
 
 ```yaml
@@ -101,7 +101,7 @@ classification:
   tag_functions: {P: PU, K: CO, E: HE, V: VE, PT: IP.PR, XV: VA.ES, PSV: VA.PS}
 ```
 
-Okan's pack adds optional sections you can copy as your data supports them: `maintenance_codes`,
+Ocant's pack adds optional sections you can copy as your data supports them: `maintenance_codes`,
 `downtime_reasons`, `spatial_links` (link GIS features by distance), `value` (prices and rates for the
 work board's value score) and `limits`.
 
@@ -151,8 +151,8 @@ Fuzer ships no packs or project files of its own (P1.6): every facility, the dem
    person.
 4. Search for a tag on **Browse** and open it: **Source records** should list each system that describes it.
 
-![The Okan facility on Tower, with the menu panel naming the facility](assets/screens/home.png){ loading=lazy }
-*Tower on the Okan demo (fictional, synthetic data). The foot of the menu panel names the facility the database
+![The Ocant facility on Tower, with the menu panel naming the facility](assets/screens/home.png){ loading=lazy }
+*Tower on the Ocant demo (fictional, synthetic data). The foot of the menu panel names the facility the database
 holds.*
 
 ## Add a data source
@@ -172,7 +172,7 @@ There are two routes, and they produce the same catalog rows:
 
 ### From the UI
 
-The worked example is a contractor's equipment list, `incoming/contractor_equipment_list.csv` in the Okan
+The worked example is a contractor's equipment list, `incoming/contractor_equipment_list.csv` in the Ocant
 demo data: one row per item with its tag, description, manufacturer, model, serial number, install date and
 dry weight. The goal is to load it as **equipment** matched to the SAP and Maximo copies of the same items.
 
@@ -261,7 +261,7 @@ Load it through the catalog. A mapping in `src/fuzer/mappings/` is seeded into e
 read the project's data folder, so run them with `--project <name>`, `--data <folder>` or `FUZER_DATA_DIR` set:
 
 ```sh
-export FUZER_DATA_DIR=fakeplant/data/okan
+export FUZER_DATA_DIR=fakeplant/data/ocant
 uv run fuzer sources add-system contractor --set kind=erp --set "owner=Sam Planner"
 uv run fuzer sources import contractor_equipment.yaml           # prints {"draft": <version id>, ...}
 uv run fuzer sources add-dataset contractor_equipment_list contractor \
@@ -274,7 +274,7 @@ uv run fuzer sources run contractor_equipment_list && uv run fuzer rebuild
 Every new system starts with a `files` connection to the project's data folder, and a new dataset uses
 the system's first connection, so a `location` relative to the data folder is enough here. For a folder
 elsewhere, add a connection (`fuzer sources add-connection contractor lake folder --config path=/mnt/lake`)
-and give the dataset `--set connection_id=<id>`. This sequence was run against the Okan demo: it loaded
+and give the dataset `--set connection_id=<id>`. This sequence was run against the Ocant demo: it loaded
 224 records.
 
 `fuzer sources impact` compares a proposed mapping with the one in use over the stored records, and

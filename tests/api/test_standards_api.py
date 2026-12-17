@@ -5,13 +5,13 @@ import pytest
 
 
 @pytest.fixture(scope="module")
-def client(okan_db):
+def client(ocant_db):
     from fastapi.testclient import TestClient
 
     from fuzer import api
     from fuzer.workflow import engine
 
-    conn = okan_db.conn
+    conn = ocant_db.conn
     engine.set_person(conn, "ana", ["engineer"])
     engine.set_person(conn, "olga", ["ops_lead", "workflow_admin"])
     engine.load_defaults(conn)
@@ -43,15 +43,15 @@ def test_a_change_goes_from_proposal_to_an_asset_and_back(client):
     assert client.post(f"/standards/versions/{version}/publish", json={"by": "ana"}).status_code == 403
     assert client.post(f"/standards/versions/{version}/publish", json={"by": "olga"}).json()["state"] == "published"
 
-    out = client.post("/standards/rollouts", json={"project": "okan", "version": version, "by": "olga"}).json()
+    out = client.post("/standards/rollouts", json={"project": "ocant", "version": version, "by": "olga"}).json()
     assert (out["version"], out["from_version"], out["state"]) == (2, 1, "live")
     [s] = client.get("/standards/conformance").json()["projects"]
     assert (s["version"], s["current"], s["applied"]) == (2, True, True)
 
-    back = client.post("/standards/rollouts/okan/rollback", json={"reason": "Not yet", "by": "olga"}).json()
+    back = client.post("/standards/rollouts/ocant/rollback", json={"reason": "Not yet", "by": "olga"}).json()
     assert back["to"] == {"name": "standard", "version": 1}
     assert [x["state"] for x in client.get("/standards/versions").json()["rollouts"]] == ["rolled_back"]
-    assert client.post("/standards/rollouts/okan/rollback", json={"reason": "again", "by": "olga"}).status_code == 400
+    assert client.post("/standards/rollouts/ocant/rollback", json={"reason": "again", "by": "olga"}).status_code == 400
 
     missing = client.post("/standards/versions", json={"summary": "x", "by": "ana",
                                                        "promote": {"part": "settings", "key": "no.such"}})

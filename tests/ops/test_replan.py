@@ -14,12 +14,12 @@ from fuzer.ops import disposition, materials, plan, replan, schedule
 from fuzer.ops.plan import _when
 
 ROOT = Path(__file__).resolve().parents[2]
-TEMPLATE = ROOT / "fakeplant" / "bundles" / "okan" / "schedules" / "OK-TAR-2026.yaml"
+TEMPLATE = ROOT / "fakeplant" / "bundles" / "ocant" / "schedules" / "OK-TAR-2026.yaml"
 
 
 @pytest.fixture(scope="module")
-def c(okan_db):
-    conn = okan_db.conn
+def c(ocant_db):
+    conn = ocant_db.conn
     plan.sync_work_orders(conn)
     plan.sync_maintenance_plans(conn)
     schedule.import_template(conn, yaml.safe_load(TEMPLATE.read_text()), "tests")

@@ -18,7 +18,7 @@ def test_commands_share_runtime_environment(monkeypatch):
     assert commands["Agent worker"] == ["fuzer", "work", "worker"]
     assert commands["Dagster webserver"][-4:] == ["-h", "127.0.0.1", "-p", "3000"]
     assert commands["Dagster daemon"] == ["dagster-daemon", "run", "-m", "fuzer.ops.jobs"]
-    added = dict(deploy.commands(["kestrel"]))  # each project added beside Okan runs its own agent steps
+    added = dict(deploy.commands(["kestrel"]))  # each project added beside Ocant runs its own agent steps
     assert added["Agent worker (kestrel)"] == ["fuzer", "--project", "kestrel", "work", "worker"]
     monkeypatch.delenv("ANTHROPIC_API_KEY")
     assert "Agent worker" not in dict(deploy.commands())
@@ -141,14 +141,14 @@ def test_a_new_instance_waits_for_the_old_one_before_taking_over_the_scheduled_w
 def test_startup_reads_each_project_in_its_own_scope(monkeypatch, capsys, fail_first):
     seen = []
     monkeypatch.setattr(deploy.db, "connect", lambda: nullcontext(object()))
-    monkeypatch.setattr(deploy.projects, "current", lambda conn: "okan")
+    monkeypatch.setattr(deploy.projects, "current", lambda conn: "ocant")
     monkeypatch.setattr(deploy.projects, "use", lambda conn, name: db.use(
-        db.Scope(name, "public" if name == "okan" else f"proj_{name}")))
+        db.Scope(name, "public" if name == "ocant" else f"proj_{name}")))
     monkeypatch.setattr(deploy, "current_pack", lambda conn: db.scope().project)
 
     def read(conn, pack, report):
         seen.append((pack, db.scope().schema))
-        if fail_first and pack == "okan":
+        if fail_first and pack == "ocant":
             raise RuntimeError("interrupted")
         report("finished")
 
@@ -156,7 +156,7 @@ def test_startup_reads_each_project_in_its_own_scope(monkeypatch, capsys, fail_f
     done = threading.Event()
     deploy.read_projects(["kestrel"], done)
     assert done.is_set()
-    assert seen == [("okan", "public"), ("kestrel", "proj_kestrel")]
+    assert seen == [("ocant", "public"), ("kestrel", "proj_kestrel")]
     assert db.scope().project is None
     out = capsys.readouterr().out
     assert "LLM readings (kestrel): finished" in out

@@ -32,7 +32,7 @@ class FakeNote:
 
 
 FACTS = {"report": "work", "title": "Work and dispatch", "window": "7 days to 24 Nov 2026", "at": "2026-11-24",
-         "scope": {"id": "fz-area-000000000001", "label": "OKAN-20", "kind": "area"},
+         "scope": {"id": "fz-area-000000000001", "label": "OCANT-20", "kind": "area"},
          "panels": [{"id": "backlog", "type": "stat", "measures": ["work.backlog"],
                      "result": {"value": 42, "unit": "cases", "previous": 37.5, "refs": ["case:12", "fz-tag-0123"]}}]}
 
@@ -56,10 +56,10 @@ def test_a_long_series_is_cut_to_its_shape():
 
 
 @pytest.mark.integration
-def test_a_note_is_written_from_the_panels_and_kept_for_its_period(okan_db):
+def test_a_note_is_written_from_the_panels_and_kept_for_its_period(ocant_db):
     from fuzer.core.pack import current_pack
 
-    conn, pack = okan_db.conn, current_pack()
+    conn, pack = ocant_db.conn, current_pack()
     facts = rs.facts(conn, pack, "work", None, "7d", DAY)
     assert facts["panels"] and all(p["type"] not in ("note", "summary") for p in facts["panels"])
     assert len(json.dumps(facts, default=str)) <= rs.FACTS_CAP
@@ -80,11 +80,11 @@ def test_a_note_is_written_from_the_panels_and_kept_for_its_period(okan_db):
 
 
 @pytest.mark.integration
-def test_reading_never_calls_a_model_and_a_kept_note_is_not_rewritten(okan_db, monkeypatch):
+def test_reading_never_calls_a_model_and_a_kept_note_is_not_rewritten(ocant_db, monkeypatch):
     from fuzer.core.pack import current_pack
     from fuzer.ops import report_pages
 
-    conn, pack = okan_db.conn, current_pack()
+    conn, pack = ocant_db.conn, current_pack()
     monkeypatch.setattr(rs.llm, "client", lambda *a, **k: pytest.fail("reading called a model"))
     defn = rs.reports.get(pack, "work")
     sid = next(p["id"] for p in rs.reports.panels(defn) if p["type"] == "summary") \
@@ -100,7 +100,7 @@ def test_reading_never_calls_a_model_and_a_kept_note_is_not_rewritten(okan_db, m
 
 
 @pytest.mark.integration
-def test_a_note_that_cannot_be_written_says_so_plainly(okan_db, monkeypatch, caplog):
+def test_a_note_that_cannot_be_written_says_so_plainly(ocant_db, monkeypatch, caplog):
     """Tour G1: a rejected key showed "Error code: 401 ... invalid x-api-key ... request_id" on the Daily report. The page
     gets one plain sentence; the error goes to the server log."""
     def rejected(*a, **k):
@@ -121,7 +121,7 @@ def test_a_measure_key_reads_as_its_label():
 
     note = {"headline": "work.backlog is high", "points": [{"text": "See work.backlog and e.g. the queue.",
                                                             "cites": ["work.backlog", "case:3"]}]}
-    out = rs.worded(note, load_pack("okan"))
+    out = rs.worded(note, load_pack("ocant"))
     label = rs.metrics.registry()["work.backlog"].label
     assert out["headline"] == f"{label} is high" and "work.backlog" not in out["points"][0]["text"]
     assert "e.g." in out["points"][0]["text"] and out["labels"] == {"work.backlog": label}
@@ -134,9 +134,9 @@ def test_an_amount_in_the_note_reads_as_money_and_is_kept_as_the_facts_give_it()
 
     note = {"headline": "Planned cost up", "points": [
         {"text": "A planned cost of 55193.5 USD (previously 50,463.0 USD), -12.5 USD on the PM.", "cites": ["case:3"]}]}
-    out = rs.worded(note, load_pack("okan"))
+    out = rs.worded(note, load_pack("ocant"))
     assert out["points"][0]["text"] == "A planned cost of $55,194 (previously $50,463), -$12.50 on the PM."
-    assert rs.worded(note, load_pack("okan"), money=False)["points"][0]["text"] == note["points"][0]["text"]
+    assert rs.worded(note, load_pack("ocant"), money=False)["points"][0]["text"] == note["points"][0]["text"]
 
 
 def test_a_note_that_counts_a_lists_first_rows_is_stale():
@@ -155,13 +155,13 @@ def test_the_note_talks_about_the_stats_it_cites_or_whose_value_it_says():
 
 
 @pytest.mark.integration
-def test_a_note_whose_figures_moved_is_not_shown(okan_db):
+def test_a_note_whose_figures_moved_is_not_shown(ocant_db):
     """P5.26e, #1367: a kept note shows only while the stats it talks about read as they did when it was written; a
     stale one is hidden (a read writes nothing) and asking writes a new one."""
     from fuzer.core.pack import current_pack
     from fuzer.ops import report_pages
 
-    conn, pack = okan_db.conn, current_pack()
+    conn, pack = ocant_db.conn, current_pack()
     day = date.today()  # cases have history from the day the test database is built
     sc = report_pages.panel_data(conn, pack, "work", "summary", None, "7d", day)["scope"]["id"]  # the page's scope
     f = rs.facts(conn, pack, "work", sc, "7d", day)

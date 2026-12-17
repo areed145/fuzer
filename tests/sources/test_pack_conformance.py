@@ -49,7 +49,7 @@ def _shipped_packs() -> list[Path]:
     return sorted(p for b in bundles.shipped() for p in (SHIPPED / b / "packs").glob("*.yaml"))
 
 
-@pytest.mark.parametrize("bundle", ["okan", "kestrel"])
+@pytest.mark.parametrize("bundle", ["ocant", "kestrel"])
 def test_every_shipped_pack_conforms_on_both_bundles(project, bundle):
     assert MEASUREMENT in _shipped_packs()
     with project(bundle) as conn:
@@ -152,9 +152,9 @@ def test_every_built_in_mapping_and_reader_belongs_to_a_pack():
 ROADMAP = ["sap", "pi", "pi_af", "ec", "dcs", "lims", "inspection", "pid", "oplog", "iow", "gis", "maximo", "oem", "edms"]
 
 
-@pytest.mark.parametrize("bundle", ["okan", "kestrel"])
-def test_the_built_in_packs_conform_on_both_bundles(project, okan_data, bundle):
-    exports = okan_data if bundle == "okan" else SHIPPED / "kestrel" / "exports"
+@pytest.mark.parametrize("bundle", ["ocant", "kestrel"])
+def test_the_built_in_packs_conform_on_both_bundles(project, ocant_data, bundle):
+    exports = ocant_data if bundle == "ocant" else SHIPPED / "kestrel" / "exports"
     results = {}
     with project(bundle) as conn:
         for name in packs.builtin_names():
@@ -181,7 +181,7 @@ def test_the_walkthrough_writes_a_pack_and_its_fixture():
     assert set(files) == {"lab/pack.yaml", "lab/samples/water_cut_samples.csv"}
 
 
-@pytest.mark.parametrize("bundle", ["kestrel", "okan"])
+@pytest.mark.parametrize("bundle", ["kestrel", "ocant"])
 def test_the_walkthrough_pack_conforms(project, tmp_path, bundle):
     for path, body in _files(DOC.read_text()).items():
         (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)

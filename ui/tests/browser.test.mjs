@@ -58,7 +58,7 @@ beforeEach(async () => {
     "/work/inbox": { person: "", roles: [], mine: [], queue: [],
       counts: { mine: { total: 0 }, queue: { total: 0 } } },
     "/work/counts": { open: 0, overdue: 0, stages: { dispatch: 0, planned: 0, field: 0, back: 0, desk: 0 }, waiting_on_you: null },
-    "/stats": { facility: "Test facility", pack: "okan", records: 0, entities: {}, edges: 0, open_reviews: {}, rebuild: {} },
+    "/stats": { facility: "Test facility", pack: "ocant", records: 0, entities: {}, edges: 0, open_reviews: {}, rebuild: {} },
     "/settings": { project: null, projects: [], settings: [] },
     "/demo/config": { enabled: true },
     "/assistant/agents": { agents: [], unavailable: [] },
@@ -315,7 +315,7 @@ const investigation = {
   title: "Why investigate train B's March trips?",
   since: "2024-03-01", until: "2024-04-01", asset_id: "fz-compressor", asset_label: "20-K-2200B",
   asset_fields: [{ name: "Description", value: "Train B second-stage compressor", source: "sap" }],
-  asset_records: [{ source: "sap", record_type: "floc", key: "OKAN-20-K2200B", observed_at: "2026-11-06T12:00:00Z" }],
+  asset_records: [{ source: "sap", record_type: "floc", key: "OCANT-20-K2200B", observed_at: "2026-11-06T12:00:00Z" }],
   evidence: [{
     id: "fz-downtime", kind: "downtime", label: "OKDT-00001", at: "2024-03-14T03:20:00",
     text: "Compressor tripped; lift gas shortfall recorded.", lost_oil_bbl: 423,
@@ -347,7 +347,7 @@ test("a report waiting on an agent no worker has claimed says the agent worker m
   // The daily report is Daily operations' narrative now: an old link lands on that report at the same day.
   const win = { key: "1d", at: "2025-12-30", start: "2025-12-30", end: "2025-12-30", days: 1, label: "30 Dec 2025", asked: true,
     previous: { start: "2025-12-29", end: "2025-12-29" } };
-  const scope = { id: "fz-f1", label: "OKAN", kind: "facility" };
+  const scope = { id: "fz-f1", label: "OCANT", kind: "facility" };
   const view = { scope, window: win, repeats: {}, scopes: [scope], definition: { schema: 1, key: "operations",
     title: "Daily operations", version: 1, for: [], scope: { kinds: ["facility"] }, source: "platform",
     window: { default: "1d", options: ["1d"], at: "production_day" },
@@ -379,7 +379,7 @@ test("P5.26e a published daily report shows readers the report alone, drawn from
       closed_at: "2025-12-31T09:55:00Z", comments: null, step: null } } }));
   const win = { key: "1d", at: "2025-12-30", start: "2025-12-30", end: "2025-12-30", days: 1, label: "30 Dec 2025", asked: true,
     previous: { start: "2025-12-29", end: "2025-12-29" } };
-  const scope = { id: "fz-f1", label: "OKAN", kind: "facility" };
+  const scope = { id: "fz-f1", label: "OCANT", kind: "facility" };
   const view = { scope, window: win, repeats: {}, scopes: [scope], definition: { schema: 1, key: "operations",
     title: "Daily operations", version: 1, for: [], scope: { kinds: ["facility"] }, source: "platform",
     window: { default: "1d", options: ["1d"], at: "production_day" },
@@ -398,9 +398,9 @@ test("P5.26e a published daily report shows readers the report alone, drawn from
 test("a report page wraps its rows four, two and one across, keeps scope and window in its link, and drops phone: false panels", async () => {
   const win = { key: "7d", at: "2026-11-24", start: "2026-11-18", end: "2026-11-24", days: 7, label: "7 days to 24 Nov 2026",
     previous: { start: "2026-11-11", end: "2026-11-17" } };
-  const scope = { id: "fz-f1", label: "OKAN", kind: "facility" };
+  const scope = { id: "fz-f1", label: "OCANT", kind: "facility" };
   const stat = (id) => ({ id, type: "stat", size: 1, measure: "work.backlog" });
-  const view = { scope, window: win, repeats: {}, scopes: [scope, { id: "fz-a1", label: "OKAN-10", kind: "area" }],
+  const view = { scope, window: win, repeats: {}, scopes: [scope, { id: "fz-a1", label: "OCANT-10", kind: "area" }],
     definition: { schema: 1, key: "work", title: "Work and dispatch", version: 1, for: [], scope: { kinds: ["facility", "area"] },
       window: { default: "7d", options: ["7d", "30d"] }, source: "platform", rows: [
         { id: "headline", panels: [stat("a"), stat("b"), stat("c"), stat("d")] },
@@ -461,7 +461,7 @@ for (const [size, viewport] of [["phone", { width: 390, height: 844 }], ["deskto
     await page.setViewportSize(viewport);
     const win = { key: "1d", at: "2026-11-25", start: "2026-11-25", end: "2026-11-25", days: 1, label: "25 Nov 2026",
       previous: { start: "2026-11-24", end: "2026-11-24" } };
-    const scope = { id: "fz-f1", label: "OKAN", kind: "facility" };
+    const scope = { id: "fz-f1", label: "OCANT", kind: "facility" };
     const view = { scope, window: win, repeats: {}, scopes: [scope], unknown: [],
       definition: { schema: 1, key: "operations", title: "Daily operations", version: 1, for: [], scope: { kinds: ["facility"] },
         window: { default: "1d", options: ["1d"] }, source: "platform",
@@ -484,7 +484,7 @@ for (const [size, viewport] of [["phone", { width: 390, height: 844 }], ["deskto
 test("a report's AI note cites what it rests on by name and keeps a note that fails its checks from readers; a note shows its live values and adds for the period", async () => {
   const win = { key: "7d", at: "2026-11-24", start: "2026-11-18", end: "2026-11-24", days: 7, label: "7 days to 24 Nov 2026",
     previous: { start: "2026-11-11", end: "2026-11-17" } };
-  const scope = { id: "fz-f1", label: "OKAN", kind: "facility" };
+  const scope = { id: "fz-f1", label: "OCANT", kind: "facility" };
   const view = { scope, window: win, repeats: {}, scopes: [scope],
     definition: { schema: 1, key: "work", title: "Work and dispatch", version: 1, for: [], scope: { kinds: ["facility"] },
       window: { default: "7d", options: ["7d"] }, source: "platform", rows: [
@@ -531,7 +531,7 @@ test("a report's AI note cites what it rests on by name and keeps a note that fa
 test("a custom report is edited in place on a desk: move, size, add a panel from the model, check the definition and save a version; a phone only reads", async () => {
   const win = { key: "7d", at: "2026-11-24", start: "2026-11-18", end: "2026-11-24", days: 7, label: "7 days to 24 Nov 2026",
     previous: { start: "2026-11-11", end: "2026-11-17" } };
-  const scope = { id: "fz-f1", label: "OKAN", kind: "facility" };
+  const scope = { id: "fz-f1", label: "OCANT", kind: "facility" };
   const stat = (id, measure) => ({ id, type: "stat", size: 1, measure });
   const definition = { schema: 1, key: "custom-5", title: "My work", version: 2, for: [], scope: { kinds: ["facility", "area"] },
     window: { default: "7d", options: ["7d", "30d"] }, source: "custom",
@@ -708,7 +708,7 @@ test("a case links to Ask about it and shows an answer attached from Ask in its 
       data: { answer_id: "a1", conversation_id: "c1", question: "Is it the bearing?", answer: "The 1x peak points at the coupling.", figures: [] } }] } }));
   await page.goto(`${url}/#/cases/8`);
   await page.getByRole("heading", { name: "Pump vibration rising" }).waitFor();
-  assert.equal(await page.getByRole("link", { name: "Ask Ops IQ about this case", exact: true }).getAttribute("href"), "#/ask?case=8");
+  assert.equal(await page.getByRole("link", { name: "Ask IQ about this case", exact: true }).getAttribute("href"), "#/ask?case=8");
   const entry = page.locator(".ev-attached");
   await entry.getByText("attached an answer from Ask", { exact: false }).waitFor();
   await entry.getByText("Is it the bearing?", { exact: true }).waitFor();
@@ -807,12 +807,12 @@ test("sending a case to the field says it went, and the case reads again as its 
   await page.evaluate(() => localStorage.removeItem("fuzer.reviewer"));
 });
 
-/** An event's options as the server gives them (ops/options.py): four wells down on Okan, dispatch now recommended. */
+/** An event's options as the server gives them (ops/options.py): four wells down on Ocant, dispatch now recommended. */
 const caseOptions = (extra = {}) => ({
   applies: true, why_not: null, exception_id: 7, item_id: 21, type: "machine_trip", stage: "desk",
   loss: { oil_bbld: 1281.8, gas_mscfd: 850.9, usd_per_day: 99751, wells: 4,
     basis: "the latest test rate of the 4 producing well(s) it is on, stopped" },
-  if_it_trips: null, criticality: "B", prices: { oil_bbl: 75, gas_mscf: 4.25, source: "pack okan" },
+  if_it_trips: null, criticality: "B", prices: { oil_bbl: 75, gas_mscf: 4.25, source: "pack ocant" },
   options: [
     { key: "dispatch", label: "Dispatch now", detail: "to a field operator", available: true, hours: 4,
       by: "2026-11-22T16:00:00Z", deferred: { oil_bbl: 214, gas_mscf: 142, usd: 16625 },
@@ -1499,7 +1499,7 @@ test("the Work badge says what it counts and the Cases filters are labelled (#39
   // the badge is the List's Waiting on me, counted by the server (red team #4)
   await page.route("**/work/counts?*", route => route.fulfill({ json: { open: 3, overdue: 0,
     stages: { dispatch: 0, planned: 0, field: 0, back: 0, desk: 3 }, waiting_on_you: { total: 1, overdue: 0, to_dispatch: 0 } } }));
-  await page.route("**/stats", route => route.fulfill({ json: { facility: "OKAN", pack: "okan", records: 1, entities: {}, edges: 0,
+  await page.route("**/stats", route => route.fulfill({ json: { facility: "OCANT", pack: "ocant", records: 1, entities: {}, edges: 0,
     open_reviews: { match: 14 }, rebuild: {} } }));
   await page.goto(`${url}/#/cases`);
   const badge = page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: /^Work/ }).locator(".count");
@@ -1748,7 +1748,7 @@ const signedInUser = {
 };
 
 const setupSettings = {
-  project: "okan", projects: ["okan"],
+  project: "ocant", projects: ["ocant"],
   deployment: { mode: "microsoft", configured: true, bootstrap_present: true },
   settings: [
     { key: "agents.provider", group: "Agents", type: "choice", value: "anthropic", default: "anthropic",
@@ -1861,7 +1861,7 @@ test("Detection under Settings switches a detector and sets a threshold for one 
   const param = { key: "sre.drift_rise", description: "Share of its starting value a drift must climb", type: "float",
     value: 0.05, default: 0.05, from: "default", updated_by: null, updated_at: null, min: 0, max: 1, by_class: true,
     classes: [{ qualifier: "CO", value: 0.3, updated_by: "ana", updated_at: "2026-11-12T00:00:00" }] };
-  const detectors = { project: "okan", classes: [{ code: "CO", name: "Compressors", units: 12 }, { code: "PU", name: "Pumps", units: 30 }],
+  const detectors = { project: "ocant", classes: [{ code: "CO", name: "Compressors", units: 12 }, { code: "PU", name: "Pumps", units: 30 }],
     detectors: [
       { name: "drifts", title: "A slow climb in what wears and fouls", kind_label: "Statistical", cadence_label: "Once a day",
         raises: ["upset"], about: "Vibration climbing.", on: true, switched: null, applicable: true, note: null,
@@ -1911,7 +1911,7 @@ test("Detection shows close-out rates beside each detector, duplicates counted a
   await page.route("**/settings", (route) => route.fulfill({ json: setupSettings }));
   const rates = (cases, closed, real, false_alarm) => ({ cases, closed, real, false_alarm,
     confirmed_rate: closed ? real / closed : null, false_alarm_rate: closed ? false_alarm / closed : null });
-  const detectors = { project: "okan", classes: [{ code: "CO", name: "Compressors", units: 12 }],
+  const detectors = { project: "ocant", classes: [{ code: "CO", name: "Compressors", units: 12 }],
     trust_levels: { route: "Route directly", triage: "Triage first", mute: "Muted" },
     detectors: [{ name: "trips", title: "A machine that tripped", kind_label: "Rule", cadence_label: "Every 30 minutes",
       raises: ["machine_trip"], about: "", on: true, switched: null, applicable: true, note: null, last_run: null,
@@ -1960,7 +1960,7 @@ test("P6.3 a tuning proposal on Detection shows its replay and is accepted, conf
       return route.fulfill({ json: {} });
     }
     if (path.endsWith("/settings/detectors/tuning")) return route.fulfill({ json: posts.length ? [] : [proposal] });
-    return route.fulfill({ json: { project: "okan", classes: [], trust_levels: {}, detectors: [], providers: [] } });
+    return route.fulfill({ json: { project: "ocant", classes: [], trust_levels: {}, detectors: [], providers: [] } });
   });
   await page.goto(`${url}/#/settings?view=detection`);
   await page.getByText("Tune steps: signals.step_z 2.0 to 2.5", { exact: true }).waitFor();
@@ -1990,15 +1990,15 @@ test("reader Settings and Sources do not request protected configuration or conn
   assert.equal(await nav.getByRole("link", { name: "Sources", exact: true }).count(), 0);
   assert.equal(await nav.getByRole("link", { name: "Jobs", exact: true }).count(), 0);
   await page.route("**/demo/investigation", (route) => route.fulfill({ json: investigation }));
-  await page.goto(`${url}/#/investigate/okan`);
+  await page.goto(`${url}/#/investigate/ocant`);
   await page.getByRole("heading", { name: "Understand the issue", exact: true }).waitFor();
   assert.equal(await nav.getByRole("link", { name: "Demo", exact: true }).count(), 0);
   await nav.getByRole("link", { name: "Explore", exact: true }).click();
   await page.getByRole("heading", { level: 1, name: "Explore", exact: true }).waitFor();
-  // Ask runs a paid model: no top-bar button without AI access, and Ops IQ's menu entry opens its Skills, which read
+  // Ask runs a paid model: no top-bar button without AI access, and IQ's menu entry opens its Skills, which read
   // and change what the agents follow without calling one.
   assert.equal(await page.locator(".iq-button").count(), 0);
-  assert.equal(await nav.getByRole("link", { name: "Ops IQ", exact: true }).getAttribute("href"), "#/skills");
+  assert.equal(await nav.getByRole("link", { name: "IQ", exact: true }).getAttribute("href"), "#/skills");
   await page.goto(`${url}/#/settings`);
   assert.equal(await page.getByRole("link", { name: "Users", exact: true }).count(), 0);
 });
@@ -2305,19 +2305,19 @@ test("review lifecycle confirms shared decisions and exposes failures without ma
 
 test("a drawing disagreement records which side needs changing and says neither was changed (#475)", async () => {
   await page.route("**/review?*", (route) => route.fulfill({ json: [{ id: 11, kind: "pid_mismatch", label: "20-PT-2201B", payload: {
-    check: "placement", sheet: "OKAN-20-PID-005", document: "fz-document-1", tag: "20-PT-2201B", fuzer_id: "fz-instrument-1",
+    check: "placement", sheet: "OCANT-20-PID-005", document: "fz-document-1", tag: "20-PT-2201B", fuzer_id: "fz-instrument-1",
     point: null, drawn_on: "20-K-2200B", register: [{ parent: "20-V-2201B", sources: ["sap"] }],
     detail: "the drawing shows it on 20-K-2200B; sap has it under 20-V-2201B",
-    question: "OKAN-20-PID-005 shows 20-PT-2201B on 20-K-2200B, but sap has it under 20-V-2201B. Which is right, the drawing or the register?",
+    question: "OCANT-20-PID-005 shows 20-PT-2201B on 20-K-2200B, but sap has it under 20-V-2201B. Which is right, the drawing or the register?",
     finding: finding("agentic", "A drawing read by a model, compared with the register", [
-      { label: "Drawing", value: "OKAN-20-PID-005", kind: "text" }, { label: "Tag", value: "20-PT-2201B", kind: "text" },
+      { label: "Drawing", value: "OCANT-20-PID-005", kind: "text" }, { label: "Tag", value: "20-PT-2201B", kind: "text" },
       { label: "Drawn on", value: "20-K-2200B", kind: "text" }, { label: "Register", value: "sap has it under 20-V-2201B", kind: "text" }]) } }] }));
   let sent;
   await page.route("**/review/11", (route) => { sent = route.request().postDataJSON(); return route.fulfill({ json: { decided: 11 } }); });
   await page.goto(`${url}/#/review?kind=pid_mismatch`);
   await page.getByRole("heading", { name: /Instrument drawn on another entity/ }).waitFor();
   assert.match(await page.locator(".review .finding").innerText(), /Found by\s+Agent\s+Method\s+A drawing read by a model[\s\S]*Drawn on\s+20-K-2200B/);
-  assert.equal(await page.getByRole("link", { name: "Open OKAN-20-PID-005" }).count(), 1);
+  assert.equal(await page.getByRole("link", { name: "Open OCANT-20-PID-005" }).count(), 1);
   await page.getByRole("button", { name: "Drawing is right, change SAP" }).click();
   await page.getByRole("button", { name: "Confirm decision", exact: true }).click();
   await page.getByRole("status").filter({ hasText: "Nothing was changed in either system" }).waitFor();
@@ -2871,7 +2871,7 @@ test("main menu has no Demo entry and keeps existing primary destinations and sp
   const links = await nav.locator("a").evaluateAll((nodes) => nodes.map((node) => node.getAttribute("href")));
   assert.deepEqual(new Set(links), new Set(expected));
   assert.equal(links.length, new Set(links).size, "One navigation entry per existing surface");
-  assert.deepEqual(await nav.locator("a .nav-tile-label").allTextContents(), ["Tower", "Work", "Plan", "Explore", "Ops IQ", "Reports", "Sources", "Jobs", "Settings"]);
+  assert.deepEqual(await nav.locator("a .nav-tile-label").allTextContents(), ["Tower", "Work", "Plan", "Explore", "IQ", "Reports", "Sources", "Jobs", "Settings"]);
   // Demo left the menu; its page still opens from a direct link.
   await page.goto(`${url}/#/demo`);
   await page.getByRole("heading", { level: 1, name: "Demo", exact: true }).waitFor();
@@ -2933,7 +2933,7 @@ test("main menu has no Demo entry and keeps existing primary destinations and sp
   // them, so Map or Incidents is one tap from anywhere.
   await menu.click();
   assert.deepEqual(await page.locator('#sidebar nav[aria-label="Main"] .nav-tile:visible .nav-tile-label').allTextContents(),
-    ["Plan", "Ops IQ", "Sources", "Jobs", "Settings"]);
+    ["Plan", "IQ", "Sources", "Jobs", "Settings"]);
   const pages = page.getByRole("navigation", { name: "All pages", exact: true });
   await pages.getByRole("link", { name: "Incidents", exact: true }).click();
   await page.waitForURL(/#\/incidents$/);
@@ -3002,7 +3002,7 @@ test("the demo account signs in with its username and password beside Microsoft"
     ? { mode: "microsoft", configured: true, user: signedInUser }
     : { mode: "microsoft", configured: true, user: null, demo_sign_in: true } }));
   await page.route("**/stats", (route) => route.fulfill({ json: {
-    facility: "OKAN", pack: "okan", records: 100, entities: { tag: 1 }, edges: 1, open_reviews: {}, rebuild: {},
+    facility: "OCANT", pack: "ocant", records: 100, entities: { tag: 1 }, edges: 1, open_reviews: {}, rebuild: {},
   } }));
   const sent = [];
   await page.route("**/auth/password", async (route) => {
@@ -3044,7 +3044,7 @@ test("approved reader completes the keyless journey with trusted identity and no
   await page.addInitScript(() => localStorage.setItem("fuzer.reviewer", "system"));
   await page.route("**/auth/me", (route) => route.fulfill({ json: { mode: "microsoft", configured: true, user: signedInUser } }));
   await page.route("**/stats", (route) => route.fulfill({ json: {
-    facility: "OKAN", pack: "okan", records: 100, entities: { tag: 1 }, edges: 1, open_reviews: {}, rebuild: {},
+    facility: "OCANT", pack: "ocant", records: 100, entities: { tag: 1 }, edges: 1, open_reviews: {}, rebuild: {},
   } }));
   await page.route("**/demo/investigation", (route) => route.fulfill({ json: investigation }));
   const administrative = [];
@@ -3165,7 +3165,7 @@ test("the first owner can submit the setup code from the keyboard", async () => 
   } }));
   await page.route("**/auth/bootstrap", async (route) => { owner = true; await route.fulfill({ json: { ok: true } }); });
   await page.route("**/stats", (route) => route.fulfill({ json: {
-    facility: "OKAN", pack: "okan", records: 100, entities: { tag: 1 }, edges: 1, open_reviews: {}, rebuild: {},
+    facility: "OCANT", pack: "ocant", records: 100, entities: { tag: 1 }, edges: 1, open_reviews: {}, rebuild: {},
   } }));
   await page.goto(url);
   await page.getByRole("heading", { level: 1, name: "Set up the first owner", exact: true }).waitFor();
@@ -3185,7 +3185,7 @@ test("expired server session exits protected pages and preserves a sign-in recov
     expired = true;
     return route.fulfill({ status: 401, json: { detail: "Sign in with Microsoft to continue" } });
   });
-  await page.goto(`${url}/#/investigate/okan`);
+  await page.goto(`${url}/#/investigate/ocant`);
   await page.getByRole("alert").filter({ hasText: "Your session has ended" }).waitFor();
   await page.getByRole("heading", { level: 1, name: "Your session has ended", exact: true }).waitFor();
   await page.waitForFunction(() => document.activeElement?.tagName === "H1");  // focus follows the ended session
@@ -3212,10 +3212,10 @@ for (const [size, viewport] of [["phone", { width: 390, height: 844 }], ["deskto
   });
 }
 
-test("Okan journey connects Demo, asset, source evidence and a cited finding without writes or AI", async () => {
+test("Ocant journey connects Demo, asset, source evidence and a cited finding without writes or AI", async () => {
   const methods = [];
   await page.route("**/stats", (route) => route.fulfill({ json: {
-    facility: "OKAN", pack: "okan", records: 100, entities: { tag: 1 }, edges: 1, open_reviews: {}, rebuild: {},
+    facility: "OCANT", pack: "ocant", records: 100, entities: { tag: 1 }, edges: 1, open_reviews: {}, rebuild: {},
   } }));
   await page.route("**/demo/investigation", (route) => {
     methods.push(route.request().method());
@@ -3250,11 +3250,11 @@ test("Okan journey connects Demo, asset, source evidence and a cited finding wit
   assert.deepEqual(paid, []);
 });
 
-test("Okan deep links support mobile, keyboard, dark theme and history without overflow", async () => {
+test("Ocant deep links support mobile, keyboard, dark theme and history without overflow", async () => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: "dark" });
   await page.route("**/demo/investigation", (route) => route.fulfill({ json: investigation }));
-  await page.goto(`${url}/#/investigate/okan?step=evidence&evidence=fz-downtime`);
+  await page.goto(`${url}/#/investigate/ocant?step=evidence&evidence=fz-downtime`);
   // The linked evidence is shown, not folded, and its heading takes focus.
   await page.locator("article.investigation-evidence h3").waitFor();
   await page.waitForFunction(() => document.activeElement?.closest("article.investigation-evidence") && document.activeElement.tagName === "H3");
@@ -3266,12 +3266,12 @@ test("Okan deep links support mobile, keyboard, dark theme and history without o
   await page.getByRole("heading", { name: "Inspect the evidence", exact: true }).waitFor();
 });
 
-test("Okan unavailable records and network failures have retry and exit paths", async () => {
+test("Ocant unavailable records and network failures have retry and exit paths", async () => {
   let ready = false;
   await page.route("**/demo/investigation", (route) => ready
     ? route.fulfill({ json: investigation })
-    : route.fulfill({ status: 404, json: { detail: "The March Okan records are not loaded." } }));
-  await page.goto(`${url}/#/investigate/okan`);
+    : route.fulfill({ status: 404, json: { detail: "The March Ocant records are not loaded." } }));
+  await page.goto(`${url}/#/investigate/ocant`);
   await page.getByRole("alert").filter({ hasText: "not loaded" }).waitFor();
   await page.getByRole("link", { name: "Return home", exact: true }).waitFor();
   ready = true;
@@ -3301,7 +3301,7 @@ test("Demo visibility fails explicitly, recovers and follows global refresh with
   const nav = page.getByRole("navigation", { name: "Main", exact: true });
   assert.equal(await nav.getByRole("link", { name: "Demo", exact: true }).count(), 0);
   assert.equal(await nav.getByRole("link", { name: "Reports", exact: true }).count(), 1);
-  await page.goto(`${url}/#/investigate/okan?step=finding`);
+  await page.goto(`${url}/#/investigate/ocant?step=finding`);
   await page.getByText("Demo is disabled", { exact: true }).waitFor();
   assert.equal(investigations, 0);
   enabled = true;
@@ -3324,7 +3324,7 @@ test("Demo prepares a registered specialist question and confirms paid execution
   await page.getByText("No transport records loaded", { exact: false }).waitFor();
   await page.getByRole("button", { name: /Registered specialist/ }).click();
   await page.getByRole("link", { name: "Prepare a question for Registered specialist", exact: true }).click();
-  await page.getByRole("heading", { name: "Ops IQ", exact: true }).waitFor();
+  await page.getByRole("heading", { name: "IQ", exact: true }).waitFor();
   assert.match(await page.getByRole("textbox", { name: "Question for the operations assistant" }).inputValue(), /Registered specialist/);
   assert.deepEqual(writes, []);
   await page.getByRole("textbox", { name: "Question for the operations assistant" }).press("Enter");
@@ -3474,7 +3474,7 @@ test("Demo mobile route steps retain focus, history and non-overflowing layout",
 
 test("Demo page mounts and global refresh stay below default authenticated admission limits", async () => {
   const responses = {
-    "/stats": { facility: "OKAN", pack: "okan", records: 100, entities: {}, edges: 0, open_reviews: {}, rebuild: {} },
+    "/stats": { facility: "OCANT", pack: "ocant", records: 100, entities: {}, edges: 0, open_reviews: {}, rebuild: {} },
     "/demo/config": { enabled: true },
     "/ontology/declared": { groups: [], views: [], kinds: [], relations: [] },
     "/jobs/health": { available: false, level: "unknown", summary: "" },
@@ -3502,14 +3502,14 @@ test("Demo page mounts and global refresh stay below default authenticated admis
   assert.ok(maximum <= 4, `Browser queue maximum ${maximum}; server default is eight`);
 });
 
-test("Okan loading and transport errors keep recovery and navigation usable", async () => {
+test("Ocant loading and transport errors keep recovery and navigation usable", async () => {
   let release;
   const held = new Promise((resolve) => { release = resolve; });
   await page.route("**/demo/investigation", async (route) => {
     await held;
     await route.abort("failed");
   });
-  await page.goto(`${url}/#/investigate/okan`);
+  await page.goto(`${url}/#/investigate/ocant`);
   await page.getByRole("status").filter({ hasText: "Loading" }).waitFor();
   await page.getByRole("heading", { name: "Guided investigation", exact: true }).waitFor();
   release();
@@ -3812,7 +3812,7 @@ test("A diagram written without a fence still draws, keeping the sentence before
 
 test("A case names its subjects and evidence, with ids in the tooltip", async () => {
   const tag = "fz-tag-d60c41f05dfb", doc = "fz-document-dc4c6012c562";
-  await page.route("**/entities/names*", (route) => route.fulfill({ json: { [tag]: { label: "20-V-2001", description: "GGCP Inlet Separator" }, [doc]: { label: "OKAN-20-PID-003", description: null } } }));
+  await page.route("**/entities/names*", (route) => route.fulfill({ json: { [tag]: { label: "20-V-2001", description: "GGCP Inlet Separator" }, [doc]: { label: "OCANT-20-PID-003", description: null } } }));
   await page.route("**/work/items/41", (route) => route.fulfill({ json: { id: 41, type: "task", title: "Verify EC lift-gas link", subjects: [tag], state: "open", outcome: null, priority: null, assignee: null, role: "production_engineer", due: null, source: "assistant",
     created_by: "ana", created_at: "2026-11-06T19:27:00Z", updated_at: "2026-11-06T19:27:00Z", closed_at: null, payload: { summary: "Compare the link with the P&ID.\n\nflowchart LR\n  A --> B", evidence: [tag, doc] }, processes: [], events: [] } }));
   await page.goto(`${url}/#/cases/41`);
@@ -3820,7 +3820,7 @@ test("A case names its subjects and evidence, with ids in the tooltip", async ()
   const about = page.getByRole("link", { name: "20-V-2001", exact: true }).first();
   await about.waitFor();
   assert.equal(await about.getAttribute("title"), tag);
-  await page.getByRole("link", { name: "OKAN-20-PID-003", exact: true }).waitFor();
+  await page.getByRole("link", { name: "OCANT-20-PID-003", exact: true }).waitFor();
   await page.locator(".md-diagram svg").waitFor();
   assert.equal((await page.locator("main").innerText()).includes(doc), false, "Evidence shows names, not ids");
 });
@@ -3831,7 +3831,7 @@ test("a multi-part ask shows its checklist where it is taken, ticks items off an
   const item = (state) => ({ id: 1, position: 1, text: "Confirm WO 50000292 status", subjects: [], state, note: null,
     done_by: state === "done" ? "ann" : null, done_at: state === "done" ? "2026-11-20T08:00:00Z" : null });
   let first = "open";
-  await page.route("**/work/items/42", (route) => route.fulfill({ json: { id: 42, type: "task", title: "Okan PP look-ahead",
+  await page.route("**/work/items/42", (route) => route.fulfill({ json: { id: 42, type: "task", title: "Ocant PP look-ahead",
     subjects: [], state: "open", outcome: null, priority: null, assignee: null, role: "maintenance_planner", due: null,
     source: "assistant", created_by: "ann", created_at: "2026-11-20T07:00:00Z", closed_at: null,
     payload: { summary: "The week needs three decisions.", draft: "d_1", task_key: "draft:d_1", case_type: "task" },
@@ -3882,7 +3882,7 @@ test("Mermaid loads only for an answer with a diagram", async () => {
 
 test("Ask opens and can be left without DOM effect-cleanup crashes", async () => {
   await page.goto(`${url}/#/ask`);
-  await page.getByRole("heading", { name: "Ops IQ", exact: true }).waitFor();
+  await page.getByRole("heading", { name: "IQ", exact: true }).waitFor();
   await page.getByRole("link", { name: "Tower", exact: true }).first().click();
   await page.getByRole("heading", { name: "Tower", exact: true }).waitFor();
 });
@@ -3929,7 +3929,7 @@ test("Ask still works when the specialist catalog can't load, and offers a retry
   await page.getByText("Who answers: 1 specialist, and what they can't do").waitFor();
 });
 
-const homeStats = { facility: "Test facility", pack: "okan", records: 10, entities: {}, edges: 0, open_reviews: {}, rebuild: {} };
+const homeStats = { facility: "Test facility", pack: "ocant", records: 10, entities: {}, edges: 0, open_reviews: {}, rebuild: {} };
 const panel = (kind, title, summary, data) => ({ kind, title, sources: [], spec: { data, layout: { height: 340, meta: kind === "flow-capacity" ? { horizontal_below: 560 } : undefined } },
   summary: { context: "Plant · 2026-10-14 · Fictional, historical data, not a live operating update.", headline: null, stats: [], notes: [], warnings: [], tables: [], source: "Daily reports", ...summary } });
 const efficiency = panel("production-efficiency", "Production efficiency", {
@@ -4065,7 +4065,7 @@ const homePopulated = {
     { id: 1, kind: "process", status: "detected", start: "2025-12-21T03:00:00Z", end: null, detections: 4, work_item_id: 31,
       priority_usd: null, first_unit: "20-PT-3003", first_detector: "limits", first_key: "alarm:hi", first_point: null },
     { id: 2, kind: "process", status: "detected", start: "2025-12-22T03:00", end: null, detections: 8, work_item_id: null,
-      priority_usd: null, first_unit: null, first_detector: "limits", first_key: null, first_point: "OKAN.20PT3003.PV" },
+      priority_usd: null, first_unit: null, first_detector: "limits", first_key: null, first_point: "OCANT.20PT3003.PV" },
   ],
   "/reports/daily": [],
   "/sources/health": [],
@@ -4099,7 +4099,7 @@ test("Home is the map, with the app search in the shell and no horizontal scroll
   for (const width of [1440, 834, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(`${url}/#/`);
-    await page.locator(width > 900 ? ".sidebar" : ".topbar").getByRole("button", { name: "Search or ask Ops IQ", exact: true }).waitFor();
+    await page.locator(width > 900 ? ".sidebar" : ".topbar").getByRole("button", { name: "Search or ask IQ", exact: true }).waitFor();
     await page.locator(".home-map .mapview").waitFor();
     // The map fills the page under the shell: no card grid, no second menu.
     const map = await page.locator(".home-map").boundingBox();
@@ -4656,7 +4656,7 @@ for (const [name, width, height] of [["phone", 390, 844], ["desktop", 1440, 900]
     const base = { type: "upset", source: "scada", state: "open", priority: null, value_usd: null, subjects: [], unmatched: [],
       raised_count: 1, first_seen: "2026-11-08T06:00:00Z", last_seen: "2026-11-08T07:00:00Z", evidence: {}, finding,
       history: [], field: [], label: "Upset", role: "operator", assignee: null,
-      assets: [{ fuzer_id: "fz-k", label: "65-HCV-1002", kind: "tag", lat: null, lon: null, offshore: true, site: "Okan Jacket 05" }],
+      assets: [{ fuzer_id: "fz-k", label: "65-HCV-1002", kind: "tag", lat: null, lon: null, offshore: true, site: "Ocant Jacket 05" }],
       permit: { needed: true, blocked: false, permit: null } };
     const above = { ...base, id: 20, key: "a", title: "Gauge check on the jacket", item_id: 40, queued: true,
       sent: { by: "riley", at: "2026-11-08T07:05:00Z", reason: "Read the local gauge" } };
@@ -4692,7 +4692,7 @@ for (const [name, width, height] of [["phone", 390, 844], ["desktop", 1440, 900]
     await page.getByText("You were given 'Swap the filter'.").waitFor();
     assert.equal(await page.getByText("was escalated to the ops lead queue").count(), 0);
     // title, ask and Take it: where and the permit wait under Details
-    assert.equal(await card.getByText("Okan Jacket 05").count(), 0);
+    assert.equal(await card.getByText("Ocant Jacket 05").count(), 0);
     assert.equal(await card.getByText("Permit to work").count(), 0);
     const take = card.getByRole("button", { name: "Take it" });
     await take.click();
@@ -4872,7 +4872,7 @@ test("a field operator's tap on Could not do asks for why and then sends it (P5.
       "/exceptions/field": { person: "fred", coming_up: [], jobs },
       "/work/notifications": { unread: 0, notifications: [] },
       "/demo/config": { enabled: true },
-      "/stats": { facility: "Test facility", pack: "okan", records: 0, entities: {}, edges: 0, open_reviews: {}, rebuild: {} },
+      "/stats": { facility: "Test facility", pack: "ocant", records: 0, entities: {}, edges: 0, open_reviews: {}, rebuild: {} },
       "/settings": { project: null, projects: [], settings: [] },
       "/jobs/health": { available: false, level: "unknown", summary: "" },
       "/jobs": { available: false, dagster: { url: "", reachable: false }, scheduler: { running: false, last_heartbeat: null },
@@ -4918,7 +4918,7 @@ test("My work stays My work for a desk role, and a row waiting in your queue is 
     title: "Approve PM order 4711: low alarm on OK-J01-06 (peak 190.5 psig) from 2026-11-21 00:40, across 3 assets",
     subjects: ["fz-tag-000000000001", "fz-tag-000000000002"] };
   await page.route("**/exceptions?*", (route) => route.fulfill({ json: [exc] }));
-  await page.route("**/cases?*", (route) => route.fulfill({ json: { total: 2, labels: { "fz-area-000000000020": "OKAN-20" }, facets: { overdue: 1, kind: { sap_notification: 1, opportunity: 1 } },
+  await page.route("**/cases?*", (route) => route.fulfill({ json: { total: 2, labels: { "fz-area-000000000020": "OCANT-20" }, facets: { overdue: 1, kind: { sap_notification: 1, opportunity: 1 } },
     rows: [{ ...exc, uid: "e4", exception_id: 4, kind: "sap_notification", kind_label: "SAP notification", stage: "desk",
       holder: taken ? "ivy" : "role:ops_lead", queue: "ops_lead", due_at: "2026-11-13T00:00:00Z", overdue: true, opened: exc.first_seen,
       updated: exc.last_seen, facility: "none", area: "fz-area-000000000020", asset: "none", take: taken ? null : 55, priority: 0.9,
@@ -4994,10 +4994,10 @@ for (const [name, width, height] of [["phone", 390, 844], ["desktop", 1440, 900]
 
 test("the List filters and lays out work by facility, area and asset, named, and an entity's Work here opens what is in it", async () => {
   await page.addInitScript(() => localStorage.setItem("fuzer.reviewer", "ivy"));
-  const names = { "fz-okan": "OKAN", "fz-j7": "OKAN-67", "fz-pp": "OKAN-40", "fz-w73": "W-73" };
+  const names = { "fz-ocant": "OCANT", "fz-j7": "OCANT-67", "fz-pp": "OCANT-40", "fz-w73": "W-73" };
   const exc = (id, extra) => ({ id, type: "upset", key: `k${id}`, source: "sre", state: "open", priority: null, value_usd: null,
     subjects: [], unmatched: [], case_state: "open", role: null, raised_count: 1, first_seen: "2026-11-08T06:00:00Z",
-    last_seen: "2026-11-08T07:00:00Z", item_id: null, assignee: null, evidence: {}, facility: "fz-okan", place_labels: names, ...extra });
+    last_seen: "2026-11-08T07:00:00Z", item_id: null, assignee: null, evidence: {}, facility: "fz-ocant", place_labels: names, ...extra });
   await page.route("**/exceptions?*", (route) => route.fulfill({ json: [
     exc(1, { title: "Lift gas short", area: "fz-j7", asset: "fz-w73" }),
     exc(2, { title: "Wellhead seepage", area: "fz-j7", asset: "fz-w73" }),
@@ -5012,9 +5012,9 @@ test("the List filters and lays out work by facility, area and asset, named, and
   const area = page.locator('select[aria-label="Area"]');
   assert.equal(await area.isVisible(), false);
   await page.getByRole("button", { name: "More filters" }).click();
-  assert.deepEqual(await area.locator("option").allTextContents(), ["Every area", "OKAN-67 (2)", "OKAN-40 (1)"]);
+  assert.deepEqual(await area.locator("option").allTextContents(), ["Every area", "OCANT-67 (2)", "OCANT-40 (1)"]);
   assert.deepEqual(await page.getByRole("combobox", { name: "Facility", exact: true }).locator("option").allTextContents(),
-    ["Every facility", "OKAN (3)"]);
+    ["Every facility", "OCANT (3)"]);
   await area.selectOption("fz-j7");
   await page.waitForURL(/area=fz-j7/);
   await page.getByRole("button", { name: "Fewer filters" }).click();
@@ -5023,8 +5023,8 @@ test("the List filters and lays out work by facility, area and asset, named, and
   assert.equal(await page.getByText("Pump vibration").count(), 0);
   // The Board can lay the same work out in columns by area.
   await page.goto(`${url}/#/board?group=area`);
-  await page.getByRole("region", { name: "OKAN-67" }).getByText("Wellhead seepage").waitFor();
-  await page.getByRole("region", { name: "OKAN-40" }).getByText("Pump vibration").waitFor();
+  await page.getByRole("region", { name: "OCANT-67" }).getByText("Wellhead seepage").waitFor();
+  await page.getByRole("region", { name: "OCANT-40" }).getByText("Pump vibration").waitFor();
   // From an entity, Work here is the List of what is about it or in it.
   await page.goto(`${url}/#/list?within=fz-w73`);
   await page.getByText("Lift gas short").waitFor();
@@ -5375,7 +5375,7 @@ for (const [size, viewport, ios] of [["phone", { width: 390, height: 844 }, "?io
 test("P5.29f a report reads no phone: false panel on a phone, and shows Plan lines there; an iPad reads them all", async () => {
   const win = { key: "qtd", at: "2026-11-26", start: "2026-10-01", end: "2026-11-26", days: 57, label: "Quarter to 26 Nov 2026",
     previous: { start: "2026-07-01", end: "2026-09-30" } };
-  const scope = { id: "fz-f1", label: "OKAN", kind: "facility" };
+  const scope = { id: "fz-f1", label: "OCANT", kind: "facility" };
   const view = { scope, window: win, repeats: {}, scopes: [scope], unknown: [],
     definition: { schema: 1, key: "plan", title: "Plan against actual", version: 4, for: [], scope: { kinds: ["facility"] },
       window: { default: "qtd", options: ["qtd"] }, source: "platform", rows: [
@@ -5404,7 +5404,7 @@ test("P5.29f a report reads no phone: false panel on a phone, and shows Plan lin
 function planReport() {
   const win = { key: "qtd", at: "2026-11-26", start: "2026-10-01", end: "2026-11-26", days: 57, label: "Quarter to 26 Nov 2026",
     previous: { start: "2026-07-01", end: "2026-09-30" } };
-  const scope = { id: "fz-f1", label: "OKAN", kind: "facility" };
+  const scope = { id: "fz-f1", label: "OCANT", kind: "facility" };
   const stat = (id, measure) => ({ id, type: "stat", size: 1, measure });
   const view = { scope, window: win, repeats: {}, scopes: [scope], unknown: [],
     definition: { schema: 1, key: "plan", title: "Plan against actual", version: 4, for: [], scope: { kinds: ["facility"] },
@@ -5605,10 +5605,10 @@ test("an entity page reads labels, PI AF paths and long relations as a person wo
     golden: { isa95_level: { value: "unit", source: "pi_af", rule: "priority" }, latitude: { value: 4.1, source: "gis", rule: "priority" },
       longitude: { value: 5.2, source: "gis", rule: "priority" }, geometry: { value: { type: "Point" }, source: "gis", rule: "priority" } },
     values: {}, keys: [], edge_counts: {}, edges: Array.from({ length: 24 }, (_, i) => edge(i + 1)),
-    records: [{ source: "pi_af", record_type: "element", source_key: "OKAN\\20 OK_GGCP\\20-K-2300A", method: "singleton", confidence: 1 }] } }));
+    records: [{ source: "pi_af", record_type: "element", source_key: "OCANT\\20 OK_GGCP\\20-K-2300A", method: "singleton", confidence: 1 }] } }));
   await page.route(`**/entities/${id}/lineage`, (route) => route.fulfill({ json: { fuzer_id: id, kind: "well", merged_into: null,
-    systems: [{ source: "pi_af", chosen_fields: ["isa95_level"], records: [{ record: "pi_af:element:OKAN\\20 OK_GGCP\\20-K-2300A",
-      record_type: "element", key: "OKAN\\20 OK_GGCP\\20-K-2300A", matched_by: "singleton", confidence: 1 }] }],
+    systems: [{ source: "pi_af", chosen_fields: ["isa95_level"], records: [{ record: "pi_af:element:OCANT\\20 OK_GGCP\\20-K-2300A",
+      record_type: "element", key: "OCANT\\20 OK_GGCP\\20-K-2300A", matched_by: "singleton", confidence: 1 }] }],
     rules: { priority: 4 }, reviewed: [{ field: "isa95_level", value: "unit", by: "steward-sam", at: "2026-11-12T10:00:00Z" }], fixes: [],
     pins: [], identity: [], work: { count: 0, recent: [] }, writebacks: [], note: "Each value's own records are under why? on Values." } }));
   await page.goto(`${url}/#/e/${id}`);
@@ -5622,7 +5622,7 @@ test("an entity page reads labels, PI AF paths and long relations as a person wo
   // where it came from (#875): the system behind it, how its record was matched, and the reviewer's choice
   await page.getByRole("heading", { name: /Where this came from/ }).waitFor();
   await page.getByText("chosen by steward-sam", { exact: false }).waitFor();
-  await page.getByText("OKAN › 20 OK_GGCP › 20-K-2300A", { exact: true }).first().waitFor();
+  await page.getByText("OCANT › 20 OK_GGCP › 20-K-2300A", { exact: true }).first().waitFor();
   await page.getByText(`Register ID ${id}`, { exact: true }).waitFor();
   // The links list sits with the graph on Data (#1076); Connections is the flow diagram, which a well off the flow network lacks.
   await page.getByRole("link", { name: "WT-1", exact: true }).waitFor();
@@ -6426,7 +6426,7 @@ test("a P&ID drawing in another project loads its image from that project", asyn
   const id = "fz-document-0123456789ab";
   await page.addInitScript(() => localStorage.setItem("fuzer.project", "kestrel"));
   await page.route("**/auth/me", (route) => route.fulfill({ json: { mode: "local", configured: true, user: null,
-    project: "okan", projects: ["okan", "kestrel"] } }));
+    project: "ocant", projects: ["ocant", "kestrel"] } }));
   let imageQuery = null;
   await page.route(`**/documents/${id}/image*`, (route) => {
     imageQuery = new URL(route.request().url()).searchParams.get("fuzer_project");
@@ -6448,19 +6448,19 @@ test("a P&ID drawing in another project loads its image from that project", asyn
 test("an overarching person's Inbox lists their work in other fields and opens a field by switching to it (#497)", async () => {
   await page.addInitScript(() => localStorage.setItem("fuzer.reviewer", "vera"));
   await page.route("**/auth/me", (route) => route.fulfill({ json: { mode: "local", configured: true, user: null,
-    project: "okan", projects: ["okan", "kestrel"] } }));
+    project: "ocant", projects: ["ocant", "kestrel"] } }));
   await page.route("**/work/inbox?*", (route) => route.fulfill({ json: { person: "vera", roles: ["engineer"], mine: [], queue: [],
     counts: { mine: { total: 0 }, queue: { total: 0 } } } }));
   const row = { task_id: 9, item_id: 3, title: "Sales gas compressor vibration", name: "Triage", type: "upset", assignee: null,
     role: "engineer", kind: "user", due_at: null, priority: null, bulk: [] };
   await page.route("**/work/inbox/fields?*", (route) => route.fulfill({ json: [
-    { project: "okan", roles: ["engineer"], mine: [], queue: [] },
+    { project: "ocant", roles: ["engineer"], mine: [], queue: [] },
     { project: "kestrel", roles: ["engineer"], mine: [], queue: [row] },
   ] }));
   await page.goto(`${url}/#/inbox?steps=1`);
   await page.getByText("At your other sites", { exact: false }).waitFor();
   await page.getByText("Sales gas compressor vibration", { exact: true }).waitFor();
-  assert.equal(await page.getByRole("button", { name: "Work in okan" }).count(), 0);  // the field this tab is in
+  assert.equal(await page.getByRole("button", { name: "Work in ocant" }).count(), 0);  // the field this tab is in
   await page.getByRole("button", { name: "Work in kestrel" }).click();
   assert.equal(await page.evaluate(() => localStorage.getItem("fuzer.project")), "kestrel");
 });
@@ -6629,7 +6629,7 @@ for (const [type, found] of Object.entries(FINDINGS)) {
 // The jobs the loop eval (P1.7) handed a field operator on each bundle, one per type the field sees, written by
 // `FUZER_WRITE_FIXTURES=1 uv run pytest tests/evals/test_loop.py tests/evals/test_loop_kestrel.py
 // tests/evals/test_loop_harrier.py` and checked against the API's shape there (#963).
-const LOOP_FIXTURES = { okan: "loop-field-jobs.json", kestrel: "loop-field-jobs-kestrel.json", harrier: "loop-field-jobs-harrier.json" };
+const LOOP_FIXTURES = { ocant: "loop-field-jobs.json", kestrel: "loop-field-jobs-kestrel.json", harrier: "loop-field-jobs-harrier.json" };
 const LOOP_JOBS = Object.entries(LOOP_FIXTURES).flatMap(([bundle, file]) =>
   Object.entries(JSON.parse(readFileSync(new URL(`./fixtures/${file}`, import.meta.url), "utf8"))).map(([type, job]) => [bundle, type, job]));
 
@@ -7001,7 +7001,7 @@ test("an asset's overview opens in place: its cards draw together, not as each a
   const row = (n) => ({ id: n, type: "machine_health", key: `k${n}`, title: `High vibration ${n}`, source: "screen", state: "open",
     first_seen: "2026-11-12T05:00:00Z", last_seen: "2026-11-12T05:00:00Z", joined_to: null, subjects: [id], item_id: null, planned: false,
     assignee: null, role: null });
-  const profile = { location: [{ id: "fz-area-1", label: "OKAN-20", description: "Gas compression" }], manufacturer: "Siemens",
+  const profile = { location: [{ id: "fz-area-1", label: "OCANT-20", description: "Gas compression" }], manufacturer: "Siemens",
     model: "SGT-400", serial: "S-1", installed: null, position: null, equipment_class: null, equipment_model: null, criticality: "A", manuals: [] };
   const late = (json, ms) => (route) => setTimeout(() => route.fulfill({ json }).catch(() => {}), ms);
   await page.route("**/*", (route) => {
@@ -7039,9 +7039,9 @@ test("P5.17c A job's asset page, documents and drawing open without signal, and 
     "/exceptions/field": { person: "fred", jobs: [job], coming_up: [] },
     "/work/inbox": { person: "fred", roles: ["operator"], mine: [], queue: [], counts: { mine: { total: 0 }, queue: { total: 0 } } },
     [`/entities/${id}`]: ent(id, "equipment", "P-101 export pump"),
-    [`/entities/${id}/drawings`]: { highlight: [id], drawings: [{ id: pid, label: "OKAN-10-PID-001", title: "Export pumps" }] },
+    [`/entities/${id}/drawings`]: { highlight: [id], drawings: [{ id: pid, label: "OCANT-10-PID-001", title: "Export pumps" }] },
     [`/entities/${id}/documents`]: [{ id: manual, label: "P-101 pump manual", title: "Pump manual", doc_type: "manual", revision: null, why: "names P-101" }],
-    [`/documents/${pid}/drawing`]: { sheet: "OKAN-10-PID-001", title: "Export pumps", image: `/documents/${pid}/image`, width: 40, height: 30,
+    [`/documents/${pid}/drawing`]: { sheet: "OCANT-10-PID-001", title: "Export pumps", image: `/documents/${pid}/image`, width: 40, height: 30,
       marks: [], offpage: [], tables: [] },
     [`/entities/${manual}`]: ent(manual, "document", "P-101 pump manual"),
   };
@@ -7562,7 +7562,7 @@ test("P5.17h A release fetched as the signal drops doesn't strand the installed 
     "/auth/me": { mode: "local", configured: true, user: null },
     "/work/inbox": { person: "fred", roles: ["operator"], mine: [], queue: [], counts: { mine: { total: 1 }, queue: { total: 0 } } },
     "/exceptions/field": { person: "fred", jobs: [job], coming_up: [] },
-    "/stats": { facility: "Test facility", pack: "okan", records: 0, entities: {}, edges: 0, open_reviews: {}, rebuild: {} },
+    "/stats": { facility: "Test facility", pack: "ocant", records: 0, entities: {}, edges: 0, open_reviews: {}, rebuild: {} },
     "/demo/config": { enabled: true }, "/jobs/health": { available: false, level: "unknown", summary: "" },
   };
   await context.route("**/*", async (route) => {
@@ -7612,17 +7612,17 @@ test("P5.17h A release fetched as the signal drops doesn't strand the installed 
 test("Home ranks an ops lead's work across both fields and opens one in the other field in one click (#649)", async () => {
   await page.addInitScript(() => localStorage.setItem("fuzer.reviewer", "ines"));
   await page.route("**/auth/me", (route) => route.fulfill({ json: { mode: "local", configured: true, user: null,
-    project: "okan", projects: ["okan", "kestrel"] } }));
-  const row = (over) => ({ task_id: 9, item_id: 3, element: "triage", title: "Okan separator level", name: "Triage", type: "upset",
+    project: "ocant", projects: ["ocant", "kestrel"] } }));
+  const row = (over) => ({ task_id: 9, item_id: 3, element: "triage", title: "Ocant separator level", name: "Triage", type: "upset",
     assignee: null, role: "ops_lead", kind: "user", requires_human: true, due_at: "2099-01-01T00:00:00Z", escalated_at: null,
     error: null, created_at: "2026-11-12T05:00:00Z", overdue: false, claimed_by: null, priority: null, subjects: [],
     process_id: 1, process_key: "upset", bulk: [], ...over });
-  const okan = row({});
+  const ocant = row({});
   const kestrel = row({ task_id: 77, item_id: 21, title: "Kestrel compressor trip", overdue: true, due_at: "2026-11-11T00:00:00Z" });
-  await page.route("**/work/inbox?*", (route) => route.fulfill({ json: { person: "ines", roles: ["ops_lead"], mine: [], queue: [okan],
+  await page.route("**/work/inbox?*", (route) => route.fulfill({ json: { person: "ines", roles: ["ops_lead"], mine: [], queue: [ocant],
     counts: { mine: { total: 0 }, queue: { total: 1 } } } }));
   await page.route("**/work/inbox/fields?*", (route) => route.fulfill({ json: [
-    { project: "okan", roles: ["ops_lead"], mine: [], queue: [okan] },
+    { project: "ocant", roles: ["ops_lead"], mine: [], queue: [ocant] },
     { project: "kestrel", roles: ["ops_lead"], mine: [], queue: [kestrel] },
   ] }));
   const marked = [];
@@ -7630,14 +7630,14 @@ test("Home ranks an ops lead's work across both fields and opens one in the othe
     marked.push(new URL(route.request().url()).searchParams.get("mark"));
     return route.fulfill({ json: { person: "ines", seen_at: "2026-11-12T04:00:00Z", since: "2026-11-11T05:00:00Z", changes: [
       { id: 5, item_id: 3, kind: "commented", actor: "fred", at: "2026-11-12T05:30:00Z", data: { text: "gland weeping" },
-        title: "Okan separator level", type: "upset", state: "open" }] } });
+        title: "Ocant separator level", type: "upset", state: "open" }] } });
   });
   await page.route("**/work/tasks/77", (route) => route.fulfill({ json: demoTask }));
   await page.goto(`${url}/#/`);
   const shift = page.getByRole("complementary", { name: "Needs you" });
   await shift.getByRole("button", { name: "Kestrel compressor trip" }).waitFor();
   const titles = await shift.getByRole("list", { name: "My work" }).locator(".feed-title").allInnerTexts();
-  assert.deepEqual(titles, ["Kestrel compressor trip", "Okan separator level"]);  // overdue first, whichever field
+  assert.deepEqual(titles, ["Kestrel compressor trip", "Ocant separator level"]);  // overdue first, whichever field
   await shift.getByText("gland weeping", { exact: false }).waitFor();
   assert.ok(marked.includes("true"));  // this look is the new last look
   // #1358: the changes stay a day (or back to the last look), said so, not "since you last looked"
@@ -8628,7 +8628,7 @@ const VIEW_NAMES = ["across-assets", "wells-forecast", "well-screen", "allocatio
 async function openViews(page, path = "#/reports/production") {
   const win = { key: "30d", at: "2025-12-30", start: "2025-12-01", end: "2025-12-30", days: 30, label: "30 days to 30 Dec 2025",
     previous: { start: "2025-11-01", end: "2025-11-30" } };
-  const scope = { id: "fz-f1", label: "OKAN", kind: "facility" };
+  const scope = { id: "fz-f1", label: "OCANT", kind: "facility" };
   const view = { scope, window: win, repeats: {}, scopes: [scope], definition: { schema: 1, key: "production",
     title: "Production and deferment", version: 1, for: [], scope: { kinds: ["facility"] },
     window: { default: "30d", options: ["30d"] }, source: "platform",
@@ -8666,7 +8666,7 @@ test("Wells under their own forecast are listed with the field line, and thin we
     ],
     not_fitted: [{ id: "fz-well-3", well: "OK-J01-01", tests_before: 3, reason: "3 readings, fewer than the 6 it needs" }],
   } }));
-  await page.route("**/plant/scorecard/fleet?*", (route) => route.fulfill({ json: { days: 30, projects: [{ project: "okan" }],
+  await page.route("**/plant/scorecard/fleet?*", (route) => route.fulfill({ json: { days: 30, projects: [{ project: "ocant" }],
     left_out: [], kpis: [], note: "" } }));
   await page.route("**/plant/well-screen", (route) => route.fulfill({ json: WELLS_NONE }));
   await page.route("**/plant/allocation-factor", (route) => route.fulfill({ json: AF_NONE }));
@@ -8708,7 +8708,7 @@ test("Cost of unreliability shows each part with its currency and never adds an 
   await page.route("**/plant/forecast-vs-actual", (route) => route.fulfill({ json: { since: "", until: "", unit: "",
     source: "", note: "", wells: [], not_fitted: [], field: { wells_compared: 0, forecast_bbld: 0, actual_bbld: 0,
       gap_bbld: 0, below_forecast: [], above_forecast: [] } } }));
-  await page.route("**/plant/scorecard/fleet?*", (route) => route.fulfill({ json: { days: 30, projects: [{ project: "okan" }],
+  await page.route("**/plant/scorecard/fleet?*", (route) => route.fulfill({ json: { days: 30, projects: [{ project: "ocant" }],
     left_out: [], kpis: [], note: "" } }));
   await page.route("**/plant/well-screen", (route) => route.fulfill({ json: WELLS_NONE }));
   await page.route("**/plant/allocation-factor", (route) => route.fulfill({ json: AF_NONE }));
@@ -8725,7 +8725,7 @@ test("Cost of unreliability shows each part with its currency and never adds an 
     note: "", interventions: [], summary: { interventions: 0, said: 0, unknown: 0, gained: 0, lost: 0, no_clear_change: 0,
       net_gain_bbld: null } } }));
   await page.route("**/plant/cost-of-unreliability", (route) => route.fulfill({ json: {
-    since: "2024-12-31", until: "2025-12-31", price: { oil_bbl: 470, currency: "USD", source: "pack okan" },
+    since: "2024-12-31", until: "2025-12-31", price: { oil_bbl: 470, currency: "USD", source: "pack ocant" },
     order_currencies: ["USD", "unknown"], units_total: 2, source: "downtime and corrective orders",
     note: "An operational estimate, not a financial figure.",
     units: [
@@ -8737,7 +8737,7 @@ test("Cost of unreliability shows each part with its currency and never adds an 
     ] } }));
   await openViews(page);
   const card = page.locator(".cost-unreliability");
-  await card.getByText("Lost oil at 470 USD per bbl (pack okan)", { exact: false }).waitFor();
+  await card.getByText("Lost oil at 470 USD per bbl (pack ocant)", { exact: false }).waitFor();
   const sep = card.locator('tr[data-unit="40-V-2002"]');
   await sep.getByText("$141,000").waitFor();
   await sep.getByText("55,936 (currency unknown)").waitFor();
@@ -8761,7 +8761,7 @@ test("Interventions show their gain net of decline, and unknown where a side has
       gap_bbld: 0, below_forecast: [], above_forecast: [] } } }));
   await page.route("**/plant/cost-of-unreliability", (route) => route.fulfill({ json: { since: "", until: "",
     price: { oil_bbl: 470, currency: "USD", source: "" }, order_currencies: [], units: [], units_total: 0, source: "", note: "" } }));
-  await page.route("**/plant/scorecard/fleet?*", (route) => route.fulfill({ json: { days: 30, projects: [{ project: "okan" }],
+  await page.route("**/plant/scorecard/fleet?*", (route) => route.fulfill({ json: { days: 30, projects: [{ project: "ocant" }],
     left_out: [], kpis: [], note: "" } }));
   await page.route("**/plant/well-screen", (route) => route.fulfill({ json: WELLS_NONE }));
   await page.route("**/plant/allocation-factor", (route) => route.fulfill({ json: AF_NONE }));
@@ -8812,7 +8812,7 @@ test("Across assets compares granted fields on the same KPIs and names the ones 
   await page.route("**/plant/scorecard/fleet?*", (route) => route.fulfill({ json: {
     days: 30, left_out: ["delta"], note: "Only the projects you are granted are shown.",
     kpis: [{ key: "production_efficiency", label: "Production efficiency", unit: "%", better: "higher" }],
-    projects: [{ project: "okan", scorecard: card("2025-12-30", 99.5, "better") },
+    projects: [{ project: "ocant", scorecard: card("2025-12-30", 99.5, "better") },
                { project: "ridge", scorecard: card("2026-11-11", null, "unknown") }] } }));
   await page.route("**/plant/forecast-vs-actual", (route) => route.fulfill({ json: { since: "", until: "", unit: "",
     source: "", note: "", wells: [], not_fitted: [], field: { wells_compared: 0, forecast_bbld: 0, actual_bbld: 0,
@@ -8837,7 +8837,7 @@ test("Across assets compares granted fields on the same KPIs and names the ones 
   const fleet = page.locator(".across-assets");
   await fleet.getByRole("columnheader", { name: /ridge/ }).waitFor();
   const row = fleet.locator('tr[data-kpi="production_efficiency"]');
-  await row.locator('td[data-project="okan"]').getByText("99.5%").waitFor();
+  await row.locator('td[data-project="ocant"]').getByText("99.5%").waitFor();
   assert.equal(await row.locator('td[data-project="ridge"] .kpi-unknown').innerText(), "unknown");  // not 0
   await fleet.getByText("Not shown, because you aren't granted them: delta.").waitFor();
   await page.setViewportSize({ width: 390, height: 844 });
@@ -8856,7 +8856,7 @@ test("Against the accounts cites both sources and periods, and keeps currencies 
       gap_bbld: 0, below_forecast: [], above_forecast: [] } } }));
   await page.route("**/plant/cost-of-unreliability", (route) => route.fulfill({ json: { since: "", until: "",
     price: { oil_bbl: 470, currency: "USD", source: "" }, order_currencies: [], units: [], units_total: 0, source: "", note: "" } }));
-  await page.route("**/plant/scorecard/fleet?*", (route) => route.fulfill({ json: { days: 30, projects: [{ project: "okan" }],
+  await page.route("**/plant/scorecard/fleet?*", (route) => route.fulfill({ json: { days: 30, projects: [{ project: "ocant" }],
     left_out: [], kpis: [], note: "" } }));
   await page.route("**/plant/intervention-gains", (route) => route.fulfill({ json: { since: "", until: "", source: "",
     note: "", interventions: [], summary: { interventions: 0, said: 0, unknown: 0, gained: 0, lost: 0, no_clear_change: 0,
@@ -8969,7 +8969,7 @@ test("The backlog burn shows created against closed and the lag, leaving out ord
       gap_bbld: 0, below_forecast: [], above_forecast: [] } } }));
   await page.route("**/plant/cost-of-unreliability", (route) => route.fulfill({ json: { since: "", until: "",
     price: { oil_bbl: 470, currency: "USD", source: "" }, order_currencies: [], units: [], units_total: 0, source: "", note: "" } }));
-  await page.route("**/plant/scorecard/fleet?*", (route) => route.fulfill({ json: { days: 30, projects: [{ project: "okan" }],
+  await page.route("**/plant/scorecard/fleet?*", (route) => route.fulfill({ json: { days: 30, projects: [{ project: "ocant" }],
     left_out: [], kpis: [], note: "" } }));
   await page.route("**/plant/intervention-gains", (route) => route.fulfill({ json: { since: "", until: "", source: "",
     note: "", interventions: [], summary: { interventions: 0, said: 0, unknown: 0, gained: 0, lost: 0, no_clear_change: 0,
@@ -9020,7 +9020,7 @@ test("The well screen shows water cut steps, GOR climbs and stale tests, with cu
       gap_bbld: 0, below_forecast: [], above_forecast: [] } } }));
   await page.route("**/plant/cost-of-unreliability", (route) => route.fulfill({ json: { since: "", until: "",
     price: { oil_bbl: 470, currency: "USD", source: "" }, order_currencies: [], units: [], units_total: 0, source: "", note: "" } }));
-  await page.route("**/plant/scorecard/fleet?*", (route) => route.fulfill({ json: { days: 30, projects: [{ project: "okan" }],
+  await page.route("**/plant/scorecard/fleet?*", (route) => route.fulfill({ json: { days: 30, projects: [{ project: "ocant" }],
     left_out: [], kpis: [], note: "" } }));
   await page.route("**/plant/intervention-gains", (route) => route.fulfill({ json: { since: "", until: "", source: "",
     note: "", interventions: [], summary: { interventions: 0, said: 0, unknown: 0, gained: 0, lost: 0, no_clear_change: 0,
@@ -9075,7 +9075,7 @@ test("Allocated oil against well tests shows the monthly factor, its flags and t
       gap_bbld: 0, below_forecast: [], above_forecast: [] } } }));
   await page.route("**/plant/cost-of-unreliability", (route) => route.fulfill({ json: { since: "", until: "",
     price: { oil_bbl: 470, currency: "USD", source: "" }, order_currencies: [], units: [], units_total: 0, source: "", note: "" } }));
-  await page.route("**/plant/scorecard/fleet?*", (route) => route.fulfill({ json: { days: 30, projects: [{ project: "okan" }],
+  await page.route("**/plant/scorecard/fleet?*", (route) => route.fulfill({ json: { days: 30, projects: [{ project: "ocant" }],
     left_out: [], kpis: [], note: "" } }));
   await page.route("**/plant/intervention-gains", (route) => route.fulfill({ json: { since: "", until: "", source: "",
     note: "", interventions: [], summary: { interventions: 0, said: 0, unknown: 0, gained: 0, lost: 0, no_clear_change: 0,
@@ -9122,7 +9122,7 @@ test("Gas lift heading lists the heading wells with their cycle and the signals 
       gap_bbld: 0, below_forecast: [], above_forecast: [] } } }));
   await page.route("**/plant/cost-of-unreliability", (route) => route.fulfill({ json: { since: "", until: "",
     price: { oil_bbl: 470, currency: "USD", source: "" }, order_currencies: [], units: [], units_total: 0, source: "", note: "" } }));
-  await page.route("**/plant/scorecard/fleet?*", (route) => route.fulfill({ json: { days: 30, projects: [{ project: "okan" }],
+  await page.route("**/plant/scorecard/fleet?*", (route) => route.fulfill({ json: { days: 30, projects: [{ project: "ocant" }],
     left_out: [], kpis: [], note: "" } }));
   await page.route("**/plant/intervention-gains", (route) => route.fulfill({ json: { since: "", until: "", source: "",
     note: "", interventions: [], summary: { interventions: 0, said: 0, unknown: 0, gained: 0, lost: 0, no_clear_change: 0,
@@ -9169,7 +9169,7 @@ test("Separator and export quality shows each analyte against itself, gaps and d
       gap_bbld: 0, below_forecast: [], above_forecast: [] } } }));
   await page.route("**/plant/cost-of-unreliability", (route) => route.fulfill({ json: { since: "", until: "",
     price: { oil_bbl: 470, currency: "USD", source: "" }, order_currencies: [], units: [], units_total: 0, source: "", note: "" } }));
-  await page.route("**/plant/scorecard/fleet?*", (route) => route.fulfill({ json: { days: 30, projects: [{ project: "okan" }],
+  await page.route("**/plant/scorecard/fleet?*", (route) => route.fulfill({ json: { days: 30, projects: [{ project: "ocant" }],
     left_out: [], kpis: [], note: "" } }));
   await page.route("**/plant/intervention-gains", (route) => route.fulfill({ json: { since: "", until: "", source: "",
     note: "", interventions: [], summary: { interventions: 0, said: 0, unknown: 0, gained: 0, lost: 0, no_clear_change: 0,
@@ -9227,10 +9227,10 @@ test("Incidents show flare episodes with the records around them, or the cause u
     summary: { days: 365, flare_mscf: 16383, episodes: 2, attributed: 1, unknown: 1, over_baseline_mscf: 1270,
       explained_mscf: 1100, explained_share_pct: 86.6, by_reason_mscf: { "EXT-EGP": 1100, unknown: 170 } },
     systems: [{ subject: "fz-tag-flr", label: "25-FT-4003", point: "fz-timeseries-flr", devices: 13, sources: [
-      { area: "fz-area-10", area_label: "OKAN-10", area_name: "OKA_PP Okan Production Platform", devices: ["10-PSV-2001"], items: ["10-V-2001"] },
-      { area: "fz-area-20", area_label: "OKAN-20", area_name: "OK_GGCP Okan Gas Gathering and Compression Platform", devices: ["20-PSV-2001"], items: ["20-V-2001"] }] }],
+      { area: "fz-area-10", area_label: "OCANT-10", area_name: "OKA_PP Ocant Production Platform", devices: ["10-PSV-2001"], items: ["10-V-2001"] },
+      { area: "fz-area-20", area_label: "OCANT-20", area_name: "OK_GGCP Ocant Gas Gathering and Compression Platform", devices: ["20-PSV-2001"], items: ["20-V-2001"] }] }],
     allocation: { mscf: 16343, unit: "Mscf", source: "production accounting's daily flare allocation", sources: [
-      { source: "fz-area-20", label: "OKAN-20", name: "OK_GGCP Okan Gas Gathering and Compression Platform", mscf: 11924,
+      { source: "fz-area-20", label: "OCANT-20", name: "OK_GGCP Ocant Gas Gathering and Compression Platform", mscf: 11924,
         share_pct: 73, by_kind: { routine: 10192, "non-routine: export curtailment": 1613 }, by_basis: { estimated: 9005, metered: 2919 } }] } } }));
   await page.goto(`${url}/#/incidents`);
   const card = page.locator(".flare-attribution");
@@ -9241,7 +9241,7 @@ test("Incidents show flare episodes with the records around them, or the cause u
   await card.locator('li[data-start="2025-02-10"]').getByText("Downtime 2025-02-10 08:00:", { exact: false }).waitFor();
   await card.getByText("not an emissions inventory", { exact: false }).waitFor();
   await card.getByText("13 relief, blowdown and control", { exact: false }).waitFor();
-  await card.getByRole("link", { name: "OK_GGCP Okan Gas Gathering and Compression Platform" }).waitFor();
+  await card.getByRole("link", { name: "OK_GGCP Ocant Gas Gathering and Compression Platform" }).waitFor();
   await page.setViewportSize({ width: 390, height: 844 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -9258,7 +9258,7 @@ test("Alarm performance shows the rate, floods and bad actors with their cases, 
       gap_bbld: 0, below_forecast: [], above_forecast: [] } } }));
   await page.route("**/plant/cost-of-unreliability", (route) => route.fulfill({ json: { since: "", until: "",
     price: { oil_bbl: 470, currency: "USD", source: "" }, order_currencies: [], units: [], units_total: 0, source: "", note: "" } }));
-  await page.route("**/plant/scorecard/fleet?*", (route) => route.fulfill({ json: { days: 30, projects: [{ project: "okan" }],
+  await page.route("**/plant/scorecard/fleet?*", (route) => route.fulfill({ json: { days: 30, projects: [{ project: "ocant" }],
     left_out: [], kpis: [], note: "" } }));
   await page.route("**/plant/intervention-gains", (route) => route.fulfill({ json: { since: "", until: "", source: "",
     note: "", interventions: [], summary: { interventions: 0, said: 0, unknown: 0, gained: 0, lost: 0, no_clear_change: 0,
@@ -9312,7 +9312,7 @@ test("Schedule compliance and repeat repairs per quarter, with too little data s
       gap_bbld: 0, below_forecast: [], above_forecast: [] } } }));
   await page.route("**/plant/cost-of-unreliability", (route) => route.fulfill({ json: { since: "", until: "",
     price: { oil_bbl: 470, currency: "USD", source: "" }, order_currencies: [], units: [], units_total: 0, source: "", note: "" } }));
-  await page.route("**/plant/scorecard/fleet?*", (route) => route.fulfill({ json: { days: 30, projects: [{ project: "okan" }],
+  await page.route("**/plant/scorecard/fleet?*", (route) => route.fulfill({ json: { days: 30, projects: [{ project: "ocant" }],
     left_out: [], kpis: [], note: "" } }));
   await page.route("**/plant/intervention-gains", (route) => route.fulfill({ json: { since: "", until: "", source: "",
     note: "", interventions: [], summary: { interventions: 0, said: 0, unknown: 0, gained: 0, lost: 0, no_clear_change: 0,
@@ -9358,7 +9358,7 @@ test("Water injection: voidage replacement and the Hall slope per injector, and 
       gap_bbld: 0, below_forecast: [], above_forecast: [] } } }));
   await page.route("**/plant/cost-of-unreliability", (route) => route.fulfill({ json: { since: "", until: "",
     price: { oil_bbl: 470, currency: "USD", source: "" }, order_currencies: [], units: [], units_total: 0, source: "", note: "" } }));
-  await page.route("**/plant/scorecard/fleet?*", (route) => route.fulfill({ json: { days: 30, projects: [{ project: "okan" }],
+  await page.route("**/plant/scorecard/fleet?*", (route) => route.fulfill({ json: { days: 30, projects: [{ project: "ocant" }],
     left_out: [], kpis: [], note: "" } }));
   await page.route("**/plant/intervention-gains", (route) => route.fulfill({ json: { since: "", until: "", source: "",
     note: "", interventions: [], summary: { interventions: 0, said: 0, unknown: 0, gained: 0, lost: 0, no_clear_change: 0,
@@ -9417,7 +9417,7 @@ test("Gas balance: the closure gap always shown, the open stretch with its zero 
       gap_bbld: 0, below_forecast: [], above_forecast: [] } } }));
   await page.route("**/plant/cost-of-unreliability", (route) => route.fulfill({ json: { since: "", until: "",
     price: { oil_bbl: 470, currency: "USD", source: "" }, order_currencies: [], units: [], units_total: 0, source: "", note: "" } }));
-  await page.route("**/plant/scorecard/fleet?*", (route) => route.fulfill({ json: { days: 30, projects: [{ project: "okan" }],
+  await page.route("**/plant/scorecard/fleet?*", (route) => route.fulfill({ json: { days: 30, projects: [{ project: "ocant" }],
     left_out: [], kpis: [], note: "" } }));
   await page.route("**/plant/intervention-gains", (route) => route.fulfill({ json: { since: "", until: "", source: "",
     note: "", interventions: [], summary: { interventions: 0, said: 0, unknown: 0, gained: 0, lost: 0, no_clear_change: 0,
@@ -9470,7 +9470,7 @@ test("Reservoir pressure: the material balance and each well’s productivity in
       gap_bbld: 0, below_forecast: [], above_forecast: [] } } }));
   await page.route("**/plant/cost-of-unreliability", (route) => route.fulfill({ json: { since: "", until: "",
     price: { oil_bbl: 470, currency: "USD", source: "" }, order_currencies: [], units: [], units_total: 0, source: "", note: "" } }));
-  await page.route("**/plant/scorecard/fleet?*", (route) => route.fulfill({ json: { days: 30, projects: [{ project: "okan" }],
+  await page.route("**/plant/scorecard/fleet?*", (route) => route.fulfill({ json: { days: 30, projects: [{ project: "ocant" }],
     left_out: [], kpis: [], note: "" } }));
   await page.route("**/plant/intervention-gains", (route) => route.fulfill({ json: { since: "", until: "", source: "",
     note: "", interventions: [], summary: { interventions: 0, said: 0, unknown: 0, gained: 0, lost: 0, no_clear_change: 0,
@@ -9512,7 +9512,7 @@ test("Leak surveys: the repeat leaker, the surveys and what they missed, and uns
       gap_bbld: 0, below_forecast: [], above_forecast: [] } } }));
   await page.route("**/plant/cost-of-unreliability", (route) => route.fulfill({ json: { since: "", until: "",
     price: { oil_bbl: 470, currency: "USD", source: "" }, order_currencies: [], units: [], units_total: 0, source: "", note: "" } }));
-  await page.route("**/plant/scorecard/fleet?*", (route) => route.fulfill({ json: { days: 30, projects: [{ project: "okan" }],
+  await page.route("**/plant/scorecard/fleet?*", (route) => route.fulfill({ json: { days: 30, projects: [{ project: "ocant" }],
     left_out: [], kpis: [], note: "" } }));
   await page.route("**/plant/intervention-gains", (route) => route.fulfill({ json: { since: "", until: "", source: "",
     note: "", interventions: [], summary: { interventions: 0, said: 0, unknown: 0, gained: 0, lost: 0, no_clear_change: 0,
@@ -9557,35 +9557,35 @@ test("R.7 an owner narrows an account to areas of this project, confirmed, and c
   const operator = { id: "op", actor: "user:op", display_name: "North operator", enabled: true, owner: false,
     roles: ["operator"], areas: {} };
   const writes = [];
-  await page.route("**/auth/me", route => route.fulfill({ json: { mode: "microsoft", configured: true, project: "okan",
+  await page.route("**/auth/me", route => route.fulfill({ json: { mode: "microsoft", configured: true, project: "ocant",
     user: { ...signedInUser, owner: true } } }));
   await page.route("**/auth/access", route => route.fulfill({ json: { accounts: [operator], roles: [
     { name: "operator", description: "Review and act", permissions: ["read", "operate"] }], permissions: { read: "Browse evidence", operate: "Operate shared work" } } }));
   await page.route("**/entities?*", route => route.fulfill({ json: [
     { fuzer_id: "fz-area-north", kind: "area", label: "North train", description: null },
     { fuzer_id: "fz-area-south", kind: "area", label: "South train", description: null }] }));
-  await page.route("**/auth/accounts/op/projects/okan/areas", route => {
+  await page.route("**/auth/accounts/op/projects/ocant/areas", route => {
     const body = route.request().postDataJSON();
     writes.push(body);
-    operator.areas = body.areas.length ? { okan: body.areas } : {};
+    operator.areas = body.areas.length ? { ocant: body.areas } : {};
     return route.fulfill({ json: { ok: true } });
   });
   await page.goto(`${url}/#/users`);
   const card = page.locator(".access-account").filter({ has: page.getByRole("heading", { name: /North operator/ }) });
-  await card.getByRole("button", { name: "Areas in okan (all)", exact: true }).click();
+  await card.getByRole("button", { name: "Areas in ocant (all)", exact: true }).click();
   await card.getByText("Acts on work anywhere in this project.", { exact: false }).waitFor();
   await card.getByRole("checkbox", { name: "North train", exact: true }).check();
   await card.getByRole("button", { name: "Save areas", exact: true }).click();
   assert.equal(writes.length, 0);  // nothing changes before the confirmation
   await card.getByRole("button", { name: "Confirm Save areas", exact: true }).click();
-  await page.getByRole("status").filter({ hasText: "North operator now acts only on work in 1 area of okan." }).waitFor();
+  await page.getByRole("status").filter({ hasText: "North operator now acts only on work in 1 area of ocant." }).waitFor();
   assert.deepEqual(writes, [{ areas: ["fz-area-north"] }]);
-  await card.getByRole("button", { name: "Areas in okan (1)", exact: true }).waitFor();  // still open, now saved
+  await card.getByRole("button", { name: "Areas in ocant (1)", exact: true }).waitFor();  // still open, now saved
   await card.getByText("Acts only on work in 1 area.", { exact: false }).waitFor();
   await card.getByRole("checkbox", { name: "North train", exact: true }).uncheck();
   await card.getByRole("button", { name: "Save areas", exact: true }).click();
   await card.getByRole("button", { name: "Confirm Save areas", exact: true }).click();
-  await page.getByRole("status").filter({ hasText: "North operator acts on work across all of okan again." }).waitFor();
+  await page.getByRole("status").filter({ hasText: "North operator acts on work across all of ocant again." }).waitFor();
   assert.deepEqual(writes.at(-1), { areas: [] });
 });
 
@@ -9595,11 +9595,11 @@ test("R.5 an owner restricts licensed manuals to a group, confirmed, and puts a 
     roles: ["operator"], areas: {}, groups: {} };
   let restricted = {};
   const writes = [];
-  await page.route("**/auth/me", route => route.fulfill({ json: { mode: "microsoft", configured: true, project: "okan",
+  await page.route("**/auth/me", route => route.fulfill({ json: { mode: "microsoft", configured: true, project: "ocant",
     user: { ...signedInUser, owner: true } } }));
   await page.route("**/auth/access", route => route.fulfill({ json: { accounts: [operator], roles: [
     { name: "operator", description: "Review and act", permissions: ["read", "operate"] }], permissions: { read: "Browse evidence", operate: "Operate shared work" } } }));
-  await page.route("**/auth/projects/okan/document-groups", route => {
+  await page.route("**/auth/projects/ocant/document-groups", route => {
     if (route.request().method() === "PUT") {
       restricted = route.request().postDataJSON().restricted;
       writes.push({ restricted });
@@ -9607,28 +9607,28 @@ test("R.5 an owner restricts licensed manuals to a group, confirmed, and puts a 
     }
     return route.fulfill({ json: { restricted, classes: [{ doc_type: "oem_manual", documents: 22 }, { doc_type: "procedure", documents: 3 }] } });
   });
-  await page.route("**/auth/accounts/op/projects/okan/groups", route => {
+  await page.route("**/auth/accounts/op/projects/ocant/groups", route => {
     const body = route.request().postDataJSON();
     writes.push(body);
-    operator.groups = body.groups.length ? { okan: body.groups } : {};
+    operator.groups = body.groups.length ? { ocant: body.groups } : {};
     return route.fulfill({ json: { ok: true } });
   });
   await page.goto(`${url}/#/users`);
   const card = page.locator(".access-account").filter({ has: page.getByRole("heading", { name: /North operator/ }) });
-  await card.getByRole("button", { name: "Areas in okan (all)", exact: true }).waitFor();
+  await card.getByRole("button", { name: "Areas in ocant (all)", exact: true }).waitFor();
   assert.equal(await card.getByRole("button", { name: /Document groups/ }).count(), 0);  // no groups yet: nothing to grant
   await page.getByLabel("oem manual (22)").fill("licensed");
   await page.getByRole("button", { name: "Save restrictions", exact: true }).click();
   assert.equal(writes.length, 0);  // nothing changes before the confirmation
   await page.getByRole("button", { name: "Confirm Save restrictions", exact: true }).click();
-  await page.getByRole("status").filter({ hasText: "1 document class is now restricted in okan." }).waitFor();
+  await page.getByRole("status").filter({ hasText: "1 document class is now restricted in ocant." }).waitFor();
   assert.deepEqual(writes, [{ restricted: { oem_manual: "licensed" } }]);
-  await card.getByRole("button", { name: "Document groups in okan (0)", exact: true }).click();
+  await card.getByRole("button", { name: "Document groups in ocant (0)", exact: true }).click();
   await card.getByText("Sees no restricted documents.").waitFor();
   await card.getByRole("checkbox", { name: "licensed", exact: true }).check();
   await card.getByRole("button", { name: "Save groups", exact: true }).click();
   await card.getByRole("button", { name: "Confirm Save groups", exact: true }).click();
-  await page.getByRole("status").filter({ hasText: "North operator is now in licensed in okan." }).waitFor();
+  await page.getByRole("status").filter({ hasText: "North operator is now in licensed in ocant." }).waitFor();
   assert.deepEqual(writes.at(-1), { groups: ["licensed"] });
   await card.getByText("Sees documents restricted to licensed.").waitFor();
 });
@@ -9636,27 +9636,27 @@ test("R.5 an owner restricts licensed manuals to a group, confirmed, and puts a 
 test("R.5b an owner downloads one project's audit record for a window from Settings, and sees what it covers", async () => {
   await usersFixture();
   const asked = [];
-  await page.route("**/auth/me", route => route.fulfill({ json: { mode: "microsoft", configured: true, project: "okan",
+  await page.route("**/auth/me", route => route.fulfill({ json: { mode: "microsoft", configured: true, project: "ocant",
     user: { ...signedInUser, owner: true } } }));
   await page.route("**/auth/access", route => route.fulfill({ json: { accounts: [], roles: [], permissions: {} } }));
-  await page.route("**/auth/projects/okan/document-groups", route => route.fulfill({ json: { restricted: {}, classes: [] } }));
+  await page.route("**/auth/projects/ocant/document-groups", route => route.fulfill({ json: { restricted: {}, classes: [] } }));
   await page.route(u => u.pathname === "/auth/audit/coverage", route => route.fulfill({ json: {
     included: [{ source: "work_event.actor", time: "at", history: true }, { source: "work_item.created_by", time: "created_at", history: false }],
     excluded: [{ source: "assistant_conversation.by_user", reason: "account-private assistant conversation, never shared" }],
     retention: { audit: "access events are kept indefinitely", sessions: "a session ends 8 h after sign-in and is deleted once ended" } } }));
   await page.route(u => u.pathname === "/auth/audit", route => {
     asked.push(Object.fromEntries(new URL(route.request().url()).searchParams));
-    return route.fulfill({ contentType: "text/csv", body: "at,project,actor\n2026-11-01T00:00:00Z,okan,user:a\n2026-11-02T00:00:00Z,okan,user:b\n" });
+    return route.fulfill({ contentType: "text/csv", body: "at,project,actor\n2026-11-01T00:00:00Z,ocant,user:a\n2026-11-02T00:00:00Z,ocant,user:b\n" });
   });
   await page.goto(`${url}/#/users`);
-  const card = page.locator(".card").filter({ has: page.getByRole("heading", { name: "Audit record for okan" }) });
+  const card = page.locator(".card").filter({ has: page.getByRole("heading", { name: "Audit record for ocant" }) });
   await card.getByText("access events are kept indefinitely").waitFor();
   await card.getByLabel("From").fill("2026-11-01");
   await card.getByLabel("To").fill("2026-11-10");
   const [file] = await Promise.all([page.waitForEvent("download"), card.getByRole("button", { name: "Download audit record" }).click()]);
-  assert.equal(file.suggestedFilename(), "fuzer-audit-okan-20261101-20261110.csv");
-  await card.getByText("Downloaded 2 events from okan, 2026-11-01 to 2026-11-10.", { exact: false }).waitFor();
-  assert.deepEqual(asked, [{ project: "okan", since: "2026-11-01T00:00:00Z", until: "2026-11-11T00:00:00.000Z", format: "csv", limit: "100000" }]);
+  assert.equal(file.suggestedFilename(), "fuzer-audit-ocant-20261101-20261110.csv");
+  await card.getByText("Downloaded 2 events from ocant, 2026-11-01 to 2026-11-10.", { exact: false }).waitFor();
+  assert.deepEqual(asked, [{ project: "ocant", since: "2026-11-01T00:00:00Z", until: "2026-11-11T00:00:00.000Z", format: "csv", limit: "100000" }]);
   await card.getByRole("button", { name: /What the record covers \(2 records, 1 left out\)/ }).click();
   await card.getByText("assistant_conversation.by_user: account-private assistant conversation, never shared").waitFor();
 });
@@ -9896,7 +9896,7 @@ test("P3.4b a watch proposal on Detection is confirmed, its pattern drafted and 
   await page.route("**/settings?*", (route) => route.fulfill({ json: setupSettings }));
   await page.route("**/settings", (route) => route.fulfill({ json: setupSettings }));
   await page.route("**/settings/detectors**", (route) => route.fulfill({ json:
-    { project: "okan", classes: [{ code: "CO", name: "Compressors", units: 4 }], trust_levels: {}, detectors: [], providers: [] } }));
+    { project: "ocant", classes: [{ code: "CO", name: "Compressors", units: 4 }], trust_levels: {}, detectors: [], providers: [] } }));
   const rule = { id: 7, pattern: "CO:discharge_temperature:high", status: "draft",
     spec: { role: "discharge_temperature", class: "CO", direction: "high", z: 5.2, minutes: 50, baseline_days: 7 },
     examples: [{ id: 1 }, { id: 2 }, { id: 3 }], drafted_by: "agent:watch", drafted_at: "2026-11-13T10:00:00",
@@ -9981,7 +9981,7 @@ test("P7.4 Work performance shows by detector and by skill which earn their keep
   assert.ok(issue.startsWith("Add the stock levels source\n\nFuzer couldn't determine 2 times") && issue.includes("- case 41: 20-K-2300B trip"));
 });
 
-test("App search at the top left finds pages, tabs and entities, and sends a question to Ops IQ", async () => {
+test("App search at the top left finds pages, tabs and entities, and sends a question to IQ", async () => {
   let asked = null;
   await page.route("**/entities*", (route) => route.fulfill({ json: new URL(route.request().url()).searchParams.get("q") === "P-101"
     ? [{ fuzer_id: "equipment:P-101", kind: "equipment", label: "P-101", description: "Export pump" }] : [] }));
@@ -9997,11 +9997,11 @@ test("App search at the top left finds pages, tabs and entities, and sends a que
       assert.ok(glass.x < logo.x && logo.x + logo.width < account.x);
       assert.ok(Math.abs(logo.x + logo.width / 2 - 195) < 4);
     }
-    // Search is Ops IQ's way in too: the glass on Ops IQ's gradient, with its spark.
+    // Search is IQ's way in too: the glass on IQ's gradient, with its spark.
     assert.equal(await page.locator(`${bar} .search-button.iq-search .spark`).count(), 1);
-    await page.locator(bar).getByRole("button", { name: "Search or ask Ops IQ", exact: true }).click();
-    const box = page.getByRole("combobox", { name: "Search pages and entities, or ask Ops IQ" });
-    // Before anything is typed, Ops IQ is the first row.
+    await page.locator(bar).getByRole("button", { name: "Search or ask IQ", exact: true }).click();
+    const box = page.getByRole("combobox", { name: "Search pages and entities, or ask IQ" });
+    // Before anything is typed, IQ is the first row.
     await box.fill("");
     assert.equal(await page.locator(".app-search-results [role=option]").first().getAttribute("href"), "#/ask");
     await box.fill("dispatch");
@@ -10012,24 +10012,24 @@ test("App search at the top left finds pages, tabs and entities, and sends a que
     await box.fill("P-101");
     const record = results.getByRole("group", { name: "Entities" }).getByRole("option", { name: /P-101/ });
     assert.equal(await record.getAttribute("href"), "#/e/equipment%3AP-101");
-    // A name lists what it finds first, and Ops IQ waits, in view, at the foot.
+    // A name lists what it finds first, and IQ waits, in view, at the foot.
     const last = page.locator(".app-search-results [role=option]").last();
     assert.equal(await last.getAttribute("href"), "#/ask?q=P-101&send=1");
-    await last.getByText("Ask Ops IQ", { exact: true }).waitFor();
+    await last.getByText("Ask IQ", { exact: true }).waitFor();
     assert.ok(await last.isVisible());
     await box.press("Escape");
     assert.equal(await page.locator(".app-search").count(), 0);
   }
-  // A question puts Ops IQ first, with or without a question word; Enter asks it on Ops IQ's page, once.
+  // A question puts IQ first, with or without a question word; Enter asks it on IQ's page, once.
   await page.keyboard.press("/");
-  const box = page.getByRole("combobox", { name: "Search pages and entities, or ask Ops IQ" });
+  const box = page.getByRole("combobox", { name: "Search pages and entities, or ask IQ" });
   await box.fill("P-101 trips after the restart");
   assert.equal(await page.locator(".app-search-results [role=option]").first().getAttribute("href"),
     "#/ask?q=P-101+trips+after+the+restart&send=1");
   await box.fill("why did P-101 trip?");
   assert.equal(await page.locator(".app-search-results [role=option]").first().getAttribute("href"), "#/ask?q=why+did+P-101+trip%3F&send=1");
   await box.press("Enter");
-  await page.getByRole("heading", { name: "Ops IQ", exact: true }).waitFor();
+  await page.getByRole("heading", { name: "IQ", exact: true }).waitFor();
   await page.waitForFunction(() => location.hash === "#/ask");
   await page.getByText("why did P-101 trip?", { exact: true }).first().waitFor();
   assert.equal(asked?.question, "why did P-101 trip?");
@@ -10192,7 +10192,7 @@ test("P5.14d With no signal the installed app opens to My work with the kept job
     "/auth/me": { mode: "local", configured: true, user: null },
     "/work/inbox": { person: "fred", roles: ["operator"], mine: [], queue: [], counts: { mine: { total: 1 }, queue: { total: 0 } } },
     "/exceptions/field": { person: "fred", jobs: [job], coming_up: [] },
-    "/stats": { facility: "Test facility", pack: "okan", records: 0, entities: {}, edges: 0, open_reviews: {}, rebuild: {} },
+    "/stats": { facility: "Test facility", pack: "ocant", records: 0, entities: {}, edges: 0, open_reviews: {}, rebuild: {} },
     "/demo/config": { enabled: true }, "/jobs/health": { available: false, level: "unknown", summary: "" },
   };
   // On the context, so requests the worker passes on are answered by the fixtures too.
@@ -10252,11 +10252,11 @@ test("P5.14 quirks from a real phone: a tap on the map opens one label, the laye
     if (path.startsWith("/assets/") || path === "/" || /\.(svg|png|webmanifest)$/.test(path)) return route.continue();
     if (/^https:\/\/mt\d\.google\.com\/vt\//.test(route.request().url())) return route.fulfill({ status: 503, body: "" });
     if (path === "/map") return route.fulfill({ json: { type: "FeatureCollection", features: [
-      pt("OKAN-40", "area", 5.005, 4.005), pt("W1", "well", 5.000, 4.000), pt("W2", "well", 5.010, 4.010),
+      pt("OCANT-40", "area", 5.005, 4.005), pt("W1", "well", 5.000, 4.000), pt("W2", "well", 5.010, 4.010),
       ...services.map((service, i) => ({ type: "Feature", id: `L${i}`, geometry: { type: "LineString",
         coordinates: [[5.005, 4.005], [5.01 + i / 1000, 4.01]] }, properties: { kind: "pipeline", service, label: `Line ${i}` } }))] } });
     const fixtures = { "/auth/me": { mode: "local", configured: true, user: null }, "/demo/config": { enabled: true },
-      "/stats": { facility: "Test facility", pack: "okan", records: 0, entities: {}, edges: 0, open_reviews: {}, rebuild: {} },
+      "/stats": { facility: "Test facility", pack: "ocant", records: 0, entities: {}, edges: 0, open_reviews: {}, rebuild: {} },
       "/jobs/health": { available: false, level: "unknown", summary: "" } };
     await route.fulfill({ json: fixtures[path] ?? [] });
   });
@@ -10277,12 +10277,12 @@ test("P5.14 quirks from a real phone: a tap on the map opens one label, the laye
   await page.locator(".leaflet-popup").waitFor();
   assert.equal(await page.locator(".leaflet-tooltip").count(), 0);
   // P5.16e: a site on the map opens in 3D.
-  assert.equal(await page.locator(".leaflet-popup .map-popup-3d").getAttribute("href"), "#/3d?at=OKAN-40");
+  assert.equal(await page.locator(".leaflet-popup .map-popup-3d").getAttribute("href"), "#/3d?at=OCANT-40");
 
   // A select as wide as its longest option (a P&ID sheet's title) stays within the screen.
   await page.evaluate(() => {
     const select = document.createElement("select");
-    select.innerHTML = `<option>${"OKAN-20-PFD-002 · AREA 20 - OK_GGCP GAS COMPRESSION AND DEHYDRATION ".repeat(2)}</option>`;
+    select.innerHTML = `<option>${"OCANT-20-PFD-002 · AREA 20 - OK_GGCP GAS COMPRESSION AND DEHYDRATION ".repeat(2)}</option>`;
     document.querySelector("main h1")?.after(select);
   });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "no sideways scroll");
@@ -10294,16 +10294,16 @@ test("P5.14 a P&ID on the whole screen: zoom, pan, a tap opens a tag, connected 
   page = await context.newPage();
   page.on("pageerror", (error) => errors.push(error.message));
   const doc = (n) => `fz-document-00000000000${n}`;
-  const drawing = (n, extra) => ({ sheet: `OKAN-20-PID-00${n}`, format: "image",
+  const drawing = (n, extra) => ({ sheet: `OCANT-20-PID-00${n}`, format: "image",
     title: "AREA 20 - OK_GGCP INLET SEPARATION AND LIFT GAS COMPRESSION AND DEHYDRATION", read_by: "claude",
     image: `/documents/${doc(n)}/image`, width: 2000, height: 1400, connections: [], findings: [], ...extra });
   const sheets = {
     [doc(3)]: drawing(3, {
       marks: [{ text: "20-V-2001", key: "20-V-2001", status: "linked", x: 500, y: 600, id: "fz-tag-000000000001" },
-              { text: "TO OKAN-20-PID-004", status: "not_a_tag", x: 1880, y: 300, sheet: "OKAN-20-PID-004", sheet_id: doc(4) }],
-      offpage: [{ direction: "to", sheet: "OKAN-20-PID-004", tag: "20-V-2001", other: "20-K-2200A", line: '12"-P-2001',
+              { text: "TO OCANT-20-PID-004", status: "not_a_tag", x: 1880, y: 300, sheet: "OCANT-20-PID-004", sheet_id: doc(4) }],
+      offpage: [{ direction: "to", sheet: "OCANT-20-PID-004", tag: "20-V-2001", other: "20-K-2200A", line: '12"-P-2001',
                   status: "confirmed", sheet_id: doc(4), x: 1880, y: 340 }] }),
-    [doc(4)]: drawing(4, { marks: [], offpage: [{ direction: "from", sheet: "OKAN-20-PID-003", tag: "20-K-2200A",
+    [doc(4)]: drawing(4, { marks: [], offpage: [{ direction: "from", sheet: "OCANT-20-PID-003", tag: "20-K-2200A",
       other: "20-V-2001", line: '12"-P-2001', status: "confirmed", sheet_id: doc(3) }] }),
   };
   await page.route("**/*", async (route) => {
@@ -10313,22 +10313,22 @@ test("P5.14 a P&ID on the whole screen: zoom, pan, a tap opens a tag, connected 
     if (m && m[2] === "image") return route.fulfill({ status: 200, contentType: "image/png", body: Buffer.alloc(0) });
     if (m) return route.fulfill({ json: sheets[m[1]] });
     if (path === `/entities/${doc(3)}`) return route.fulfill({ json: { fuzer_id: doc(3), kind: "document",
-      label: "OKAN-20-PID-003", golden: {}, values: {}, keys: [], edges: [], edge_counts: {},
-      records: [{ source: "pid", record_type: "sheet", source_key: "OKAN-20-PID-003", method: "singleton", confidence: 1 }] } });
+      label: "OCANT-20-PID-003", golden: {}, values: {}, keys: [], edges: [], edge_counts: {},
+      records: [{ source: "pid", record_type: "sheet", source_key: "OCANT-20-PID-003", method: "singleton", confidence: 1 }] } });
     if (path.endsWith("/map")) return route.fulfill({ json: { features: [], focus: null } });
     const fixtures = { "/auth/me": { mode: "local", configured: true, user: null }, "/demo/config": { enabled: true },
-      "/stats": { facility: "Test facility", pack: "okan", records: 0, entities: {}, edges: 0, open_reviews: {}, rebuild: {} },
+      "/stats": { facility: "Test facility", pack: "ocant", records: 0, entities: {}, edges: 0, open_reviews: {}, rebuild: {} },
       "/jobs/health": { available: false, level: "unknown", summary: "" } };
     await route.fulfill({ json: fixtures[path] ?? [] });
   });
   await page.goto(`${url}/#/e/${doc(3)}`);
-  await page.getByAltText("P&ID OKAN-20-PID-003").waitFor();
+  await page.getByAltText("P&ID OCANT-20-PID-003").waitFor();
   // the card's long title and source wrap inside the screen, and its connected sheet is a link
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "no sideways scroll");
   assert.equal(await page.locator(".drawing-links a").first().getAttribute("href"), `#/e/${doc(4)}`);
 
   await page.getByRole("button", { name: "Full screen" }).click();
-  const full = page.getByRole("dialog", { name: "P&ID OKAN-20-PID-003" });
+  const full = page.getByRole("dialog", { name: "P&ID OCANT-20-PID-003" });
   await full.waitFor();
   assert.match(page.url(), new RegExp(`drawing=${doc(3)}`));
   const sheet = full.locator(".drawing-full-sheet");
@@ -10363,21 +10363,21 @@ test("P5.14 a P&ID on the whole screen: zoom, pan, a tap opens a tag, connected 
 
   // the off-page connector goes through to the next sheet, here
   await full.locator("[data-off='0']").tap();
-  await full.getByRole("button", { name: "Go to OKAN-20-PID-004" }).click();
-  await page.getByRole("dialog", { name: "P&ID OKAN-20-PID-004" }).waitFor();
+  await full.getByRole("button", { name: "Go to OCANT-20-PID-004" }).click();
+  await page.getByRole("dialog", { name: "P&ID OCANT-20-PID-004" }).waitFor();
   // and that sheet's own connector leads back; Back returns to the sheet before
-  await page.getByRole("navigation", { name: "Connected sheets" }).getByRole("button", { name: /OKAN-20-PID-003/ }).waitFor();
+  await page.getByRole("navigation", { name: "Connected sheets" }).getByRole("button", { name: /OCANT-20-PID-003/ }).waitFor();
   await page.goBack();
-  await page.getByRole("dialog", { name: "P&ID OKAN-20-PID-003" }).waitFor();
+  await page.getByRole("dialog", { name: "P&ID OCANT-20-PID-003" }).waitFor();
   await page.goForward();
-  await page.getByRole("dialog", { name: "P&ID OKAN-20-PID-004" }).waitFor();
+  await page.getByRole("dialog", { name: "P&ID OCANT-20-PID-004" }).waitFor();
 
   // Close leaves the drawings for the page they were opened from, past every sheet followed
   await page.getByRole("button", { name: "Close drawing" }).click();
   await page.waitForFunction(() => !location.hash.includes("drawing="));
   assert.equal(await page.getByRole("dialog").count(), 0);
   assert.equal(new URL(page.url()).hash, `#/e/${doc(3)}`);
-  await page.getByAltText("P&ID OKAN-20-PID-003").waitFor();
+  await page.getByAltText("P&ID OCANT-20-PID-003").waitFor();
   assert.deepEqual(errors, []);
 });
 
@@ -10479,14 +10479,14 @@ test("an asset's Overview says what it is; work orders and spares sit under Main
     equipment_model: { id: "fz-equipment_model-c40", label: "SOLAR TURBINES C40" },
     equipment_class: { id: "fz-equipment_class-co", label: "ISO14224:CO.CE", description: "Centrifugal compressors" },
     installed: { id: "fz-equipment-79550", label: "S/N 79550", since: "2009-06-01" }, position: null,
-    location: [{ id: "fz-area-20", kind: "area", label: "OKAN-20", description: "Gas Compression Platform" }],
+    location: [{ id: "fz-area-20", kind: "area", label: "OCANT-20", description: "Gas Compression Platform" }],
     manuals: [{ id: "fz-document-c40", label: "OEM-C40", title: "C40 manual", doc_type: "oem_manual", revision: "A", why: "model" }] } }));
   await page.route(`**/entities/${id}/spares`, (route) => route.fulfill({ json: [{ fuzer_id: "fz-material-1", label: "MAT-1",
     used_by: 1, description: "Dry gas seal", mpn: "C40-DGS", stock: 2, bin: "B-12", documents: [] }] }));
   await page.route(`**/entities/${id}/drawings`, (route) => route.fulfill({ json: { highlight: [id],
-    drawings: [1, 2, 3].map((n) => ({ id: sheet(n), label: `OKAN-20-PID-00${n}`, title: `Sheet ${n}` })) } }));
+    drawings: [1, 2, 3].map((n) => ({ id: sheet(n), label: `OCANT-20-PID-00${n}`, title: `Sheet ${n}` })) } }));
   for (const n of [1, 2, 3]) await page.route(`**/documents/${sheet(n)}/drawing`, (route) => route.fulfill({ json: {
-    sheet: `OKAN-20-PID-00${n}`, format: "smart", title: `Sheet ${n}`, read_by: "smart file", image: `/documents/${sheet(n)}/image`,
+    sheet: `OCANT-20-PID-00${n}`, format: "smart", title: `Sheet ${n}`, read_by: "smart file", image: `/documents/${sheet(n)}/image`,
     width: 300, height: 200, marks: [{ text: "20-K-2300A", id, status: "linked", x: 150, y: 100 }], connections: [], findings: [] } }));
   await page.route("**/documents/*/image*", (route) => route.fulfill({ contentType: "image/svg+xml",
     body: '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="200"><rect width="300" height="200" fill="#eee"/></svg>' }));
@@ -10512,7 +10512,7 @@ test("an asset's Overview says what it is; work orders and spares sit under Main
   assert.equal(await page.locator(".sheet-thumb").count(), 3);
   assert.equal(await page.getByLabel("P&ID sheet").count(), 0);
   await page.waitForFunction(() => document.querySelectorAll(".sheet-thumb .hl-ring").length === 3);
-  await page.getByRole("link", { name: "Open OKAN-20-PID-002 full screen" }).click();
+  await page.getByRole("link", { name: "Open OCANT-20-PID-002 full screen" }).click();
   await page.waitForFunction(() => new URLSearchParams(location.hash.split("?")[1]).get("drawing")?.endsWith("pid2"));
   assert.deepEqual(errors, []);
 });
@@ -10698,7 +10698,7 @@ test("P5.14e A dispatched job walked in the installed app at 390 px: My work, th
   await fits("My work, after Back");
 });
 
-// P5.15c to f (#1012): the Okan 20-K-2200B trip, read from the chart itself.
+// P5.15c to f (#1012): the Ocant 20-K-2200B trip, read from the chart itself.
 async function tripTrend(page, { width = 1280, height = 900 } = {}) {
   const vals = [["2024-03-14T02:00", 17], ["2024-03-14T02:30", 17], ["2024-03-14T03:00", 16.5], ["2024-03-14T03:30", 1], ["2024-03-14T04:00", 1]];
   const trace = (id, role_label, uom, scale = 1) => ({ id, point: `OK:${id}.PV`, description: `Compressor ${role_label}`, uom,
@@ -10867,18 +10867,18 @@ test("Ask's Gantt from a schedule on the plan draws at phone, iPad and desktop w
 });
 
 test("A planner works a schedule on an interactive Gantt board: drags an activity, edits it beside the board, undoes, and switches to resources, at phone, iPad and desktop widths (P5.18)", async () => {
-  const okan = JSON.parse(readFileSync(new URL("./fixtures/schedule-okan.json", import.meta.url)));
-  okan.analysis.other_work.push({ id: 9001, title: "Replace seal on 10-P-1002A", resource: "MECH", quantity: 2, start: "2026-04-21T06:00:00+00:00",
+  const ocant = JSON.parse(readFileSync(new URL("./fixtures/schedule-ocant.json", import.meta.url)));
+  ocant.analysis.other_work.push({ id: 9001, title: "Replace seal on 10-P-1002A", resource: "MECH", quantity: 2, start: "2026-04-21T06:00:00+00:00",
     end: "2026-04-22T06:00:00+00:00", project: null, order: "50000412", status: "proposed" });
   const changes = [];
   await page.addInitScript(() => localStorage.setItem("fuzer.reviewer", "ana"));
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.route("**/plan?*", (route) => route.fulfill({ json: [] }));
-  await page.route("**/plan/schedules", (route) => route.fulfill({ json: okan.list }));
-  await page.route("**/plan/schedules/OK-TAR-2026", (route) => route.fulfill({ json: okan.analysis }));
+  await page.route("**/plan/schedules", (route) => route.fulfill({ json: ocant.list }));
+  await page.route("**/plan/schedules/OK-TAR-2026", (route) => route.fulfill({ json: ocant.analysis }));
   await page.route("**/plan/schedules/OK-TAR-2026/apply", (route) => {
     changes.push(["apply", route.request().postDataJSON()]);
-    return route.fulfill({ json: { project: "OK-TAR-2026", finish: okan.analysis.levelled_finish, unconstrained_finish: okan.analysis.unconstrained_finish } });
+    return route.fulfill({ json: { project: "OK-TAR-2026", finish: ocant.analysis.levelled_finish, unconstrained_finish: ocant.analysis.unconstrained_finish } });
   });
   await page.route("**/plan/schedules/activities/*", (route) => {
     changes.push([route.request().method(), route.request().postDataJSON()]);
@@ -10897,8 +10897,8 @@ test("A planner works a schedule on an interactive Gantt board: drags an activit
   // A planner reaches a schedule from Plan's Schedules page.
   await page.goto(`${url}/#/plan`);
   await page.getByRole("navigation", { name: "Plan pages", exact: true }).getByRole("link", { name: "Schedules", exact: true }).click();
-  await page.getByRole("link", { name: /Okan 2026 turnaround/ }).click();
-  await page.getByRole("heading", { name: /Okan 2026 turnaround/ }).waitFor();
+  await page.getByRole("link", { name: /Ocant 2026 turnaround/ }).click();
+  await page.getByRole("heading", { name: /Ocant 2026 turnaround/ }).waitFor();
   await page.getByText("8 critical").waitFor();
   // Activities grouped by work order, the logic drawn between them.
   await page.locator(".gb-group", { hasText: "Overhaul train B 2nd stage compressor" }).waitFor();
@@ -10919,7 +10919,7 @@ test("A planner works a schedule on an interactive Gantt board: drags an activit
   await page.mouse.up();
   await expectReports(changes, 1);
   assert.equal(changes[0][0], "PATCH");
-  assert.ok(new Date(changes[0][1].not_before) > new Date(okan.analysis.activities.find((a) => a.code === "A0500").start));
+  assert.ok(new Date(changes[0][1].not_before) > new Date(ocant.analysis.activities.find((a) => a.code === "A0500").start));
   await page.getByText(/A0500 starts no earlier than/).waitFor();
   await page.getByRole("button", { name: "Undo" }).click();
   await expectReports(changes, 2);
@@ -10940,7 +10940,7 @@ test("A planner works a schedule on an interactive Gantt board: drags an activit
   await page.getByText("Drop on the activity that follows A0020").waitFor();
   await page.mouse.up();
   await expectReports(links, 1);
-  const idOf = (code) => okan.analysis.activities.find((a) => a.code === code).id;
+  const idOf = (code) => ocant.analysis.activities.find((a) => a.code === code).id;
   assert.deepEqual([links[0].pred, links[0].succ, links[0].type], [idOf("A0020"), idOf("A0050"), "FS"]);
   await page.getByText("A0050 now follows A0020.").waitFor();
   await page.getByRole("button", { name: "Close" }).click();
@@ -10981,7 +10981,7 @@ test("A planner works a schedule on an interactive Gantt board: drags an activit
 });
 
 test("A resource owner sees demand against capacity, the overload and its cheapest move, and sets capacity for a while at phone, iPad and desktop widths (P5.18)", async () => {
-  const load = JSON.parse(readFileSync(new URL("./fixtures/resource-load-okan.json", import.meta.url)));
+  const load = JSON.parse(readFileSync(new URL("./fixtures/resource-load-ocant.json", import.meta.url)));
   const posted = [];
   load.resources.find((r) => r.code === "OPS").routine_load = { quantity: 0.4, source: "Rounds and checks", basis: "64 round checks a shift at 4 minutes each, over a 12-hour shift" };
   await page.addInitScript(() => localStorage.setItem("fuzer.reviewer", "ana"));
@@ -11041,11 +11041,11 @@ test("Logistics lists each day's crews and jobs, who travels and who stays aboar
   const plan = { start: "2027-02-22", end: "2027-03-08", days: 14, by_day: [{
     day: "2027-02-23",
     crews: [{ resource: "SCAF", name: "Scaffolders", unit: "people", capacity: 4, kind: "crew",
-      jobs: [job(11, "A0050", "Scaffold 20-K-2200B and 20-E-2350A", 4, ["20-K-2200B", "20-E-2350A"], "OKAN-20")] },
+      jobs: [job(11, "A0050", "Scaffold 20-K-2200B and 20-E-2350A", 4, ["20-K-2200B", "20-E-2350A"], "OCANT-20")] },
     { resource: "OPS", name: "Operations isolation team", unit: "people", capacity: 4, kind: "crew",
-      jobs: [job(12, "A0030", "Isolate, drain and purge area 20", 3, ["OKAN-20"], "OKAN-20")] }],
+      jobs: [job(12, "A0030", "Isolate, drain and purge area 20", 3, ["OCANT-20"], "OCANT-20")] }],
     equipment: [{ resource: "CRANE", name: "Platform crane", unit: "cranes", capacity: 1, kind: "crane",
-      jobs: [job(13, "A0200", "Lift the compressor casing", 1, ["20-K-2200B"], "OKAN-20")] }],
+      jobs: [job(13, "A0200", "Lift the compressor casing", 1, ["20-K-2200B"], "OCANT-20")] }],
     travel: [{ crew: "SCAF", name: "Scaffolders", people: 4, way: "out", schedule: "OK-TAR-2026", by: "Helicopter seats" }],
     aboard: [{ crew: "NDT", name: "Inspection and NDT technicians", people: 2, schedule: "OK-TAR-2026" }],
     limits: [{ resource: "SEATS", name: "Helicopter seats", kind: "seats", unit: "seats", need: 4, capacity: 12, over: false },
@@ -11277,7 +11277,7 @@ test("A planner reads the portfolio as one tree, opens a business plan, writes a
   assert.deepEqual(errors, []);
 });
 
-test("Skills lists each skill by area, and a draft reads against the live playbook before it is published (Ops IQ)", async () => {
+test("Skills lists each skill by area, and a draft reads against the live playbook before it is published (IQ)", async () => {
   const row = (over = {}) => ({ skill: "maintenance-integrity/compression", name: "compression", title: "Compression",
     area: "maintenance-integrity", area_label: "Maintenance & Integrity", owner: "maintenance-integrity",
     owner_label: "Maintenance & Integrity", agents: ["maintenance-integrity"], shared: false,
@@ -11349,7 +11349,7 @@ test("Skills lists each skill by area, and a draft reads against the live playbo
   assert.deepEqual(errors, []);
 });
 
-test("Knowledge holds each learned fact for a person, with what it would end, beside suggested lessons and skill drafts (Ops IQ)", async () => {
+test("Knowledge holds each learned fact for a person, with what it would end, beside suggested lessons and skill drafts (IQ)", async () => {
   const fact = (over = {}) => ({ id: 7, text: "OK-J07-05 lifts through GLV-4.", subject: "lift valve", entity_ids: ["fz-well-1"],
     entities: [{ id: "fz-well-1", label: "OK-J07-05" }], valid_from: "2025-07-02", valid_to: null, learned_at: "2026-11-23T09:00:00+00:00",
     episode: "a1", episode_question: "What changed on OK-J07-05's gas lift?", sources: [], status: "proposed", invalidated_by: null,
@@ -11375,7 +11375,7 @@ test("Knowledge holds each learned fact for a person, with what it would end, be
   });
   await page.route("**/assistant/facts/*/reject", (route) => { sent.push(["reject", route.request().postDataJSON().note]); return route.fulfill({ json: fact({ status: "rejected" }) }); });
   await page.goto(`${url}/#/knowledge`);
-  // Without AI access the Ops IQ group still holds Knowledge: deciding calls no model.
+  // Without AI access the IQ group still holds Knowledge: deciding calls no model.
   await page.getByRole("link", { name: "Facts (2)" }).waitFor();
   const first = page.locator(".knowledge-fact").first();
   await first.getByText("OK-J07-05 lifts through GLV-3.").waitFor();  // what approving it ends
@@ -11406,7 +11406,7 @@ test("Knowledge holds each learned fact for a person, with what it would end, be
   assert.deepEqual(errors, []);
 });
 
-test("Evals shows each skill and kind of output with its latest checks and grade, a run's results, and the questions an engineer keeps (Ops IQ)", async () => {
+test("Evals shows each skill and kind of output with its latest checks and grade, a run's results, and the questions an engineer keeps (IQ)", async () => {
   const paused = { available: false, why: "AI is paused: this month's model spend ($50.00) has reached its budget of $50.00." };
   const run = (over = {}) => ({ id: 5, origin: "run", subject: "outputs:daily_report", status: "done", by: "olga", at: "2026-11-24T08:00:00+00:00",
     finished_at: "2026-11-24T08:00:01+00:00", scores: { score: 0.5, items: 2, passed: 1, operating_instructions: 1 }, score: 0.5,
@@ -12420,7 +12420,7 @@ for (const [size, viewport] of PHONE_DESK) {
       "fz-tag-p1001a": { label: "10-P-1001A", description: "Oil export pump A" },
       "fz-tag-p1001b": { label: "10-P-1001B", description: "Oil export pump B" } } }));
     await page.route("**/entities?*", (route) => route.fulfill({ json: { total: 1, hits: [{ fuzer_id: "fz-tag-p1001b", kind: "tag",
-      label: "10-P-1001B", description: "Oil export pump B", parent_label: "OKAN-10" }] } }));
+      label: "10-P-1001B", description: "Oil export pump B", parent_label: "OCANT-10" }] } }));
     await page.route("**/exceptions/77/message/entities", (route) => { changed++;
       return route.fulfill({ json: { case: 1156, about: [{ fuzer_id: "fz-tag-p1001b", label: "10-P-1001B" }],
         item: item(["fz-tag-p1001b"]) } }); });
@@ -13461,7 +13461,7 @@ for (const [size, viewport] of PHONE_DESK) {
       return route.fulfill({ json: { mode: "microsoft", configured: true, user: { ...user, csrf: "tok-1" } } }); });
     const win = { key: "7d", at: "2026-11-24", start: "2026-11-18", end: "2026-11-24", days: 7, label: "7 days to 24 Nov 2026",
       previous: { start: "2026-11-11", end: "2026-11-17" } };
-    const scope = { id: "fz-f1", label: "OKAN", kind: "facility" };
+    const scope = { id: "fz-f1", label: "OCANT", kind: "facility" };
     const view = { scope, window: win, repeats: {}, scopes: [scope],
       definition: { schema: 1, key: "work", title: "Plan against actual", version: 1, for: [], scope: { kinds: ["facility"] },
         window: { default: "7d", options: ["7d"] }, source: "platform", rows: [{ id: "c", panels: [{ id: "summary", type: "summary", size: 2 }] }] } };
@@ -13776,7 +13776,7 @@ for (const [size, viewport] of [["phone", { width: 390, height: 844 }], ["deskto
     await page.route("**/entities/names**", (route) => route.fulfill({ json: {
       "fz-tag-p1001a": { label: "10-P-1001A", description: "Oil export pump A" } } }));
     await page.route("**/entities?*", (route) => route.fulfill({ json: { total: 1, hits: [{ fuzer_id: "fz-tag-p1001a", kind: "tag",
-      label: "10-P-1001A", description: "Oil export pump A", parent_label: "OKAN-10" }] } }));
+      label: "10-P-1001A", description: "Oil export pump A", parent_label: "OCANT-10" }] } }));
     await page.goto(`${url}/#/cases/1157`);
     await page.getByRole("heading", { name: "Export pump grinding since Nov 24, 10:00 AM" }).first().waitFor();
     const card = page.locator(".case-message");

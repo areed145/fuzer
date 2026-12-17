@@ -18,7 +18,7 @@ why. Renaming a custom kind rewrites the register (Fuzer IDs stay) and gives eac
 approved version; core kinds are used by name in the code and are renamed in a release.
 
 ![The Ontology page: every kind and link type, sized by how many are loaded](assets/screens/ontology.png){ loading=lazy }
-*Explore → Ontology on the Okan demo. **Kinds & link types** is where the model is edited.*
+*Explore → Ontology on the Ocant demo. **Kinds & link types** is where the model is edited.*
 
 ## Tags are not equipment
 A **tag** (functional location, e.g. `20-P-1001B`) is a position in the process.
@@ -73,7 +73,7 @@ cached per record.
 A schedule export (Primavera P6, MS Project) lands as `activity` entities: a project is a top-level activity
 and the rest are `part_of` their parent. Each activity is `located_at` the tag, area, facility or well it is
 planned on (the location column, read as a FLOC) and `executes` its SAP work order when it names one. The
-built-in `p6` source reads `p6_activities.csv` this way (`mappings/p6_activity.yaml`; the Okan data carries one),
+built-in `p6` source reads `p6_activities.csv` this way (`mappings/p6_activity.yaml`; the Ocant data carries one),
 and a schedule kept elsewhere is mapped from the Sources page (`tests/sources/test_schedule_activities.py` has a
 complete mapping). After each register build, and at every deploy, each project with activities under it becomes a
 schedule on Plan (`ops/schedule.py: sync_activities`).
@@ -129,9 +129,9 @@ language's `when` / `unless` can test a column's value for this. Network nodes w
   types: what leaves a well is what the well makes, what feeds a compressor or flare is gas and a tank or pump is
   liquid, a manifold, header, meter, compressor, tank or sales point passes its product on both ways, and a
   separator fed only gas puts out gas while one whose outlets are all liquid takes liquid in. A separator outlet
-  nothing explains is left without a product instead of guessed (seven edges on Okan, none on Kestrel). The link
+  nothing explains is left without a product instead of guessed (seven edges on Ocant, none on Kestrel). The link
   types stay apart; a traversal that follows a product across separators is later work.
-- **Okan's layout.** GGCP compression feeds the GGCP lift gas header, which feeds the ST1 and ST2
+- **Ocant's layout.** GGCP compression feeds the GGCP lift gas header, which feeds the ST1 and ST2
   headers and NWP. Each jacket belongs to its nearest hub. It is piped through a neighbouring jacket
   when that saves a lot of pipe, so its lift gas and oil pass through that jacket's manifolds. Each gas
   lift manifold feeds its jacket's gas lifted wells. Well tests follow a gas lift performance curve

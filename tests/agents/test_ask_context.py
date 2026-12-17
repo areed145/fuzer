@@ -118,13 +118,13 @@ def test_a_person_attaches_an_answer_and_its_charts_to_the_case_in_one_action(co
     conn.commit()  # the route's connection commits after it
 
 
-def test_a_case_and_its_asset_reach_their_incidents_studies_and_lessons(okan_db):
+def test_a_case_and_its_asset_reach_their_incidents_studies_and_lessons(ocant_db):
     """P4.5c: incidents on the asset, studies run on it, lessons for its equipment model or class."""
     from fuzer.core.pack import load_pack
     from fuzer.graph import knowledge, queries
 
-    c = okan_db.conn
-    k = queries.resolve_ref(c, load_pack("okan"), "20-K-2200B")
+    c = ocant_db.conn
+    k = queries.resolve_ref(c, load_pack("ocant"), "20-K-2200B")
     key = c.execute("select kind, key from entity_key where fuzer_id = any(%s) and kind in ('equipment_model', "
                     "'equipment_class') limit 1", (list(knowledge.scope(c, k)),)).fetchone()
     assert key, "the compressor has a model or class to scope lessons by"

@@ -1,4 +1,4 @@
-"""P1.6: `fuzer init --bundle` stands up Okan and Kestrel identically from a fresh database. The same three commands
+"""P1.6: `fuzer init --bundle` stands up Ocant and Kestrel identically from a fresh database. The same three commands
 run for each, with no facility, pack, data folder or provider in the environment, and nothing written to it."""
 
 import os
@@ -28,11 +28,11 @@ def _fresh(name: str) -> str:
     return make_conninfo(db.database_url(), dbname=name)
 
 
-def _okan_bundle(tmp_path: Path, exports: Path) -> Path:
-    """Okan's shipped bundle with its exports where this test session generated them (CI has no
-    fakeplant/data/okan); everything else is the shipped bundle's own files."""
-    folder = tmp_path / "okan"
-    shutil.copytree(SHIPPED / "okan", folder)
+def _ocant_bundle(tmp_path: Path, exports: Path) -> Path:
+    """Ocant's shipped bundle with its exports where this test session generated them (CI has no
+    fakeplant/data/ocant); everything else is the shipped bundle's own files."""
+    folder = tmp_path / "ocant"
+    shutil.copytree(SHIPPED / "ocant", folder)
     manifest = yaml.safe_load((folder / "bundle.yaml").read_text())
     manifest["project"]["data"] = str(exports)
     (folder / "bundle.yaml").write_text(yaml.safe_dump(manifest))
@@ -51,10 +51,10 @@ def clean(monkeypatch):
     settings._first.clear()
 
 
-def test_okan_and_kestrel_stand_up_identically_from_a_fresh_database(okan_data, tmp_path, monkeypatch, clean):
+def test_ocant_and_kestrel_stand_up_identically_from_a_fresh_database(ocant_data, tmp_path, monkeypatch, clean):
     person_roles = {name for name, spec in workflow_roles.BUILTIN.items() if spec[0] == "person"}
     outcomes = {}
-    for name, bundle in (("okan", _okan_bundle(tmp_path, okan_data)), ("kestrel", SHIPPED / "kestrel")):
+    for name, bundle in (("ocant", _ocant_bundle(tmp_path, ocant_data)), ("kestrel", SHIPPED / "kestrel")):
         url = _fresh(f"standup_{name}")
         monkeypatch.setenv("FUZER_DATABASE_URL", url)
         db.set_default(db.Scope(None))
@@ -88,23 +88,23 @@ def test_okan_and_kestrel_stand_up_identically_from_a_fresh_database(okan_data, 
                 "operating model": {k: cfg["bundle"]["operating_model"][k] for k in ("name", "version")},
                 "source packs exist": all(Path(p["path"]).is_file() for p in cfg["bundle"]["source_packs"]),
             }
-    assert outcomes["okan"] == outcomes["kestrel"] == {
+    assert outcomes["ocant"] == outcomes["kestrel"] == {
         "records": True, "entities": True, "register root is the pack's facility": True, "loads": {"done"}, "roster": True,
         "operating model": {"name": "standard", "version": 1}, "source packs exist": True}
 
 
 def test_activating_a_project_writes_no_environment_and_old_variables_only_override_the_first(
-        okan_data, tmp_path, monkeypatch, clean):
+        ocant_data, tmp_path, monkeypatch, clean):
     url = _fresh("standup_activate")
     monkeypatch.setenv("FUZER_DATABASE_URL", url)
     with db.connect(url=url) as conn:
         db.init_schema(conn)
-        bundles.init(conn, _okan_bundle(tmp_path, okan_data), by="test")
+        bundles.init(conn, _ocant_bundle(tmp_path, ocant_data), by="test")
         bundles.init(conn, SHIPPED / "kestrel", by="test")
         environment = dict(os.environ)
-        projects.activate(conn, "okan")
+        projects.activate(conn, "ocant")
         assert dict(os.environ) == environment
-        assert projects.field("data") == str(okan_data) and projects.field("timeseries") == "synthetic"
+        assert projects.field("data") == str(ocant_data) and projects.field("timeseries") == "synthetic"
         monkeypatch.setenv("FUZER_DATA_DIR", "/srv/elsewhere")  # deprecated: still overrides the first project
         projects._warned.discard("FUZER_DATA_DIR")
         with pytest.warns(DeprecationWarning, match="FUZER_DATA_DIR is deprecated"):

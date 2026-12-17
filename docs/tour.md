@@ -1,16 +1,16 @@
 # A tour of the app
 
-What each part of the web UI is for, shown on the Okan demo. The screenshots were taken in December 2026 from the
+What each part of the web UI is for, shown on the Ocant demo. The screenshots were taken in December 2026 from the
 live demo deployment, signed in as the view-only demo account, on a desktop (1440 by 900), an iPad and a phone.
-Okan is a fictional field and its data is synthetic; its sample crew works the queue on today's clock, so the work
+Ocant is a fictional field and its data is synthetic; its sample crew works the queue on today's clock, so the work
 on the screens is live, and the people are not real.
 
-The menu holds nine destinations, in this order: **Tower**, **Work**, **Plan**, **Explore**, **Ops IQ**,
+The menu holds nine destinations, in this order: **Tower**, **Work**, **Plan**, **Explore**, **IQ**,
 **Reports**, **Sources**, **Jobs** and **Settings**. On a desktop or iPad they are a grid of tiles in the panel at
 the top left, and each opens a row of tabs for its pages. On a phone the bottom bar keeps Tower, Work, Explore and
-Reports in thumb reach and **Menu** opens the rest. **Search or ask Ops IQ**, under the logo (the round button at the
+Reports in thumb reach and **Menu** opens the rest. **Search or ask IQ**, under the logo (the round button at the
 top left on a phone, or press `/`), is app search: one box for pages, their tabs and records, and a question typed
-there is sent to Ops IQ. The foot of the panel names the facility.
+there is sent to IQ. The foot of the panel names the facility.
 
 ```mermaid
 flowchart TB
@@ -18,7 +18,7 @@ flowchart TB
   home --> work["Work<br><small>My work, List,<br>Board, Master data</small>"]
   home --> plan["Plan<br><small>Plan, Portfolio, Schedules,<br>Resources, Logistics</small>"]
   home --> explore["Explore<br><small>Browse, entity pages<br>with Map, 3D, Connections</small>"]
-  home --> iq["Ops IQ<br><small>Ops IQ, Skills,<br>Knowledge, Evals</small>"]
+  home --> iq["IQ<br><small>IQ, Skills,<br>Knowledge, Evals</small>"]
   home --> reports["Reports<br><small>Reports, Downtime, Incidents,<br>Metrics, Regulatory,<br>Lessons learned, Studies</small>"]
   home --> sources["Sources<br><small>Sources, Ontology</small>"]
   home --> jobs["Jobs"]
@@ -57,7 +57,7 @@ register, Tower points to the Sources setup wizard instead.
 
 === "A place chosen"
 
-    ![Okan Satellite 1 chosen on the map: its counts and most urgent work at the top of Needs you](assets/screens/guides/tower-place-desktop.png){ loading=lazy }
+    ![Ocant Satellite 1 chosen on the map: its counts and most urgent work at the top of Needs you](assets/screens/guides/tower-place-desktop.png){ loading=lazy }
 
 === "Charts layer"
 
@@ -177,7 +177,7 @@ then opens its page, graphs from it, and lights **Upstream**, **Downstream** or 
 
     ![3D on a phone, the pickers behind Options](assets/screens/guides/3d-phone.png){ loading=lazy width="390" }
 
-## Ops IQ and Reports
+## IQ and Reports
 
 **Downtime** ranks lost production by equipment, class and reason. **Incidents** groups downtime records, log
 events and notifications on the same plant within a few days into one upset.
@@ -186,12 +186,12 @@ events and notifications on the same plant within a few days into one upset.
 
 ![Incidents, newest first](assets/screens/incidents.png){ loading=lazy }
 
-**Ops IQ**, its own destination, is the operations agent: suggested questions per domain, the specialists and what
+**IQ**, its own destination, is the operations agent: suggested questions per domain, the specialists and what
 they cannot do, and a prompt. Beside it, **Skills** are the procedures its specialists follow, **Knowledge** the
 facts, lessons and skill drafts waiting for a person, and **Evals** how well it answers. It answers only from loaded evidence, cites every fact and never gives operating instructions. It needs
 an AI provider configured by the owner, and each question is a deliberate, metered call.
 
-![The Ops IQ page](assets/screens/ask.png){ loading=lazy }
+![The IQ page](assets/screens/ask.png){ loading=lazy }
 
 **Reports** lists the report packs for each audience (Data health, Daily operations, Plan against actual,
 Production and deferment, Safety and integrity, Work and dispatch), and **My reports** keeps your own copies.
@@ -228,8 +228,8 @@ workflow roles. **Routing** shows the routing table and dry-runs an intake.
 
 ## The guided introduction
 
-The guided tour and the Okan investigation are no longer in the menu. They still open at `#/demo` and
-`#/investigate/okan`: a five-step introduction, and one train B compressor issue followed from the asset to its
+The guided tour and the Ocant investigation are no longer in the menu. They still open at `#/demo` and
+`#/investigate/ocant`: a five-step introduction, and one train B compressor issue followed from the asset to its
 source records and a cited finding. Neither generates data, calls a model or changes work when a page loads.
 
-![The Okan investigation, step 1 of 4](assets/screens/investigation.png){ loading=lazy }
+![The Ocant investigation, step 1 of 4](assets/screens/investigation.png){ loading=lazy }

@@ -1,4 +1,4 @@
-"""P3.14a (#1181): the permit to work system brings work. On Okan, every fourth permit lapsed two days ago without
+"""P3.14a (#1181): the permit to work system brings work. On Ocant, every fourth permit lapsed two days ago without
 being closed, and most still hold their isolations: plant isolated under a permit nobody holds. Each is work for the
 ops lead until the permit is closed or nothing on it is isolated."""
 
@@ -11,7 +11,7 @@ from fuzer.core.pack import load_pack
 from fuzer.ops import permits
 from fuzer.sources import packs
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 
 
 @pytest.mark.unit
@@ -73,8 +73,8 @@ def test_the_case_reads_as_the_permit_its_isolations_and_where():
 
 
 @pytest.mark.integration
-def test_a_lapsed_permit_with_plant_isolated_is_work_until_closed(okan_db):
-    conn = okan_db.conn
+def test_a_lapsed_permit_with_plant_isolated_is_work_until_closed(ocant_db):
+    conn = ocant_db.conn
     try:
         found = permits.lapsed(conn)
         assert found and all(p["state"] == "expired" and p["held"] for p in found), found

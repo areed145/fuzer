@@ -29,11 +29,11 @@ pytestmark = pytest.mark.sequence
 
 
 @pytest.fixture(scope="module")
-def ui(okan_db):
+def ui(ocant_db):
     from fuzer import api
 
     with TestClient(api.app) as client:
-        yield okan_db.conn, client, okan_db.data
+        yield ocant_db.conn, client, ocant_db.data
 
 
 def ok(r):
@@ -99,11 +99,11 @@ def test_project_schedules_from_the_ui_alone(ui):
     assert d["runs"][0]["status"] == "done" and d["dataset"]["connection_id"] == cid
     assert d["mappings"][0]["current"] and d["mappings"][0]["author"] == "ana"
 
-    pipeline.rebuild(conn, load_pack("okan"))  # what the page's Rebuild now requests
+    pipeline.rebuild(conn, load_pack("ocant"))  # what the page's Rebuild now requests
     links = graph(conn, "activity", "planning")
     assert links[("part_of", "activity")] >= 15  # activities under their project
     assert links[("executes", "work_order")] >= 3  # the turnaround's SAP orders
-    assert links.get(("located_at", "tag"), 0) >= 5  # tags written 20-K-2200B, 20K2200B, OKAN-20-K2200B, 20 K 2200B
+    assert links.get(("located_at", "tag"), 0) >= 5  # tags written 20-K-2200B, 20K2200B, OCANT-20-K2200B, 20 K 2200B
     assert links.get(("located_at", "facility")) and links.get(("located_at", "well"))
     assert not any(rel == "refers_to" for rel, _ in links)
     m = model.model(conn)
@@ -117,7 +117,7 @@ def test_project_schedules_from_the_ui_alone(ui):
         """select x.source_key, l.label from edge e join crosswalk x on x.fuzer_id = e.src
            join entity_label l on l.fuzer_id = e.dst
            where x.source = 'planning' and x.source_key in ('OK-CAP-0142', 'OK-CAP-0142-002') and e.rel = 'located_at'""")}
-    assert located["OK-CAP-0142"] == "OKAN-72" and located["OK-CAP-0142-002"].startswith("OK-J12-"), located
+    assert located["OK-CAP-0142"] == "OCANT-72" and located["OK-CAP-0142-002"].startswith("OK-J12-"), located
     cov = ok(client.get("/sources/datasets/project_schedules"))["matching"][0]["stats"]["coverage"]
     missed = {v["value"] for v in cov["unresolved"]["located_at"]["values"]}
     assert "FLARE-TIP-9" in missed and "J12" not in missed and cov["by_rel"]["located_at"][1] > cov["by_rel"]["located_at"][0]
@@ -131,7 +131,7 @@ def test_project_schedules_from_the_ui_alone(ui):
     conn.commit()
 
 
-def test_project_schedules_run_on_their_schedule_answer_and_roll_back(ui, okan_db, monkeypatch):
+def test_project_schedules_run_on_their_schedule_answer_and_roll_back(ui, ocant_db, monkeypatch):
     """#227 steps 8 to 10 (#460), on the dataset the test above added from the UI alone."""
     import time
 
@@ -150,7 +150,7 @@ def test_project_schedules_run_on_their_schedule_answer_and_roll_back(ui, okan_d
                     json={"values": {"schedule": "0 6 * * *"}, "by": "ana", "reason": "the planners export at 05:30"}))
     monkeypatch.setattr(jobs, "DATASETS", jobs.catalog_names())  # what reloading the definitions reads
     assert "project_schedules" in jobs.DATASETS
-    fuzer = jobs.Fuzer(data_dir=str(data), database_url=okan_db.url)
+    fuzer = jobs.Fuzer(data_dir=str(data), database_url=ocant_db.url)
     sensed = jobs.dataset_schedules(dg.build_sensor_context(cursor=str(time.time() - 86400 - 60),
                                                             resources={"fuzer": fuzer}))
     [req] = [r for r in sensed.run_requests if "project_schedules" in r.tags["fuzer/dataset_schedule"].split(",")]
@@ -217,7 +217,7 @@ def test_a_historian_point_list_from_the_ui_alone(ui):
     assert "uom" in text  # the unit lands where the time series providers read it
     assert out["load"]["loaded"] == ["scada_points"] and out["load"]["inserted"] == 40
 
-    pipeline.rebuild(conn, load_pack("okan"))
+    pipeline.rebuild(conn, load_pack("ocant"))
     owners = {r["kind"]: r["n"] for r in conn.execute(
         """select s.kind, count(*) as n from edge e join entity s on s.fuzer_id = e.src join entity t on t.fuzer_id = e.dst
            join crosswalk x on x.fuzer_id = t.fuzer_id and x.source = 'scada'
@@ -243,7 +243,7 @@ def test_a_folder_of_documents_from_the_ui_alone(ui):
     assert "shape: documents" in text and "document_part" in text and "mentions" in text
     assert out["load"]["loaded"] == ["procedures"] and out["load"]["inserted"] == 6  # each document and its two sections
 
-    pipeline.rebuild(conn, load_pack("okan"))
+    pipeline.rebuild(conn, load_pack("ocant"))
     links = graph(conn, "document_section", "edocs")
     assert links[("part_of", "document")] == 4
     assert links.get(("mentions", "tag"), 0) >= 3 and links.get(("mentions", "well"), 0) >= 1

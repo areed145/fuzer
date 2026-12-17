@@ -21,7 +21,7 @@ from the plant's own records, not from Fuzer: each downtime record and each oper
 a trip, vibration, leak, alarm etc. upsets the points whose tag shares the area and loop number of
 the first tag it names (20-K-2200B -> 20-VT-2200B, 20PT2200B). So trends lead into incidents the way they would on a real
 historian. Tags are read with the bundle's own tag grammar when the exports sit in a seed bundle
-(fakeplant/bundles/<name>/exports: Kestrel's lettered trains, KRGP:B1.PT2001.PV is loop 2001 in B1), else Okan's
+(fakeplant/bundles/<name>/exports: Kestrel's lettered trains, KRGP:B1.PT2001.PV is loop 2001 in B1), else Ocant's
 numeric areas.
 
     uv run fakeplant historian --data fakeplant/bundles/kestrel/exports
@@ -58,7 +58,7 @@ def loops(text: str, grammar=None) -> list[tuple[str, str]]:
 
 
 def bundle_grammar(data_dir: Path):
-    """The tag grammar of the seed bundle whose exports these are, or None (Okan's generated folder has none)."""
+    """The tag grammar of the seed bundle whose exports these are, or None (Ocant's generated folder has none)."""
     if not (Path(data_dir).parent / "bundle.yaml").is_file():
         return None
     from fuzer.core import bundles

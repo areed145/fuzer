@@ -16,8 +16,8 @@ def _open(conn, kind: str) -> list[dict]:
                         (kind,)).fetchall()
 
 
-def test_like_conflicts_are_one_group_answered_by_naming_the_right_system(okan_db):
-    conn = okan_db.conn
+def test_like_conflicts_are_one_group_answered_by_naming_the_right_system(ocant_db):
+    conn = ocant_db.conn
     first = _open(conn, "conflict")[0]
     p = first["payload"]
     other = conn.execute("select fuzer_id from entity where kind = 'equipment' and fuzer_id <> %s and merged_into is null "
@@ -46,8 +46,8 @@ def test_like_conflicts_are_one_group_answered_by_naming_the_right_system(okan_d
     conn.commit()
 
 
-def test_a_standing_answer_keeps_like_matches_apart_through_rebuilds_and_decides_new_ones(okan_db):
-    conn = okan_db.conn
+def test_a_standing_answer_keeps_like_matches_apart_through_rebuilds_and_decides_new_ones(ocant_db):
+    conn = ocant_db.conn
     g = review.groups(conn, "match")[0]
     assert g["count"] >= 2
     out = review.decide_group(conn, g["key"], "reject", "ana", standing=True)
@@ -56,7 +56,7 @@ def test_a_standing_answer_keeps_like_matches_apart_through_rebuilds_and_decides
     assert pinned["n"] >= g["count"]
     conn.commit()
 
-    pipeline.rebuild(conn, load_pack("okan"))
+    pipeline.rebuild(conn, load_pack("ocant"))
     # Pinned: none of them comes back, and the group has nothing open.
     assert conn.execute("select count(*) as n from review_item where id = any(%s) and status = 'open'",
                         (g["items"],)).fetchone()["n"] == 0
@@ -80,7 +80,7 @@ def test_a_standing_answer_keeps_like_matches_apart_through_rebuilds_and_decides
     conn.rollback()
 
 
-def test_the_api_lists_groups_and_answers_one(okan_db):
+def test_the_api_lists_groups_and_answers_one(ocant_db):
     from fastapi.testclient import TestClient
 
     from fuzer import api

@@ -1,4 +1,4 @@
-"""Knowledge review (Ops IQ, Knowledge): one queue for what the agents propose to know, decided by a person.
+"""Knowledge review (IQ, Knowledge): one queue for what the agents propose to know, decided by a person.
 
 Three kinds of proposal wait here, each decided where it is kept:
 

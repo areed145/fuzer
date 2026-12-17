@@ -70,7 +70,7 @@ stock or an order due in time covers every line.
 
 ## Work a turnaround schedule
 
-Open **Plan > Schedules** and pick one (for example **OK-TAR-2026**, the Okan 2026 turnaround) to open it as a Gantt board. Activities are grouped by work order with
+Open **Plan > Schedules** and pick one (for example **OK-TAR-2026**, the Ocant 2026 turnaround) to open it as a Gantt board. Activities are grouped by work order with
 their logic drawn; switch **Rows** to **Resources** to see the same work by crew, crane or other shared resource.
 
 ![Plan > Schedules: turnarounds, projects and campaigns](../assets/screens/guides/schedules-desktop.png){ loading=lazy }
@@ -311,7 +311,7 @@ How each system's updates go back (not at all, drafted for approval, or sent) is
 
 ## Ask about the plan
 
-On **Ops IQ**, the Work Management specialist can name a turnaround's critical activities, its
+On **IQ**, the Work Management specialist can name a turnaround's critical activities, its
 unconstrained and levelled finish and the resource that drives it, citing the records, and draw a Gantt.
 Asked what is over capacity, it runs the same constraint check and names each overload with its jobs and the window
 behind it.

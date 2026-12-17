@@ -15,11 +15,11 @@ pytestmark = pytest.mark.sequence
 
 
 @pytest.fixture(scope="module")
-def client(okan_data):
+def client(ocant_data):
     from fastapi.testclient import TestClient
 
     data = Path(tempfile.mkdtemp(prefix="fzcatapi"))
-    shutil.copytree(okan_data, data, dirs_exist_ok=True)
+    shutil.copytree(ocant_data, data, dirs_exist_ok=True)
     mp = pytest.MonkeyPatch()
     mp.delenv("FUZER_DATABASE_URL", raising=False)
     mp.setenv("FUZER_PGDATA", os.environ.get("FUZER_PGDATA") or tempfile.mkdtemp(prefix="fzpg"))
@@ -29,7 +29,7 @@ def client(okan_data):
         from fuzer.core import projects
         from fuzer.sources import catalog
 
-        projects.save(c, "okan", {"pack": "okan"}, "tests")
+        projects.save(c, "ocant", {"pack": "ocant"}, "tests")
 
         catalog.seed(c)
         c.commit()
@@ -188,7 +188,7 @@ def test_rules_health_alerts_and_lineage(client):
 
     with db.connect() as conn:
         ingest.ingest(conn, client.data)
-        pipeline.rebuild(conn, load_pack("okan"))
+        pipeline.rebuild(conn, load_pack("ocant"))
 
     r = ok(client.get("/sources/rules"))
     assert any(x["name"] == "sap" and x["rank"] for x in r["ranks"]) and any(x["scope"] == "match" for x in r["rules"])
@@ -235,12 +235,12 @@ def test_rules_health_alerts_and_lineage(client):
     assert sources.why_value(fid, "manufacturer")["source"] == "sap"
 
 
-def test_add_a_source_from_another_folder(client, okan_data, tmp_path):
+def test_add_a_source_from_another_folder(client, ocant_data, tmp_path):
     """The Add a source flow: a new system, a folder connection to a lake outside the data folder, its tables, a
     preview with a suggested mapping for the system and a date-format hint, then save and load in one step."""
     from fakeplant import schedules
 
-    schedules.write(okan_data, tmp_path / "lake")
+    schedules.write(ocant_data, tmp_path / "lake")
     ok(client.post("/sources/systems", json={"name": "schedule", "values": {"kind": "planning"}, "by": "ana"}))
     c = ok(client.post("/sources/systems/schedule/connections",
                        json={"name": "lake", "type": "folder", "config": {"path": str(tmp_path / "lake")}, "by": "ana"}))
@@ -267,12 +267,12 @@ def test_add_a_source_from_another_folder(client, okan_data, tmp_path):
     assert ok(client.get(f"/sources/connections/{c['id']}/tables"))["tables"][0]["dataset"] == "project_schedules"
 
 
-def test_a_table_folder_as_the_path_and_undoing_a_dataset(client, okan_data, tmp_path):
+def test_a_table_folder_as_the_path_and_undoing_a_dataset(client, ocant_data, tmp_path):
     """A connection pointed at the Delta table folder itself offers that table (never its part files); a dataset
     added by mistake is deleted with its records; a connection in use can't be deleted."""
     from fakeplant import schedules
 
-    schedules.write(okan_data, tmp_path / "lake")
+    schedules.write(ocant_data, tmp_path / "lake")
     ok(client.post("/sources/systems", json={"name": "msproject", "by": "ana"}))
     c = ok(client.post("/sources/systems/msproject/connections", json={
         "name": "table", "type": "folder", "config": {"path": str(tmp_path / "lake" / "project_schedules")}, "by": "ana"}))
@@ -295,13 +295,13 @@ def test_a_table_folder_as_the_path_and_undoing_a_dataset(client, okan_data, tmp
     assert ok(client.get("/sources/audit", params={"object": "system"}))[0]["action"] == "delete"
 
 
-def test_what_a_dataset_page_shows(client, okan_data, tmp_path):
+def test_what_a_dataset_page_shows(client, ocant_data, tmp_path):
     """The dataset page's extras (#225 UI): suggested checks from the profile, its open work items and review items,
     a readable connection, whether a rebuild is needed; a held-load review item can be answered; a system added
     from the page gets no connection until it needs one; datasets whose data isn't here say so."""
     from fakeplant import schedules
 
-    schedules.write(okan_data, tmp_path / "lake")
+    schedules.write(ocant_data, tmp_path / "lake")
     sys_ = ok(client.post("/sources/systems", json={"name": "plan", "by": "ana"}))
     assert sys_["name"] == "plan"
     cat = ok(client.get("/sources/catalog"))
@@ -354,13 +354,13 @@ def test_column_mapper_api(client):
     assert bad.status_code == 400
 
 
-def test_folder_paths(client, okan_data, tmp_path, monkeypatch):
+def test_folder_paths(client, ocant_data, tmp_path, monkeypatch):
     """A relative folder path is found in the data folder, else the repository, else the working folder; a folder
     that isn't there is refused when the connection is saved, and a connection whose folder went away says so."""
     from fakeplant import schedules
 
     lake = tmp_path / "lake"
-    schedules.write(okan_data, lake)
+    schedules.write(ocant_data, lake)
     monkeypatch.chdir(tmp_path)  # "lake" is relative to the working folder, not the data folder
     ok(client.post("/sources/systems", json={"name": "paths", "by": "ana"}))
     c = ok(client.post("/sources/systems/paths/connections",

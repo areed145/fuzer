@@ -103,7 +103,7 @@ A result names its method, and a method that cannot answer refuses by name inste
 - **Valid for:** Gas lifted wells with tests at three or more distinct gas rates.
 - **Needs:** At least four well tests with a lift gas rate.
 - **Threshold `lifting_mostly_water`:** Water cut at which lift gas is mostly lifting water. (70 %)
-- **Worked example:** `tests/analysis/test_calcs.py::test_checks_flag_the_okan_stories_as_of_then`, on the fake plant
+- **Worked example:** `tests/analysis/test_calcs.py::test_checks_flag_the_ocant_stories_as_of_then`, on the fake plant
 
 ## pump_curve
 
@@ -112,7 +112,7 @@ A result names its method, and a method that cannot answer refuses by name inste
 - **Valid for:** Centrifugal pumps with an accepted OEM curve, while running.
 - **Needs:** A minimum count of running readings in the recent window.
 - **Threshold `head_loss`:** Head this far below the OEM curve at the same flow. (5 %)
-- **Worked example:** `tests/analysis/test_calcs.py::test_checks_flag_the_okan_stories_as_of_then`, on the fake plant
+- **Worked example:** `tests/analysis/test_calcs.py::test_checks_flag_the_ocant_stories_as_of_then`, on the fake plant
 
 ## choke
 
@@ -120,7 +120,7 @@ A result names its method, and a method that cannot answer refuses by name inste
 
 - **Valid for:** Production chokes with a characteristic on record.
 - **Needs:** Three or more readings since the trim was last replaced, else the latest readings before.
-- **Worked example:** `tests/analysis/test_calcs.py::test_checks_flag_the_okan_stories_as_of_then`, on the fake plant
+- **Worked example:** `tests/analysis/test_calcs.py::test_checks_flag_the_ocant_stories_as_of_then`, on the fake plant
 
 ## reliability
 

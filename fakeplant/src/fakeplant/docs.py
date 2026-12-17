@@ -97,7 +97,7 @@ def _wrap(text: str, width: int = 95) -> list[str]:
 def generate(out: Path, equipment: list[dict], areas: dict[str, tuple[str, str]], facility: str,
              guides: dict | None = None) -> list[dict]:
     """Write documents under out/documents and return the manifest rows. `guides` (guide id -> (title,
-    tags, steps)) provides the Okan site's troubleshooting guides; a guide id starts with
+    tags, steps)) provides the Ocant site's troubleshooting guides; a guide id starts with
     its area code."""
     docs_dir = out / "documents"
     docs_dir.mkdir(parents=True, exist_ok=True)
@@ -106,7 +106,7 @@ def generate(out: Path, equipment: list[dict], areas: dict[str, tuple[str, str]]
     # OEM manuals: one per equipment model in the fleet.
     models: dict[tuple[str, str], str] = {}
     for e in equipment:
-        func = re.match(r"[A-Z]+-\d{2}-([A-Z]+)", e["floc"]).group(1)  # OKAN-20-P1001B -> P
+        func = re.match(r"[A-Z]+-\d{2}-([A-Z]+)", e["floc"]).group(1)  # OCANT-20-P1001B -> P
         models.setdefault((e["manufacturer"], e["model"]), func)
     for n, ((maker, model), func) in enumerate(sorted(models.items())):
         number = f"OEM-{model}"

@@ -1,4 +1,4 @@
-"""The lighter specialist calcs (#515) on the Okan stories: a well test the choke and pressures don't support, a gas
+"""The lighter specialist calcs (#515) on the Ocant stories: a well test the choke and pressures don't support, a gas
 lift valve the lift curve catches, each well's shortfall with its cause, and a separator's loading in its own units."""
 
 import pytest
@@ -7,12 +7,12 @@ from fuzer.analysis import calcs, facilities, surveillance
 from fuzer.core.pack import load_pack
 from fuzer.graph import queries
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 
 
 @pytest.fixture(scope="module")
-def conn(okan_db):
-    yield okan_db.conn
+def conn(ocant_db):
+    yield ocant_db.conn
 
 
 def fid(conn, ref):
@@ -39,10 +39,10 @@ def test_a_failed_gas_lift_valve_shows_as_a_believable_test_below_the_lift_curve
 
 
 def test_each_wells_shortfall_gets_one_cause_and_they_add_up(conn):
-    may = surveillance.deferment_attribution(conn, fid(conn, "OKAN-67"), at="2025-05-01")
+    may = surveillance.deferment_attribution(conn, fid(conn, "OCANT-67"), at="2025-05-01")
     j0705 = next(x for x in may["wells"] if x["well"] == "OK-J07-05")
     assert j0705["cause"] == "recorded deferment" and "valve" in j0705["evidence"].lower() and j0705["deferred_oil_bbl"] > 0
-    july = calcs.run(conn, "deferment_attribution", fid(conn, "OKAN-63"), until="2025-07-01")
+    july = calcs.run(conn, "deferment_attribution", fid(conn, "OCANT-63"), until="2025-07-01")
     j0302 = july["wells"][0]
     assert j0302["well"] == "OK-J03-02" and j0302["cause"] == "water" and j0302["gap_bbld"] > 20
     assert july["by_cause"][0]["cause"] == "water" and july["unit"] == "bbl/d oil"

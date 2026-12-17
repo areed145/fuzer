@@ -115,25 +115,25 @@ def test_adx_connection_test_names_the_failing_step(monkeypatch, answers, step):
     assert steps[-1]["detail"].startswith("the server ") and all(s["ok"] for s in steps[:-1])
 
 
-def test_the_fake_cluster_answers_in_the_same_shape(okan_data):
+def test_the_fake_cluster_answers_in_the_same_shape(ocant_data):
     """The fake historian sends the four v1 tables with the column types ADX names, so the connector reads it and the
     recordings the same way (R.2b found it sent one table, with ColumnType 'double' and 'int64')."""
     from fastapi.testclient import TestClient
 
     from fakeplant import historian
 
-    server = TestClient(historian.app(str(okan_data)))
-    body = server.post("/v1/rest/query", json={"db": "OKAN", "csl": "SeriesCatalog | take 1"}).json()
+    server = TestClient(historian.app(str(ocant_data)))
+    body = server.post("/v1/rest/query", json={"db": "OCANT", "csl": "SeriesCatalog | take 1"}).json()
     real = fixture("adx/catalog.json")["body"]
     assert [t["TableName"] for t in body["Tables"]] == [t["TableName"] for t in real["Tables"]]
     assert [r[1] for r in body["Tables"][3]["Rows"]] == [r[1] for r in real["Tables"][3]["Rows"]]
     assert [c["ColumnName"] for c in body["Tables"][2]["Columns"]] == [c["ColumnName"] for c in real["Tables"][2]["Columns"]]
-    vals = server.post("/v1/rest/query", json={"db": "OKAN", "csl": (
+    vals = server.post("/v1/rest/query", json={"db": "OCANT", "csl": (
         "PiValues | where SeriesId == 'x' and Timestamp between (datetime(2024-01-01T00:00) .. datetime(2024-01-01T01:00)) "
         "| summarize Value = avg(Value), n = count() by bin(Timestamp, 30m)")}).json()["Tables"][0]["Columns"]
     assert [(c["DataType"], c["ColumnType"]) for c in vals] == [("DateTime", "datetime"), ("Double", "real"), ("Int64", "long")]
-    assert server.post("/v1/rest/query", json={"db": "OKAN", "csl": ".show tables"}).status_code == 400
-    assert server.post("/v1/rest/query", json={"db": "OKAN", "csl": "print ok = 1"}).json()["Tables"][0]["Rows"] == [[1]]
+    assert server.post("/v1/rest/query", json={"db": "OCANT", "csl": ".show tables"}).status_code == 400
+    assert server.post("/v1/rest/query", json={"db": "OCANT", "csl": "print ok = 1"}).json()["Tables"][0]["Rows"] == [[1]]
 
 
 # ---- PI Web API (R.2a) ------------------------------------------------------------------------------------------
@@ -217,13 +217,13 @@ def test_pi_connection_test_names_the_failing_step_in_plain_words(monkeypatch, n
     assert steps[-1]["detail"] == words or steps[-1]["detail"].startswith(words), steps[-1]["detail"]
 
 
-def test_the_fake_pi_server_answers_in_the_same_shape(okan_data):
+def test_the_fake_pi_server_answers_in_the_same_shape(ocant_data):
     """The fake pages with Links and answers a batch with a failed sub-request 207, as PI Web API does (R.2a)."""
     from fastapi.testclient import TestClient
 
     from fakeplant import historian
 
-    server = TestClient(historian.app(str(okan_data)))
+    server = TestClient(historian.app(str(ocant_data)))
     ds = server.get("/piwebapi/dataservers").json()["Items"][0]
     page = server.get(f"/piwebapi/dataservers/{ds['WebId']}/points", params={"maxCount": 2}).json()
     real = fixture("pi/points_page1.json")["body"]

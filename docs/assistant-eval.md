@@ -1,15 +1,15 @@
-# Operations assistant: evaluation on the Okan demo
+# Operations assistant: evaluation on the Ocant demo
 
 `uv run fuzer eval --agents` with `answer_keys/assistant.json`: one question per domain plus one across
 domains, each with the facts a good answer must name given the planted stories. Run 2026-10-29 on
-Claude Opus 5.5 (orchestrator effort high, specialists medium), Okan demo data, synthetic process values.
+Claude Opus 5.5 (orchestrator effort high, specialists medium), Ocant demo data, synthetic process values.
 
 The scores of every recorded run, generated: [eval results](eval-results.md). This page keeps the notes on
 what each run found.
 
 ## Memory (#93)
 
-`uv run fuzer eval --memory` with `answer_keys/assistant_memory.json` (`fakeplant.okan.MEMORY_QUESTIONS`). Each
+`uv run fuzer eval --memory` with `answer_keys/assistant_memory.json` (`fakeplant.ocant.MEMORY_QUESTIONS`). Each
 case stores teaching answers as episodes, learns facts from them in order with Claude, then asks a later
 question in a fresh conversation that only memory can answer. In the valve case, the data holds the
 April 2025 slickline shut-in on OK-J07-05 and a recovery between the June and July tests that no record
@@ -157,9 +157,9 @@ To look into:
 
 ## SRE detection baseline (#103)
 
-`uv run fuzer --pack okan eval --ops --detector limits --since 2024-04-15 --until 2025-12-15`: the #101 excursions
+`uv run fuzer --pack ocant eval --ops --detector limits --since 2024-04-15 --until 2025-12-15`: the #101 excursions
 (alarm limits, IOWs and learned normal ranges, counted while units run) replayed in 6-hour windows over
-20 months of Okan, scored against the process model's injected events. Run 2026-11-01. This is the
+20 months of Ocant, scored against the process model's injected events. Run 2026-11-01. This is the
 stand-in that the #96 detectors have to beat.
 
 | | |
@@ -192,8 +192,8 @@ curves) and the signal checks (instrument health, drift).
 
 ### SRE detectors (#96, before grouping)
 
-`uv run fuzer --pack okan eval --ops --detector sre --since 2025-01-01 --until 2025-10-01`, run 2026-11-02:
-all six detectors (`sre.py`) over nine months of Okan.
+`uv run fuzer --pack ocant eval --ops --detector sre --since 2025-01-01 --until 2025-10-01`, run 2026-11-02:
+all six detectors (`sre.py`) over nine months of Ocant.
 
 | | SRE detectors | limits baseline (Apr 2024 – Dec 2025) |
 |---|---|---|
@@ -223,7 +223,7 @@ With grouping, replayed on the same periods (2026-11-02):
 
 ## Full ops eval, live (#103b), 2026-11-02
 
-`uv run fuzer --pack okan eval --ops --full --live`, with the default window: the first injected trip at least 90 days
+`uv run fuzer --pack ocant eval --ops --full --live`, with the default window: the first injected trip at least 90 days
 into the data, 10–17 June 2024 (the train A trip, caused by 20-K-2300A's discharge temperature). Live
 diagnosis on Claude Opus 5.5. It passed every gate in 16 minutes.
 

@@ -11,7 +11,7 @@ flowchart LR
   m --> tool["well_performance,<br>calc(decline)"] --> ans["Cited answer on Ask"]
 ```
 
-For a guided, keyless introduction in the app, open `#/investigate/okan` after Okan has loaded and your
+For a guided, keyless introduction in the app, open `#/investigate/ocant` after Ocant has loaded and your
 signed-in account is approved (the guided tour is no longer in the menu; `#/demo` still opens it). Follow the March 2024
 train B issue through the asset, dated source evidence and a cited finding, including
 April maintenance follow-up. This historical synthetic-data journey makes no writes
@@ -22,7 +22,7 @@ Questions are prepared in Ask and require deliberate paid-call confirmation; sha
 are confirmed on the existing task page, not executed by visiting the tour. Administrators can
 hide or enable onboarding application-wide with `demo.enabled` in Settings (enabled by default).
 
-This page follows one monthly well test on Okan, from the Energy Components export to the assistant's answer.
+This page follows one monthly well test on Ocant, from the Energy Components export to the assistant's answer.
 Every step is a file you can open.
 
 ## 1. The export

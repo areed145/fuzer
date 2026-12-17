@@ -105,8 +105,8 @@ test("report citations that are not entities read as words, entity ids stay for 
 
 test("a common name is the description, without a source code in front, unless it only repeats the tag", () => {
   assert.equal(commonName("10-E-3001", "Crude Cooler"), "Crude Cooler");
-  assert.equal(commonName("OKAN-10", "OKA_PP Okan Production Platform"), "Okan Production Platform");
-  assert.equal(commonName("OKAN-61", "OKJ-01 Okan Jacket 01"), "Okan Jacket 01");
+  assert.equal(commonName("OCANT-10", "OKA_PP Ocant Production Platform"), "Ocant Production Platform");
+  assert.equal(commonName("OCANT-61", "OKJ-01 Ocant Jacket 01"), "Ocant Jacket 01");
   assert.equal(commonName("OKJ03-GLM", "OKJ-03 Gas Lift Manifold"), "OKJ-03 Gas Lift Manifold");
   assert.equal(commonName("OK-J01-05", "Well OK-J01-05 (GL oil producer)"), null);
   assert.equal(commonName("X", null), null);

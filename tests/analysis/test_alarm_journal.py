@@ -11,7 +11,7 @@ from fuzer.analysis import alarm_journal, alarms
 from fuzer.core.pack import load_pack
 from fuzer.sources import relative_dates
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -51,8 +51,8 @@ def test_every_alarm_event_follows_its_alarm(bundle):
 
 
 @pytest.fixture(scope="module")
-def conn(okan_db):
-    return okan_db.conn
+def conn(ocant_db):
+    return ocant_db.conn
 
 
 def test_the_analysis_reads_the_journal_where_it_covers_the_window(conn):

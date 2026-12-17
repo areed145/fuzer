@@ -48,7 +48,7 @@ BUILT_IN = {
 
 
 def _tag(floc: str) -> str:
-    """OKAN-20-P1001B -> 20-P-1001B, the way a contractor writes it."""
+    """OCANT-20-P1001B -> 20-P-1001B, the way a contractor writes it."""
     _, area, rest = floc.split("-", 2)
     m = re.match(r"([A-Z]+)(\d+[A-Z]?)$", rest)
     return f"{area}-{m.group(1)}-{m.group(2)}" if m else f"{area}-{rest}"

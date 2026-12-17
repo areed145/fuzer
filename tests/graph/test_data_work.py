@@ -16,11 +16,11 @@ def _open(conn) -> dict[str, dict]:
         ([t.name for t in data_work.TYPES.values()],))}
 
 
-def test_every_open_question_is_a_case_in_the_stewards_queue(okan_db):
-    conn = okan_db.conn
+def test_every_open_question_is_a_case_in_the_stewards_queue(ocant_db):
+    conn = ocant_db.conn
     questions = {f"{r['kind']}:{r['subject']}": r for r in conn.execute(
         "select kind, subject from review_item where status = 'open'")}
-    assert questions, "the Okan build leaves questions for the steward"
+    assert questions, "the Ocant build leaves questions for the steward"
     work = _open(conn)
     assert set(work) == set(questions)
     for x in work.values():
@@ -39,22 +39,22 @@ def test_every_open_question_is_a_case_in_the_stewards_queue(okan_db):
     conn.rollback()
 
 
-def test_the_types_are_on_routing_with_the_stewards_role(okan_db):
-    conn = okan_db.conn
+def test_the_types_are_on_routing_with_the_stewards_role(ocant_db):
+    conn = ocant_db.conn
     routes = {r["type"]: r for r in routing.routes(conn)}
     for name, label, _ in data_work.KINDS.values():
         assert routes[name]["label"] == label
     conn.rollback()
 
 
-def test_answering_closes_the_case_and_a_rebuild_does_not_bring_it_back(okan_db):
+def test_answering_closes_the_case_and_a_rebuild_does_not_bring_it_back(ocant_db):
     from fastapi.testclient import TestClient
 
     from fuzer import api
     from fuzer.core.pack import load_pack
     from fuzer.ops import pipeline
 
-    conn = okan_db.conn
+    conn = ocant_db.conn
     item = conn.execute("select id, kind, subject from review_item where status = 'open' and kind = 'conflict' "
                         "order by id limit 1").fetchone()
     key = f"conflict:{item['subject']}"
@@ -68,7 +68,7 @@ def test_answering_closes_the_case_and_a_rebuild_does_not_bring_it_back(okan_db)
     # the answer says what it was: the closed case doesn't ask for a close-out again (#1145)
     closeout = conn.execute("select disposition, note from case_disposition where item_id = %s", (case,)).fetchone()
     assert closeout["disposition"] == "data_problem" and "answered by" in closeout["note"]
-    pipeline.rebuild(conn, load_pack("okan"))
+    pipeline.rebuild(conn, load_pack("ocant"))
     assert key not in _open(conn)
     assert sum(1 for k in _open(conn) if k == key) == 0
     conn.commit()

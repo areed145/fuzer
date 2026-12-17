@@ -12,11 +12,11 @@ RUN pip install --no-cache-dir uv
 WORKDIR /app
 COPY . .
 RUN uv sync --frozen --no-dev --package fuzer-fakeplant \
-    && uv run --no-sync fakeplant generate --out /app/fakeplant/data/okan
+    && uv run --no-sync fakeplant generate --out /app/fakeplant/data/ocant
 COPY --from=ui-build /app/ui/dist /app/ui/dist
 
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
     DAGSTER_HOME=/var/lib/fuzer/dagster
 
-CMD ["python", "-m", "fuzer.cli.deploy", "--bundle", "/app/fakeplant/bundles/okan"]
+CMD ["python", "-m", "fuzer.cli.deploy", "--bundle", "/app/fakeplant/bundles/ocant"]

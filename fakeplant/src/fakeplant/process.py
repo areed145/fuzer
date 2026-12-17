@@ -67,7 +67,7 @@ def choke_opening(c: dict, cv: float) -> float:
     return round(min(85.0, max(12.0, o)), 1)
 
 
-def okan_model(seed: int, points: list[dict], equipment: list[dict], wells: list[dict], wparams: dict,
+def ocant_model(seed: int, points: list[dict], equipment: list[dict], wells: list[dict], wparams: dict,
                hub: dict, downtime: list[dict], logs: list[dict], oem: dict | None = None,
                chokes: list[dict] | None = None, tests: list[dict] | None = None, maps: dict | None = None) -> dict:
     units: dict[str, dict] = {}
@@ -77,7 +77,7 @@ def okan_model(seed: int, points: list[dict], equipment: list[dict], wells: list
     # ---- equipment and trains ----
     tags = {}
     for e in equipment:
-        _, area, rest = e["floc"].split("-")  # OKAN-20-K2200B
+        _, area, rest = e["floc"].split("-")  # OCANT-20-K2200B
         func = rest.rstrip("0123456789ABC")
         loop, suffix = rest[len(func):len(func) + 4], rest[len(func) + 4:]
         tags[(area, loop, suffix)] = (f"{area}-{func}-{loop}{suffix}", func)
@@ -213,7 +213,7 @@ def okan_model(seed: int, points: list[dict], equipment: list[dict], wells: list
                 for w in ("OK-J07-03", "OK-J12-02"):
                     events.append({"unit": w, "kind": "shut_in", "start": _hours(start, 1), "end": _hours(end, 2)})
         elif why == "HYDRATE":
-            w = obj.replace("OKAN ", "OK-")
+            w = obj.replace("OCANT ", "OK-")
             events.append({"unit": w, "kind": "restriction", "points": [[_hours(start, -6), 0], [start, 0.7],
                                                                          [_hours(start, 0.5), 0]]})
             events.append({"unit": w, "kind": "shut_in", "start": _hours(start, 0.5), "end": end})

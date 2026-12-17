@@ -154,10 +154,10 @@ This is a screening conversion, not a nodal model. It holds rates steady across 
 per oil as that day's ratio, and ignores trains out of service, so an outage shows as deferment
 against the bound and not as a lower bound.
 
-The generated Okan field carries all three registers. Its answer key
+The generated Ocant field carries all three registers. Its answer key
 (`answer_keys/capacity.json`) records the binding stage per day, and production is held to those
 limits: wells bind until August 2025, then rising water cut and a sand derate hand it to the HP
-separator. Okan is fictional.
+separator. Ocant is fictional.
 
 ### Standards and reference verification
 
@@ -198,7 +198,7 @@ cite: `{value, expected, deviation, deviation_pct, flag, basis, sources}`. `flag
 when value and expected disagree enough to act on.
 
 **Calcs (`calcs.py`, the `calc` tool).** The fits that lived inside the plot builders moved here, and
-the charts draw from them (every chart on Okan is unchanged): the latest well test against its Arps
+the charts draw from them (every chart on Ocant is unchanged): the latest well test against its Arps
 decline (`step_down`, `below_decline`), lift gas against the optimum on the well's curve (`more_gas`,
 `less_gas`, `below_curve` for a valve failed open), a pump's head against its OEM curve at the same flow
 (`head_loss`), a choke's effective Cv against its characteristic, judged on the readings since any
@@ -213,7 +213,7 @@ step-to-step jitter falls under a tenth of its usual for 6 h, and *noisy* when t
 its usual for 1 h. Frozen and stuck only count while the unit runs. "Usual" means the 7 days before the
 window. *Out of range* is sitting at or past the range end for 30 min, and *redundant drift* is A / B
 transmitters on one unit moving apart from their usual offset for 2 h. Findings within 4 h of each
-other merge. On Okan it finds 20-LT-2001 hunting from 02:10 on 4 November to 11:30 on 12 November
+other merge. On Ocant it finds 20-LT-2001 hunting from 02:10 on 4 November to 11:30 on 12 November
 2024 (injected 02:00 to 12:30). The pressure transmitter on the same vessel stays clean.
 
 **Change detection (`detect_changes`).** These checks find where a series steps, drifts or changes
@@ -221,7 +221,7 @@ its jitter, and when. A *step* is a move between the medians of the windows eith
 steps) that stands out from how far those windows usually move in that series. A daily swing moves
 them every day; a trip moves them once. A *variance* change is a jitter ratio of 4× or more that also
 stands out from the series' usual ratios, and isn't next to a step. A *drift* is a straight-line trend
-in the window medians between steps that clears the spread left around it (r² ≥ 0.7). On Okan these
+in the window medians between steps that clears the spread left around it (r² ≥ 0.7). On Ocant these
 find:
 - train C's two trips as steps on every machine point;
 - the transmitter fault starting and ending;
@@ -256,7 +256,7 @@ gets its curve through `instance_of`. They arrive two ways:
   layer, and gets structured output back. Results are cached by file hash and become `curve` review
   items. Only accepted readings (`curve_digitised`, as read or corrected) land on the next rebuild.
   `fuzer eval` scores readings against the fake plant's true curves, per series the sheet shows. Live
-  on Okan (Sonnet 5.5, $0.04 for 5 sheets): a text PDF with a table, a scan with a table, and three
+  on Ocant (Sonnet 5.5, $0.04 for 5 sheets): a text PDF with a table, a scan with a table, and three
   scans with only a drawn curve were all within 3% (curve-only head error 0.2-0.3%, efficiency
   0.5-0.8%).
 
@@ -264,7 +264,7 @@ Charts: `plot_pump_curve` puts PI operating points (head from discharge minus su
 OEM curve, with head against the curve month by month. `plot_choke` computes effective Cv (oil wells:
 the test's liquid rate and the pressure drop to the jacket header; gas wells: PI rate against upstream
 pressure, scaled on the early points) against the characteristic, with replacements as new series.
-Without a curve, the chart says which datasheet is waiting. On Okan the process model follows the same
+Without a curve, the chart says which datasheet is waiting. On Ocant the process model follows the same
 curves, so the stories read off the charts: export pump A down 8% of head by August 2025 until new wear
 rings; OK-J12-02's choke passing 1.6x its curve until replaced on 15 October 2025; OK-NWP-G3's choke
 restricted by about 35% in August until the bean change.
@@ -275,7 +275,7 @@ restricted by about 35% in August until the bean change.
 - **`compressor_performance(stage)`:** a stage's polytropic efficiency,
   ((k − 1)/k) ln(Pd/Ps) / ln(Td/Ts) with k 1.3, and head. The suction side is the scrubber before the
   stage and the cooler before that. Hourly values while running are compared: the last 3 days against
-  the window's first week (`efficiency_drop`). Distance to surge is a separate check (below). On Okan, 20-K-2300A's efficiency falls from 0.81 to 0.67 as its recycle cooler fouls
+  the window's first week (`efficiency_drop`). Distance to surge is a separate check (below). On Ocant, 20-K-2300A's efficiency falls from 0.81 to 0.67 as its recycle cooler fouls
   through the summer and recovers after the clean; 20-K-2200B's falls with its bearing wear.
 - **`cooler_fouling(cooler)`:** daily median outlet temperature against the window's coolest tenth of
   days (clean), the rate since the last drop (a clean), and when it reaches its high limit at that rate.
@@ -289,19 +289,19 @@ restricted by about 35% in August until the bean change.
   the suction flow and the surge flow at the driver's speed. The check also gives the share of running time the
   anti-surge valve is open, head against the map at the same flow and speed (on the gas analysis's real-gas
   properties, else an ideal gas), and the same stage's flow on the other trains. It flags `near_surge` when the last week's 5th percentile margin is under 5 %, and `recycling`
-  when the valve is open more than 30 % of the time. On Okan, train C is starved of gas from mid-October 2025.
+  when the valve is open more than 30 % of the time. On Ocant, train C is starved of gas from mid-October 2025.
   Its 1st stage, 20-K-2100C, runs on its anti-surge valve at about 10 % margin and dips toward surge on December's
   load swings, while trains A and B run 1.8 times its flow. The Solar C40 stages have no map, and the check says
   so.
 - **`heat_rate(driver)`** (`rotating.py`, #474): a gas turbine's fuel gas flow times the design fuel's LHV, divided by
   its output power, hourly while loaded. It is compared against the model's OEM curves (heat rate against load at
   ISO, and the ambient correction) at the same load and ambient temperature. The check flags `heat_rate_high` at
-  4 % or more above expected and gives the weekly trend. On Okan, 20-GT-2000B's air compressor fouls from June
+  4 % or more above expected and gives the weekly trend. On Ocant, 20-GT-2000B's air compressor fouls from June
   2025 to about 7 % above expected, until the offline water wash on 12 November.
 - **`motor_load(machine)`** (`rotating.py`, #515): measured motor power, hourly while running, against the motor's
   nameplate rated kW and service factor from the driven unit's SAP equipment record. It gives the last week's
   median load as a % of rating and the running hours above the rating and above the service factor, and flags
-  `motor_overload` when 10 % or more of the last week's running hours are above the service factor. On Okan, oil
+  `motor_overload` when 10 % or more of the last week's running hours are above the service factor. On Ocant, oil
   export pump 10-P-1001B's minimum-flow recirculation valve passes from late October 2025: the pump runs out along
   its curve and its 260 kW motor draws about 125 % of rating until the valve is repaired on 9 December.
 
@@ -317,24 +317,24 @@ each resting only on evidence Fuzer holds.
   wellhead and header pressures (its effective Cv against the previous three tests), its inflow (liquid per bar of
   wellhead drawdown) and, on a gas lifted well, its lift curve fitted to the earlier tests. `test_suspect` at 25 %
   or more off the choke check (40 % off the inflow when there is no choke check); `off_lift_curve` when the
-  pressures agree but oil is 25 % or more below the lift curve. On Okan, OK-J08-04's October 2025 test reads 45 %
+  pressures agree but oil is 25 % or more below the lift curve. On Ocant, OK-J08-04's October 2025 test reads 45 %
   high (a test separator over-read) and is suspect; OK-J07-05's June 2025 test is off its lift curve (the leaking
   valve).
 - **`deferment_attribution(scope)`** (`surveillance.py`): each oil well's latest test against the decline through
   its earlier tests, with one cause per well in the order an engineer rules them out (recorded deferment, suspect
   test, water, flowline restriction, back-pressure, lift, choke, nothing on record), summed by cause. Shortfalls
-  within the tests' scatter don't count. `unexplained_shortfall` when 30 % or more has nothing on record. On Okan,
+  within the tests' scatter don't count. `unexplained_shortfall` when 30 % or more has nothing on record. On Ocant,
   OK-J07-05 is recorded deferment in May 2025 and OK-J03-02 is water in July.
 - **`vessel_loading(vessel)`** (`facilities.py`): what the wells upstream offer at their tested rates, in the units
   of the vessel's standing rating (design basis, capacity statement or MOC, as `capacity_bounds` reads them),
   against that rating, now and 90 days before. `flow_capacity` says which stage binds the facility; this says how
-  hard one vessel works as the fluids change. On Okan, the PP HP separator runs above its MOC-derated liquid
+  hard one vessel works as the fluids change. On Ocant, the PP HP separator runs above its MOC-derated liquid
   rating, and climbs as the water cut does.
 - **`corrosion_circuit(pipeline)`** (`integrity.py`): the in-service lines in the pipeline's service, each with
   the API 570 rate per CML (the greater of the long-term and short-term rates), remaining life to the Barlow
   pressure design thickness at its MOP (on an assumed API 5L X52 grade, named in the result, unless
   `min_required_in` is given) and the next inspection at half the remaining life, at most 10 years. Flags
-  `retire_soon`, `inspection_overdue` and `localised`. On Okan, J03's flowline corrodes at 1.7 mm/year after the
+  `retire_soon`, `inspection_overdue` and `localised`. On Ocant, J03's flowline corrodes at 1.7 mm/year after the
   breakthrough and has under two years left.
 
 ## Alarms, trips and states
@@ -350,9 +350,9 @@ each resting only on evidence Fuzer holds.
   - standing alarms (24 h or more);
   - the top bad-actor points.
   
-  On Okan's week of 4–11 November 2024, it finds floods at both train C trips, the failed gas lift valve's
+  On Ocant's week of 4–11 November 2024, it finds floods at both train C trips, the failed gas lift valve's
   low casing pressure standing all week, and the hunting level transmitter chattering. From September 2025,
-  where Okan's journal begins, the export surge drum's Lo alarm, set inside its normal range, chatters to the
+  where Ocant's journal begins, the export surge drum's Lo alarm, set inside its normal range, chatters to the
   second and carries over half the alarm load: the classic bad actor.
 - **`trip_analysis`:** per unit with a run signal, stops, starts and failed starts (stopped again within
   30 minutes), days between stops and the share of time running. The journal's STATE events (TRIPPED with its
@@ -383,7 +383,7 @@ skill uses them for "how did it spread".
   matching record turns up. It runs with the first scan and the day close. Open ones are the shift handover's
   **Records to check** section.
 
-On Okan it finds the planted pair in the last week of 2025: the ST2 production separator 40-V-2002 trip booked as
+On Ocant it finds the planted pair in the last week of 2025: the ST2 production separator 40-V-2002 trip booked as
 downtime with no log entry or notification, and OK-J09-02 logged shut in with no downtime record. Over two years it
 also lists the well interventions the background log never mentions, the planned shutdowns, and the train A trips
 whose notification came only after the third. A mismatch is a question for the shift, not proof that an event is
@@ -399,7 +399,7 @@ missing.
 - **Closed without confirmation**: closed orders whose confirmation text is blank or only a word such as "done".
   This is checked only when the work order export carries confirmations.
 
-Okan's records are messed up on purpose (`fakeplant/text.py`), with an answer key: each log author has a style
+Ocant's records are messed up on purpose (`fakeplant/text.py`), with an answer key: each log author has a style
 (full, terse, capitals), 7 background notifications are raised twice, 7 are filed on their area or their twin,
 and 54 closed orders say nothing about what was done. The check finds all of them, and nothing else. A
 misfiled area notification can name all three trains' items when its text only says "1st stage after-cooler".
@@ -451,7 +451,7 @@ Process upsets are signals in `incidents.py`, on their first-cause unit. Downtim
 notifications on that unit within 3 days join the same incident: it is `detected` until one of them
 confirms it, and lists its `upsets`.
 
-On Okan, train C's trip on 5 November 2024 is one upset of about 1,100 detections, across the train,
+On Ocant, train C's trip on 5 November 2024 is one upset of about 1,100 detections, across the train,
 the lift gas headers, the jackets and the wells. Its first detection is 20-V-2001's high level at 04:10:
 the carryover that caused the 05:30 trip. The replay also scores upsets: groups per trip (1 is
 right), whether a trip's group starts on the trip or on an upset that led to it, and false upsets a
@@ -490,7 +490,7 @@ confidence and the threshold either way, and the gate decision is on its record.
      regimes: those whose two-week medians hold at least 80% as much of their variance as the slowest
      point's. Fast noise and the daily swing don't make modes; fouling or a new setpoint does.
   
-  k is chosen by silhouette. On Okan's train A over 2024, it finds three modes from 20-TT-2350A (normal,
+  k is chosen by silhouette. On Ocant's train A over 2024, it finds three modes from 20-TT-2350A (normal,
   fouled, stopped), with an adjusted Rand index of 0.77 against the process model's own. Clustering all
   20 points at once scored 0.06: fouling moves only two of them.
 - **`entities("wells")`:** peer groups by decline, water cut and its rise, lift gas response and rate.
@@ -562,7 +562,7 @@ says what would confirm each.
   - Points moving with the target at r = 1 are often its siblings (the other wells on a header), so
     `leaders` lists the strongly correlated candidates (|r| ≥ 0.8 of the best) that moved first, earliest
     first.
-  - On Okan, ranking the whole facility (1,007 points) against OK-J01-01's casing pressure across train
+  - On Ocant, ranking the whole facility (1,007 points) against OK-J01-01's casing pressure across train
     C's trip puts the lift gas header flows, train C's speed and vibration, and the header pressures at
     the top of `leaders`, 10 to 20 minutes ahead.
 - **`correlation_matrix(scope)`:** all pairs, ordered by average linkage on 1 − |r|, with the strongest
@@ -572,7 +572,7 @@ says what would confirm each.
 - **Size cap:** an interactive request is capped at 15 million values; bigger studies go to the
   background job.
 
-`plot_correlation` uses the same `pearson` and `lagged`. Its charts on Okan are unchanged. MCP tools:
+`plot_correlation` uses the same `pearson` and `lagged`. Its charts on Ocant are unchanged. MCP tools:
 `correlate` and `correlation_matrix`, which give agents only the top results.
 
 ## Back-pressure
@@ -624,7 +624,7 @@ model's sensitivities:
 - reroute a well to a header at least 1 bar lower;
 - open a choke throttled under 80%.
 
-Each option comes with its basis, confidence, the next constraint and what would confirm it. On Okan
+Each option comes with its basis, confidence, the next constraint and what would confirm it. On Ocant
 before 25 November 2025, the top option is lowering 10-V-2001 by 2.1 bar to its IOW low of 9.9 barg.
 At 80 Sm3/d of oil per bar, that matches the model's own response to the 2-bar cut it applies that day
 (80 per bar). The day-close job stores the options (`debottleneck_option`), #100 scores them as

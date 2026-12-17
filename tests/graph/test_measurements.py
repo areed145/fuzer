@@ -14,13 +14,13 @@ from fuzer.core.pack import load_pack
 from fuzer.graph import measurements, queries
 from fuzer.sources import mappings
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 
 
 @pytest.fixture(scope="module")
-def conn(okan_db):
-    c = okan_db.conn
-    c.stats = okan_db.built.stats
+def conn(ocant_db):
+    c = ocant_db.conn
+    c.stats = ocant_db.built.stats
     yield c
 
 

@@ -1,5 +1,5 @@
-# Kestrel Ridge gas plant: a second, fictional facility that proves Fuzer isn't tied to Okan (#376). It shares no
-# configuration with Okan: its own pack (tag grammar with lettered train areas and 4-digit loops, well names,
+# Kestrel Ridge gas plant: a second, fictional facility that proves Fuzer isn't tied to Ocant (#376). It shares no
+# configuration with Ocant: its own pack (tag grammar with lettered train areas and 4-digit loops, well names,
 # aliases, policy) and a small hand-written set of source exports that the built-in mappings load: SAP, Maximo, PI and
 # AF, operator logs, EC, DCS alarms, IOWs, inspection, LIMS, OEM curves, P&IDs, GIS and documents. The plant has eight
 # trains (inlet, compression, amine, TEG dehydration, propane refrigeration dew point control, condensate

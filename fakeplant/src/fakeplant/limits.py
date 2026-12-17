@@ -99,7 +99,7 @@ def design(var: str, v: np.ndarray, well: bool) -> dict[str, float]:
     return {k: _round(x) for k, x in out.items() if x > 0}
 
 
-def okan_limits(spec: dict, points: list[dict], af: list[dict], seed: int) -> tuple[list[dict], list[dict], list[dict],
+def ocant_limits(spec: dict, points: list[dict], af: list[dict], seed: int) -> tuple[list[dict], list[dict], list[dict],
                                                                                    dict[str, dict]]:
     """Adds AF limit traits to `af` in place; returns the DCS alarm export, the IOW register, the
     answer key of planted faults, and the limits as designed before any fault ({point: {type: value, unit, normal}}):

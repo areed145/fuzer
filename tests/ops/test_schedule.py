@@ -12,7 +12,7 @@ from fuzer.core.plan import PlanError
 from fuzer.ops import plan, schedule
 
 ROOT = Path(__file__).resolve().parents[2]
-TEMPLATE = ROOT / "fakeplant" / "bundles" / "okan" / "schedules" / "OK-TAR-2026.yaml"
+TEMPLATE = ROOT / "fakeplant" / "bundles" / "ocant" / "schedules" / "OK-TAR-2026.yaml"
 
 
 # ---- the pure engine --------------------------------------------------------------------------------------------
@@ -68,11 +68,11 @@ def test_a_day_shift_calendar_turns_working_hours_into_dates():
     assert cal.hours(datetime(2027, 3, 1, 7)) == 61
 
 
-# ---- Okan's 2026 turnaround on the plan ---------------------------------------------------------------------------
+# ---- Ocant's 2026 turnaround on the plan ---------------------------------------------------------------------------
 
 @pytest.fixture(scope="module")
-def tar(okan_db):
-    c = okan_db.conn
+def tar(ocant_db):
+    c = ocant_db.conn
     plan.sync_work_orders(c)
     out = schedule.import_template(c, yaml.safe_load(TEMPLATE.read_text()), "tests")
     c.commit()
@@ -233,7 +233,7 @@ def test_operator_rounds_and_checks_hold_operators_whatever_else_is_planned(tar)
     from fuzer.ops import rounds
 
     checks = len(rounds.points(c))
-    assert checks, "Okan has operator rounds"
+    assert checks, "Ocant has operator rounds"
     out = schedule.analyse(c, "OK-TAR-2026")
     ops = next(r for r in out["resources"] if r["code"] == "OPS")
     assert ops["routine"]["source"] == "Rounds and checks" and f"{checks} round checks a shift" in ops["routine"]["basis"]

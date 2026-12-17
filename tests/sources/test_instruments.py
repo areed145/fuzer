@@ -18,13 +18,13 @@ STEP = 10
 
 
 @pytest.fixture(scope="module")
-def spec(okan_data):
-    return json.loads((okan_data / "instrument_faults.json").read_text())
+def spec(ocant_data):
+    return json.loads((ocant_data / "instrument_faults.json").read_text())
 
 
 @pytest.fixture(scope="module")
-def src(okan_data):
-    return SyntheticProvider(okan_data)
+def src(ocant_data):
+    return SyntheticProvider(ocant_data)
 
 
 def _read(src, point, a, b, uom=""):
@@ -62,7 +62,7 @@ def test_swinging_door_keeps_the_ends_and_the_bends_and_drops_a_straight_line():
     assert 40 in instruments.swinging_door(secs, gap, 0.01)
 
 
-def test_okan_plants_faults_of_every_kind_and_interface_outages(spec):
+def test_ocant_plants_faults_of_every_kind_and_interface_outages(spec):
     kinds = {f["kind"] for f in spec["faults"]}
     assert kinds == set(instruments.KINDS)
     assert len(spec["faults"]) >= 20 and len(spec["outages"]) == 3
@@ -105,8 +105,8 @@ def test_bad_values_and_outages_are_gaps_and_any_window_reads_the_same(src, spec
     assert one and all(other[t] == x for t, x in one.items())
 
 
-def test_the_fake_pi_stores_digital_states_and_a_compressed_archive(okan_data, spec):
-    server = TestClient(historian.app(okan_data))
+def test_the_fake_pi_stores_digital_states_and_a_compressed_archive(ocant_data, spec):
+    server = TestClient(historian.app(ocant_data))
     pi = pi_web_api.Client("http://testserver/piwebapi", http=server)
     out = spec["outages"][0]
     point = out["points"][0]
@@ -123,5 +123,5 @@ def test_the_fake_pi_stores_digital_states_and_a_compressed_archive(okan_data, s
 
     recorded = pi.get(f"streams/{wid}/recorded", **window)["Items"]
     assert recorded[0]["Good"] and any(i["Value"] == states[0]["Value"] for i in recorded)
-    raw = historian.Plant(okan_data).values(point, a - timedelta(hours=1), a + timedelta(hours=1), 5)
+    raw = historian.Plant(ocant_data).values(point, a - timedelta(hours=1), a + timedelta(hours=1), 5)
     assert len([i for i in recorded if i["Good"]]) < len(raw)

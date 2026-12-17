@@ -1,6 +1,6 @@
 """P3.3a (#931): the agentic watch reads a process area at a time and proposes what no detector raised, with its
 evidence, why it is unusual and what it ruled out. In shadow its proposals are kept, never routed. With no model
-provider it is off and says so. On Okan, the days before train B's March 2024 trip, as 20-K-2200B's vibration climbs."""
+provider it is off and says so. On Ocant, the days before train B's March 2024 trip, as 20-K-2200B's vibration climbs."""
 
 import json
 import re
@@ -11,7 +11,7 @@ from fuzer.core import detectors, llm, settings
 from fuzer.core.pack import load_pack
 from fuzer.ops import watch
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 SINCE, UNTIL = "2024-03-08T00:00", "2024-03-10T00:00"
 
 
@@ -32,8 +32,8 @@ def scripted(cost=0.01):
 
 
 @pytest.mark.integration
-def test_the_watch_in_shadow_keeps_proposals_and_routes_nothing(okan_db, monkeypatch):
-    conn = okan_db.conn
+def test_the_watch_in_shadow_keeps_proposals_and_routes_nothing(ocant_db, monkeypatch):
+    conn = ocant_db.conn
     monkeypatch.setattr(llm, "configured", lambda scope="llm": False)
     off = watch.watch(conn, PACK, SINCE, UNTIL)
     assert off["status"] == "off" and "No model provider" in off["note"] and not off["proposals"]
@@ -96,15 +96,15 @@ def test_what_a_point_measures_is_its_suffix_or_its_tags_instrument_letters():
 
 
 @pytest.mark.integration
-def test_the_watch_is_shown_a_choke_plugging_over_weeks_and_not_the_fields_decline(okan_db):
+def test_the_watch_is_shown_a_choke_plugging_over_weeks_and_not_the_fields_decline(ocant_db):
     # P3.3c: OK-NWP-G3's choke plugs with scale through August 2025: its gas rate falls a sixth at the same choke while
     # the other gas wells hold. The week's model learns that as normal; against its peers and three months back it
     # stands out. The oil wells' pressures declining together, and chokes moved in one step, are not drifts.
     from fuzer.analysis import clusters
 
-    conn = okan_db.conn
+    conn = ocant_db.conn
     a, b = "2025-08-20T00:00", "2025-08-22T00:00"
-    nwp = next(x for x in watch.areas(conn) if x["label"] == "OKAN-50")
+    nwp = next(x for x in watch.areas(conn) if x["label"] == "OCANT-50")
     found = clusters.drifts(conn, nwp["id"], a, b)
     g3 = next(d for d in found if d["point"] == "OK_NWP_G3.QGAS")
     assert g3["change"] < -0.1 and abs(g3["peers_change"]) < 0.02 and g3["peers"] == 2
@@ -125,16 +125,16 @@ def test_the_watch_is_shown_a_choke_plugging_over_weeks_and_not_the_fields_decli
 
 
 @pytest.mark.integration
-def test_live_the_watch_raises_each_proposal_for_triage_its_budget_stops_it_and_off_is_shadow(okan_db):
+def test_live_the_watch_raises_each_proposal_for_triage_its_budget_stops_it_and_off_is_shadow(ocant_db):
     # P3.11d: live mode is a setting on the asset, off by default, and only takes once the watch has passed its bar on
     # every bundle's set of windows. Live, each proposal is raised through the finding contract, marked as the watch's,
     # to a person's queue with no process to dispatch it; a close-out confirms it (towards a rule) or counts against it.
     from fuzer.core import findings
     from fuzer.ops import disposition
 
-    conn = okan_db.conn
+    conn = ocant_db.conn
     a, b = "2024-03-09T00:00", "2024-03-10T00:00"
-    passed = [{"kind": "watch", "bundle": "okan", "passes": True, "windows": [{}] * 5}]
+    passed = [{"kind": "watch", "bundle": "ocant", "passes": True, "windows": [{}] * 5}]
     conn.execute("delete from watch_spend")  # the shadow test's spend today would otherwise hold this one to budget
     settings.set(conn, "watch.max_areas", 2, by="test")
     settings.set(conn, "watch.max_usd", 5.0, by="test")

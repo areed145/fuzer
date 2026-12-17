@@ -94,7 +94,7 @@ Demo also showcases the registered agents and existing workflows, with deliberat
 for paid questions and shared task changes. Administrators control its application-wide visibility
 through the global `demo.enabled` setting (enabled by default).
 
-The first time, `fuzer up` makes the Okan field demo, loads it, has Claude read the operator logs,
+The first time, `fuzer up` makes the Ocant field demo, loads it, has Claude read the operator logs,
 P&ID drawings and document sections, builds the register and the web UI, and starts the server
 (the Ask page is the operations assistant) and the scheduled jobs (Dagster on http://127.0.0.1:3000:
 SRE scans, studies, refreshes, day close; `--no-jobs` leaves them out) and the agent worker, which runs
@@ -104,9 +104,9 @@ what changed is reloaded or read, and readings Claude stored without a rebuild a
 it doesn't pay to read the same text twice. Without a key everything runs except Claude's reading
 the assistant and the agent worker.
 
-### Okan field demo
+### Ocant field demo
 
-The Okan field (NMA South Offshore) as fake data for the troubleshooting
+The Ocant field (NMA South Offshore) as fake data for the troubleshooting
 assistant: OKA_PP, OK_GGCP with compression trains A/B/C, OKA_ST1, OKA_ST2,
 OKA_NWP with its gas producers, 24 jackets and 177 wells (mostly gas lifted),
 EGP export, and a gas lift network: GGCP compression feeds three lift gas headers
@@ -126,9 +126,9 @@ characteristics as vendor CSVs and datasheets (some scanned, some only a drawn
 curve) that Claude reads into the review queue. More stories: an export pump
 losing head to worn wear rings, an eroding choke on OK-J12-02 and a plugging one
 on OK-NWP-G3. Details in
-[fakeplant/src/fakeplant/okan.py](fakeplant/src/fakeplant/okan.py).
+[fakeplant/src/fakeplant/ocant.py](fakeplant/src/fakeplant/ocant.py).
 
-The exports are written as if today were 31 December 2025. The Okan bundle rolls them forward
+The exports are written as if today were 31 December 2025. The Ocant bundle rolls them forward
 (`rolls_from: "2025-12-31"`, #1085): every date Fuzer reads from them moves on by the days since, so the
 latest data day is always yesterday and the records, historian and the work Fuzer raises share one clock.
 Identifiers and free text keep the dates they were written with. A database made without the bundle (the
@@ -138,7 +138,7 @@ Optional, in `.env` (see `.env.example`):
 
 - `FUZER_DATABASE_URL=...` to use your own Postgres (`docker compose up -d` gives
   one on localhost:5432); without it Fuzer runs a built-in one in `.fuzer/pgdata`.
-- `FUZER_PROJECT=okan` to select the Okan project (its pack, data folder,
+- `FUZER_PROJECT=ocant` to select the Ocant project (its pack, data folder,
   mappings and time-series provider).
 
 Everything else (Claude models and effort, schedules, detection thresholds,
@@ -164,7 +164,7 @@ work to seven domain specialists ([catalog](docs/capabilities.md)), running
 them at the same time when a question spans domains. Each agent has its own
 read-only Fuzer tools and skills (`src/fuzer/agents/skills/`); every fact in an
 answer cites the record it came from, and it never tells anyone to operate the
-plant. Needs `ANTHROPIC_API_KEY`. A cross-domain answer on Okan takes one to
+plant. Needs `ANTHROPIC_API_KEY`. A cross-domain answer on Ocant takes one to
 two minutes and costs about a dollar on Claude Opus 5.5; each answer shows its
 cost per model. `fuzer settings set agents.specialist_model claude-sonnet-5-5` runs the
 specialists on Sonnet (the orchestrator stays on `agents.model`). `uv run fuzer eval --agents` scores it per domain against
@@ -190,7 +190,7 @@ uv run fakeplant historian                 # fake PI Web API + ADX on :8100
 ```
 
 Then set the servers once: `fuzer settings set sources.pi.url http://127.0.0.1:8100/piwebapi`,
-`sources.adx.url http://127.0.0.1:8100` and `sources.adx.database OKAN` (or `FUZER_PI_WEB_API_URL`,
+`sources.adx.url http://127.0.0.1:8100` and `sources.adx.database OCANT` (or `FUZER_PI_WEB_API_URL`,
 `FUZER_ADX_URL`, `FUZER_ADX_DATABASE` in `.env`), and the project's `timeseries: adx` (or `pi`) in
 its bundle or `fuzer projects save`. On the next `fuzer ingest` each server becomes a connection in
 the source catalog (`fuzer sources connections`) and `pi_points`, `pi_af` and `adx_series` move onto it: the point
@@ -198,7 +198,7 @@ list and AF tree come from PI Web API and the series catalog from ADX, and trend
 read values from them. A second PI server is another connection (`fuzer sources add-connection`); passwords and
 tokens are references (`env:NAME`), never values. The same steps point at a real server.
 
-On Okan, the fake values come from a small process model of the plant
+On Ocant, the fake values come from a small process model of the plant
 (`process_model.json`, written with the demo data; `src/fuzer/sources/process_model.py`):
 compressor trains, lift gas headers, wells with chokes and gas lift, separators,
 pumps and meters, linked by simple relations with time lags. Values move
@@ -218,7 +218,7 @@ generator writes keys for its data; for a real asset, curate the same JSON
 files (format in `src/fuzer/evals/evaluate.py`).
 
 ```sh
-uv run fuzer --pack okan eval --ops --since 2024-11-03 --until 2024-11-13
+uv run fuzer --pack ocant eval --ops --since 2024-11-03 --until 2024-11-13
 ```
 
 Replays the operations detectors over a fake plant's history in 6-hour windows,
@@ -227,12 +227,12 @@ process model's injected upsets: recall and time to detect per kind, precision,
 false alarms per week. Runs are kept; it exits 1 if recall fell since the last
 run of the same period ([docs/evals.md](docs/evals.md)). With `--full` it scores everything scheduled: SRE detection and
 grouping, diagnosis (a scripted Claude unless `--live`), daily reports and the opportunity scan. It fails
-under each score's floor. CI runs it on the fake Okan plant.
+under each score's floor. CI runs it on the fake Ocant plant.
 
 ### Project and asset pack
 
 A **project** picks everything for one asset in one name: its pack, data folder, mappings, time-series
-provider and timezone (`fuzer --project okan …` or `FUZER_PROJECT=okan`; `fuzer projects list`). Its
+provider and timezone (`fuzer --project ocant …` or `FUZER_PROJECT=ocant`; `fuzer projects list`). Its
 config is stored in the database by `fuzer init --bundle`, and a shipped bundle of the same name is used
 when the database has none (`fuzer projects save <name>` stores it).
 
@@ -248,10 +248,10 @@ beats the global one, which beats the default. The old variables (`FUZER_LLM_MOD
 deprecation warning. PI and ADX connections and the alert webhook stay in the environment until the
 source settings move (#132).
 
-The Okan pack and project are the supported reference configuration. The pack
+The Ocant pack and project are the supported reference configuration. The pack
 defines tag and well naming, aliases, classification onto the ISO 14224
 taxonomy, maintenance and downtime codes, and survivorship. Generate or load
-the Okan data with `uv run fakeplant generate` or `uv run fakeplant demo`.
+the Ocant data with `uv run fakeplant generate` or `uv run fakeplant demo`.
 Use `uv run fuzer bench` to time queries on the loaded data.
 
 Review answers return at once: a chosen value is
@@ -325,7 +325,7 @@ names), found by name in the data folder (`sap_equipment/`,
 `sap_equipment.parquet`, `sap_equipment.csv`, ...).
 
 ```sh
-uv run fakeplant generate --format parquet --out fakeplant/data/okan_lake
+uv run fakeplant generate --format parquet --out fakeplant/data/ocant_lake
 uv run fuzer ingest --data fakeplant/data/lake     # unchanged tables are skipped; --full reads all
 ```
 
@@ -390,8 +390,8 @@ the top of [mappings.py](src/fuzer/sources/mappings.py).
 Drop a table Fuzer doesn't know into a data folder and ask for a draft mapping:
 
 ```sh
-uv run fuzer suggest-mappings --data fakeplant/data/okan/incoming            # rules only
-uv run fuzer suggest-mappings --data fakeplant/data/okan/incoming --claude   # Claude names what rules can't
+uv run fuzer suggest-mappings --data fakeplant/data/ocant/incoming            # rules only
+uv run fuzer suggest-mappings --data fakeplant/data/ocant/incoming --claude   # Claude names what rules can't
 ```
 
 Fuzer profiles a sample of each column and names its meaning: from the header,
@@ -421,7 +421,7 @@ pipeline to the facilities it reaches. They're scored by distance and checked by
 ### Scheduled jobs (Dagster)
 
 ```sh
-export FUZER_PROJECT=okan   # the project: its data folder (where exports land) and pack
+export FUZER_PROJECT=ocant   # the project: its data folder (where exports land) and pack
 uv run fuzer jobs                  # Dagster UI on http://127.0.0.1:3000 (Ctrl+C to stop)
 ```
 
@@ -519,7 +519,7 @@ Screens:
   Safety and integrity, Plan against actual and Data health, each for any
   scope and window; the daily narrative is reviewed and published on Daily
   operations. **Downtime** and **Incidents** are the drill-downs.
-- **Ops IQ**: the operations agent, with its Skills, Knowledge and Evals. **Lessons**: lessons learned. **Studies**:
+- **IQ**: the operations agent, with its Skills, Knowledge and Evals. **Lessons**: lessons learned. **Studies**:
   correlation and clustering studies.
 - **Tower**: the first page, the field map with open work, crews and incidents on it, the shift's figures over
   it and Needs you beside it.

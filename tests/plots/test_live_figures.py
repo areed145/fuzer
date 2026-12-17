@@ -137,13 +137,13 @@ def test_production_keeps_gaps_and_names_ties():
     assert constraint_label(point(dynamic_max_bbld=None), CONSTRAINTS) == "Unknown"
 
 
-def test_every_live_figure_builds_on_okan_and_passes_the_checks(okan_db):
+def test_every_live_figure_builds_on_ocant_and_passes_the_checks(ocant_db):
     from fuzer.core.pack import load_pack
 
-    pack = load_pack("okan")
-    facility = okan_db.conn.execute("select distinct dst from edge where rel = 'reports_on'").fetchone()["dst"]
+    pack = load_pack("ocant")
+    facility = ocant_db.conn.execute("select distinct dst from edge where rel = 'reports_on'").fetchone()["dst"]
     for kind in analytics.FIGURES:
-        out = analytics.live(okan_db.conn, pack, kind, facility)
+        out = analytics.live(ocant_db.conn, pack, kind, facility)
         assert json.dumps(out)
         assert pack.data_notice in out["summary"]["context"]
 

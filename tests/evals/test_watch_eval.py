@@ -59,10 +59,10 @@ def scripted(prompt: str) -> dict:
 
 
 @pytest.mark.integration
-def test_the_watch_is_scored_on_replay_and_shown_per_bundle(okan_db, okan_data):
-    conn, pack = okan_db.conn, load_pack("okan")
+def test_the_watch_is_scored_on_replay_and_shown_per_bundle(ocant_db, ocant_data):
+    conn, pack = ocant_db.conn, load_pack("ocant")
     try:
-        res = watch_eval.run(conn, pack, "okan", "2024-03-08T00:00", "2024-03-10T00:00", okan_data, ask=scripted,
+        res = watch_eval.run(conn, pack, "ocant", "2024-03-08T00:00", "2024-03-10T00:00", ocant_data, ask=scripted,
                              drifts=False)  # the drift detector's months of levels: its own test
         assert res["status"] == "shadow" and res["model"] == "scripted" and res["proposals"], res
         assert res["upsets"] >= 1  # 20-K-2200B's vibration climbing to train B's trip
@@ -71,7 +71,7 @@ def test_the_watch_is_scored_on_replay_and_shown_per_bundle(okan_db, okan_data):
         watch_eval.store(conn, res)
         row = next(d for d in detectors.listing(conn, pack) if d["name"] == "watch")
         shadow = row["score"]["shadow"]
-        assert [b["bundle"] for b in shadow] == ["okan"] and shadow[0]["matched"] == res["matched"]
+        assert [b["bundle"] for b in shadow] == ["ocant"] and shadow[0]["matched"] == res["matched"]
         assert shadow[0]["precision"] == res["precision"] and shadow[0]["model"] == "scripted"
     finally:
         conn.rollback()
@@ -85,7 +85,7 @@ def test_each_bundle_has_a_fixed_set_of_windows_and_scoring_it_says_what_it_cost
     # P3.11b: the same five or more windows every run, so runs compare; the cost of a live run is said before it runs.
     from fuzer.resources import ROOT
 
-    for name in ("okan", "kestrel", "harrier"):
+    for name in ("ocant", "kestrel", "harrier"):
         wins = watch_eval.windows(ROOT / "fakeplant" / "bundles" / name)
         assert len(wins) >= 5 and all(w["why"] and T(w["since"]) < T(w["until"]) for w in wins), name
     wins = [{"since": "2025-01-01T00:00", "until": "2025-01-03T00:00"}] * 5
@@ -107,7 +107,7 @@ def test_a_set_run_is_scored_over_all_its_windows(monkeypatch):
     monkeypatch.setattr(watch_eval, "run", one)
     wins = [{"since": "2025-01-01T00:00", "until": "2025-01-03T00:00", "why": "a"},
             {"since": "2025-02-01T00:00", "until": "2025-02-03T00:00", "why": "b"}]
-    res = watch_eval.run_set(None, None, "okan", wins, None)
+    res = watch_eval.run_set(None, None, "ocant", wins, None)
     assert res["proposals"] == 6 and res["matched_uncaught"] == 4 and res["matched"] == round(4 / 6, 3)
     assert res["passes"] and res["recall"] == 0.5 and res["usd"] == 0.6 and len(res["windows"]) == 2
     assert [w["why"] for w in res["windows"]] == ["a", "b"]

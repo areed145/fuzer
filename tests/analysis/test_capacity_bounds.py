@@ -1,4 +1,4 @@
-"""Okan's registers through the rebuild, against the generator's hidden truth."""
+"""Ocant's registers through the rebuild, against the generator's hidden truth."""
 
 import json
 from collections import Counter
@@ -63,13 +63,13 @@ def test_series_types_take_the_tighter_and_an_unrated_parallel_member_voids_its_
 
 
 @pytest.fixture(scope="module")
-def plant(okan_db):
-    facility = okan_db.conn.execute(
+def plant(ocant_db):
+    facility = ocant_db.conn.execute(
         """select distinct e.dst as id from edge e where e.rel = 'reports_on'""").fetchone()["id"]
-    return okan_db, facility
+    return ocant_db, facility
 
 
-def test_okan_names_the_generators_bottleneck(plant):
+def test_ocant_names_the_generators_bottleneck(plant):
     db, facility = plant
     out = flow_capacity(db.conn, facility)
     truth = {t["date"]: t for t in json.loads((db.data / "answer_keys" / "capacity.json").read_text())}[out["as_of"]]
@@ -85,7 +85,7 @@ def test_okan_names_the_generators_bottleneck(plant):
     assert grades["Compression"] == ("declared", "statement")
 
 
-def test_okan_history_respects_the_limits_and_the_binding_stage_moves(plant):
+def test_ocant_history_respects_the_limits_and_the_binding_stage_moves(plant):
     db, facility = plant
     truth = json.loads((db.data / "answer_keys" / "capacity.json").read_text())
     assert set(Counter(t["binding"] for t in truth)) == {"wells", "hp_separator"}

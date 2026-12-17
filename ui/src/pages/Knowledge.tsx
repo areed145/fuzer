@@ -1,4 +1,4 @@
-/** Knowledge (Ops IQ): what the agents propose to know, decided by a person in one queue. Facts the assistant learned
+/** Knowledge (IQ): what the agents propose to know, decided by a person in one queue. Facts the assistant learned
  * from a conversation wait here before any answer recalls them; suggested lessons before anyone's practice takes them
  * up; skill drafts before the agents follow them (decided on the skill's page, behind its eval). */
 import { useState } from "react";
@@ -28,7 +28,7 @@ export function KnowledgePage({ query }: { query: URLSearchParams }) {
         label: t !== "decided" && d && d.counts[t] ? `${LABEL[t]} (${d.counts[t]})` : LABEL[t] }))} />
       <Status of={data} />
       {d && (tab === "facts" ? (d.facts.length ? d.facts.map((f) => <FactCard key={f.id} f={f} onDecided={data.reload} />)
-        : <Empty>No learned fact is waiting. A fact Ops IQ learns from a conversation comes here before any answer uses it.</Empty>)
+        : <Empty>No learned fact is waiting. A fact IQ learns from a conversation comes here before any answer uses it.</Empty>)
         : tab === "lessons" ? (d.lessons.length ? d.lessons.map((l) => <LessonCard key={l.id} lesson={l} onDecided={data.reload} />)
         : <Empty>No lesson is waiting.</Empty>)
         : tab === "skills" ? <SkillDrafts d={d.skills} />

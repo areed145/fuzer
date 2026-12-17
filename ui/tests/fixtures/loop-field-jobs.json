@@ -9,7 +9,7 @@
     "lat": 5.42,
     "lon": 4.985,
     "offshore": true,
-    "site": "Okan Production Platform"
+    "site": "Ocant Production Platform"
    }
   ],
   "assignee": "loop-field",
@@ -145,7 +145,7 @@
     "lat": 5.42,
     "lon": 4.985722,
     "offshore": true,
-    "site": "Okan Gas Gathering and Compression Platform"
+    "site": "Ocant Gas Gathering and Compression Platform"
    }
   ],
   "assignee": "loop-field",
@@ -425,7 +425,7 @@
     "lat": 5.42,
     "lon": 4.985722,
     "offshore": true,
-    "site": "Okan Gas Gathering and Compression Platform"
+    "site": "Ocant Gas Gathering and Compression Platform"
    }
   ],
   "assignee": "loop-field",
@@ -619,7 +619,7 @@
     "lat": 5.42,
     "lon": 4.985722,
     "offshore": true,
-    "site": "Okan Gas Gathering and Compression Platform"
+    "site": "Ocant Gas Gathering and Compression Platform"
    },
    {
     "fuzer_id": "fz-tag-190cfb341bd7",
@@ -628,7 +628,7 @@
     "lat": 5.42,
     "lon": 4.985722,
     "offshore": true,
-    "site": "Okan Gas Gathering and Compression Platform"
+    "site": "Ocant Gas Gathering and Compression Platform"
    },
    {
     "fuzer_id": "fz-tag-5aa184c3a09b",
@@ -637,7 +637,7 @@
     "lat": 5.42,
     "lon": 4.985722,
     "offshore": true,
-    "site": "Okan Gas Gathering and Compression Platform"
+    "site": "Ocant Gas Gathering and Compression Platform"
    }
   ],
   "assignee": "loop-field",
@@ -667,7 +667,7 @@
      {
       "kind": "text",
       "label": "Train",
-      "value": "train from 20-V-2101A (OKAN-20)"
+      "value": "train from 20-V-2101A (OCANT-20)"
      },
      {
       "kind": "asset",
@@ -768,7 +768,7 @@
     {
      "kind": "text",
      "label": "Train",
-     "value": "train from 20-V-2101A (OKAN-20)"
+     "value": "train from 20-V-2101A (OCANT-20)"
     },
     {
      "kind": "asset",
@@ -850,7 +850,7 @@
   "id": 110,
   "item_id": 111,
   "joined_to": null,
-  "key": "OKAN-20:20-V-2101A@2024-06-11T15:00",
+  "key": "OCANT-20:20-V-2101A@2024-06-11T15:00",
   "label": "Compressor trip",
   "last_seen": "2026-12-01T13:50:01.963158+00:00",
   "moved_because": null,
@@ -887,7 +887,7 @@
   "task_id": 236,
   "task_name": "Field check",
   "task_role": "operator",
-  "title": "Train from 20-V-2101A (OKAN-20) tripped 2024-06-11 15:00: high discharge temperature on 20-K-2300A, OK_GGCP:20-TT-2300A.PV moved 115 min before. Restart after checks",
+  "title": "Train from 20-V-2101A (OCANT-20) tripped 2024-06-11 15:00: high discharge temperature on 20-K-2300A, OK_GGCP:20-TT-2300A.PV moved 115 min before. Restart after checks",
   "type": "machine_trip",
   "unmatched": [],
   "updated_at": "2026-12-01T13:50:01.963158+00:00",
@@ -904,7 +904,7 @@
     "lat": 5.42,
     "lon": 4.985722,
     "offshore": true,
-    "site": "Okan Gas Gathering and Compression Platform"
+    "site": "Ocant Gas Gathering and Compression Platform"
    }
   ],
   "assignee": "loop-field",
@@ -1067,7 +1067,7 @@
     "lat": 5.416941,
     "lon": 5.001665,
     "offshore": true,
-    "site": "Okan Jacket 23"
+    "site": "Ocant Jacket 23"
    },
    {
     "fuzer_id": "fz-isolation-bd35b9075352",
@@ -1334,7 +1334,7 @@
     "lat": 5.42,
     "lon": 4.985,
     "offshore": true,
-    "site": "Okan Production Platform"
+    "site": "Ocant Production Platform"
    }
   ],
   "assignee": "loop-field",
@@ -1590,7 +1590,7 @@
     "lat": 5.42,
     "lon": 4.985722,
     "offshore": true,
-    "site": "Okan Gas Gathering and Compression Platform"
+    "site": "Ocant Gas Gathering and Compression Platform"
    }
   ],
   "assignee": "loop-field",
@@ -1739,7 +1739,7 @@
     "first_seen": "2026-12-01T13:50:01.963158+00:00",
     "id": 110,
     "state": "closed",
-    "title": "Train from 20-V-2101A (OKAN-20) tripped 2024-06-11 15:00: high discharge temperature on 20-K-2300A, OK_GGCP:20-TT-2300A.PV moved 115 min before. Restart after checks"
+    "title": "Train from 20-V-2101A (OCANT-20) tripped 2024-06-11 15:00: high discharge temperature on 20-K-2300A, OK_GGCP:20-TT-2300A.PV moved 115 min before. Restart after checks"
    }
   ],
   "id": 260,
@@ -1798,7 +1798,7 @@
     "lat": 5.42,
     "lon": 4.985722,
     "offshore": true,
-    "site": "Okan Gas Gathering and Compression Platform"
+    "site": "Ocant Gas Gathering and Compression Platform"
    },
    {
     "fuzer_id": "fz-timeseries-6f51e93723fc",
@@ -1894,7 +1894,7 @@
       "sources": {
        "chance": "still going",
        "oil_bbld": "10% of the latest tested rate of the 142 producing wells it reaches (49,068 bbl/d oil, 34,596 Mscf/d gas), for 1 d while it lasts",
-       "prices": "pack okan"
+       "prices": "pack ocant"
       },
       "status": "ok",
       "value_usd": 382710
@@ -1915,7 +1915,7 @@
       "sources": {
        "criticality": "SAP functional location ABC indicator",
        "failures_per_year": "SAP notifications 2024-01-01 to 2025-12-31",
-       "matrix": "pack okan"
+       "matrix": "pack ocant"
       },
       "status": "ok",
       "value_usd": 12329

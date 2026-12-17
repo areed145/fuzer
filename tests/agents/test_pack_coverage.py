@@ -1,5 +1,5 @@
 """P4.1b: each specialist pack against the shipped bundles' registers. A pack covers measured assets of its classes
-on Okan and Kestrel, and where a measurement one of its methods needs is not on an asset, it says what it cannot run
+on Ocant and Kestrel, and where a measurement one of its methods needs is not on an asset, it says what it cannot run
 there."""
 
 from pathlib import Path
@@ -61,25 +61,25 @@ def _by_label(site: dict) -> dict:
 
 
 @pytest.mark.parametrize("path", [COMPRESSION, PUMPS, ALARMS, STATIC, WELLS, RELIABILITY, METERING])
-def test_each_pack_works_on_okan(okan_db, path):
-    site = packs.on_site(okan_db.conn, path)
+def test_each_pack_works_on_ocant(ocant_db, path):
+    site = packs.on_site(ocant_db.conn, path)
     assert site["problems"] == [] and site["assets"]
 
 
-def test_on_okan_the_centrifugal_compressors_run_their_checks_and_the_recip_checks_do_not(okan_db):
-    k = _by_label(packs.on_site(okan_db.conn, COMPRESSION))["20-K-2200B"]
+def test_on_ocant_the_centrifugal_compressors_run_their_checks_and_the_recip_checks_do_not(ocant_db):
+    k = _by_label(packs.on_site(ocant_db.conn, COMPRESSION))["20-K-2200B"]
     assert {"compressor_performance", "surge", "seal_gas", "rotating_health"} <= set(k["can"])
     assert {c["method"] for c in k["cannot"]} == {"rod_load", "valve_health"}  # a centrifugal has no cylinders
 
 
-def test_on_okan_the_pumps_have_what_their_curve_needs(okan_db):
-    site = _by_label(packs.on_site(okan_db.conn, PUMPS))
+def test_on_ocant_the_pumps_have_what_their_curve_needs(ocant_db):
+    site = _by_label(packs.on_site(ocant_db.conn, PUMPS))
     assert {"pump_curve", "pump_bep", "vibration"} <= set(site["10-P-1001A"]["can"])
     assert "heat_rate" in site["20-GT-2000B"]["can"]
 
 
-def test_on_okan_the_treating_pack_says_its_glycol_contactor_is_not_instrumented_for_it(okan_db):
-    site = packs.on_site(okan_db.conn, TREATING)  # no differential pressure or analyser on any vessel: its lab samples are the evidence
+def test_on_ocant_the_treating_pack_says_its_glycol_contactor_is_not_instrumented_for_it(ocant_db):
+    site = packs.on_site(ocant_db.conn, TREATING)  # no differential pressure or analyser on any vessel: its lab samples are the evidence
     assert site["problems"] == ["none of its methods can run on any asset here"]
     assert {c["method"] for c in _by_label(site)["20-V-2400"]["cannot"]} == {"contactor_foaming", "treated_gas"}
 
@@ -131,13 +131,13 @@ def test_on_kestrel_well_hydraulics_find_their_points_by_role(kestrel):
     assert calcs.run(kestrel, "dp_drift", w)["value"] > 0
 
 
-def test_on_okan_the_wells_pack_nets_an_intervention_against_the_decline_before_it(okan_db):
+def test_on_ocant_the_wells_pack_nets_an_intervention_against_the_decline_before_it(ocant_db):
     """P4.2f-4: after April 2025's slickline valve change OK-J07-05 tested about 10 Sm3/d below its decline, but five
     scattered tests before leave a range too wide to call it lost; the pack says no clear change rather than a loss,
     and the lift curve is what shows the leaking valve."""
     from fuzer.analysis import interventions
 
-    c = okan_db.conn
+    c = ocant_db.conn
     w = c.execute("select fuzer_id from entity_label where label = 'OK-J07-05'").fetchone()["fuzer_id"]
     (i,) = interventions.gains(c, "2025-04-01", "2025-05-01", well=w)["interventions"]
     assert (i["tests_before"], i["tests_after"], i["verdict"]) == (5, 4, "no_clear_change")

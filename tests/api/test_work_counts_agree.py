@@ -9,11 +9,11 @@ from fastapi.testclient import TestClient
 pytestmark = pytest.mark.sequence
 
 
-def test_the_counts_agree_across_every_endpoint_that_shows_them(okan_db):
+def test_the_counts_agree_across_every_endpoint_that_shows_them(ocant_db):
     from fuzer import api
     from fuzer.workflow import engine
 
-    conn = okan_db.conn
+    conn = ocant_db.conn
     roles = [r["name"] for r in conn.execute("select name from work_role where kind = 'person'")]
     engine.set_person(conn, "ivy", roles)
     # some of the open work is past its due time
@@ -55,7 +55,7 @@ def test_the_counts_agree_across_every_endpoint_that_shows_them(okan_db):
         assert all(i["overdue"] == overdue[i["id"]] for p in spots for i in p["top"] if i["id"] in overdue)
 
 
-def test_the_counts_follow_a_change_at_once(okan_db):
+def test_the_counts_follow_a_change_at_once(ocant_db):
     """P5.26h, #1370: the counts the badge and Tower read and All work's list are one computation shared until anything
     is written. Work cleared is gone from both on the next read, and they still agree: no count is served from before
     the change."""
@@ -63,7 +63,7 @@ def test_the_counts_follow_a_change_at_once(okan_db):
     from fuzer.ops import exceptions
     from fuzer.workflow import engine
 
-    conn = okan_db.conn
+    conn = ocant_db.conn
     engine.set_person(conn, "ivy", [r["name"] for r in conn.execute("select name from work_role where kind = 'person'")])
     conn.commit()
     with TestClient(api.app) as client:
@@ -83,7 +83,7 @@ def test_the_counts_follow_a_change_at_once(okan_db):
         assert item not in {r.get("item_id") for r in listed["rows"]}
 
 
-def test_a_write_is_committed_before_its_answer_is_sent(okan_db, monkeypatch):
+def test_a_write_is_committed_before_its_answer_is_sent(ocant_db, monkeypatch):
     """P5.28d, #1392: the request's connection committed after the answer had gone, so the reads the page made at once
     (and on the 1-CPU server those made seconds later) still showed the case with its old owner until a reload. A
     route's connection now commits before the answer starts."""
@@ -132,14 +132,14 @@ def test_a_write_is_committed_before_its_answer_is_sent(okan_db, monkeypatch):
     assert said[:3] == ["committed", "committed", "answered 200"], said
 
 
-def test_take_it_moves_a_case_from_unclaimed_to_assigned(okan_db):
+def test_take_it_moves_a_case_from_unclaimed_to_assigned(ocant_db):
     """P5.28d, #1392 (B-N15): after Take it, My work's Assigned to you stayed 0. The chips are the server's counts now,
     read with the badge's, so taking one moves it from Unclaimed to Assigned and All stays the same."""
     from fuzer import api
     from fuzer.ops import worklist
     from fuzer.workflow import engine
 
-    conn = okan_db.conn
+    conn = ocant_db.conn
     engine.set_person(conn, "ivy", [r["name"] for r in conn.execute("select name from work_role where kind = 'person'")])
     conn.commit()
     with TestClient(api.app) as client:

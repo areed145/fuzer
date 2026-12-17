@@ -6,11 +6,11 @@ from psycopg.types.json import Jsonb
 from fuzer.core.pack import load_pack
 from fuzer.ops import sample_crew, study
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 
 
-def test_sample_studies_run_once_on_a_demo_project_only(okan_db, monkeypatch):
-    conn = okan_db.conn
+def test_sample_studies_run_once_on_a_demo_project_only(ocant_db, monkeypatch):
+    conn = ocant_db.conn
     kept = conn.execute("select * from study").fetchall()
     conn.execute("delete from study")
     conn.commit()

@@ -29,14 +29,14 @@ log = logging.getLogger(__name__)
 # A failed model call is shown to the person who asked in plain words; the exception itself goes to the server log.
 _FAILURES = (
     (re.compile(r"(?i)invalidauth|authentication_error|invalid x-api-key|\b401\b|permission_error|\b403\b"),
-     "Ops IQ can't reach its AI model: the service's key was not accepted. Ask an administrator to check the AI "
+     "IQ can't reach its AI model: the service's key was not accepted. Ask an administrator to check the AI "
      "provider key on Settings."),
     (re.compile(r"(?i)credit balance|billing|quota"),
-     "Ops IQ can't reach its AI model: the AI provider account is out of credit. Ask an administrator to check it."),
+     "IQ can't reach its AI model: the AI provider account is out of credit. Ask an administrator to check it."),
     (re.compile(r"(?i)rate.?limit|\b429\b|overloaded|\b529\b|\b50[0234]\b|timed? ?out|connection|unavailable"),
      "The AI model is busy or unreachable right now. Try again in a minute."),
 )
-FAILED = "Ops IQ couldn't answer this question. Try again, and report it if it keeps happening."
+FAILED = "IQ couldn't answer this question. Try again, and report it if it keeps happening."
 
 
 def failure_message(error: BaseException | str) -> str:

@@ -1,4 +1,4 @@
-"""The full ops eval (#103b) on the fake client: every scheduled job scored over Okan's 4-7 November
+"""The full ops eval (#103b) on the fake client: every scheduled job scored over Ocant's 4-7 November
 2024 (CI scores the whole week), the gate passing; a score under its floor fails it."""
 
 
@@ -7,13 +7,13 @@ import pytest
 from fuzer.core.pack import load_pack
 from fuzer.evals import ops_eval
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 
 
 @pytest.fixture(scope="module")
-def setup(okan_db):
-    c = okan_db.conn
-    yield c, okan_db.data
+def setup(ocant_db):
+    c = ocant_db.conn
+    yield c, ocant_db.data
 
 
 def test_full_eval_on_the_fake_client(setup):

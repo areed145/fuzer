@@ -1,4 +1,4 @@
-"""What Fuzer couldn't determine (P6.6, #1258), on Okan with its stock levels missing: readiness says the parts are
+"""What Fuzer couldn't determine (P6.6, #1258), on Ocant with its stock levels missing: readiness says the parts are
 unknown and why instead of reading them as none in stock, the Options card carries it as a typed note, choosing an
 option keeps it on the case, and How the work is running ranks what would answer it by cases, then value at stake."""
 
@@ -11,12 +11,12 @@ WELLS = ["OK-J01-01", "OK-J01-02", "OK-J01-03", "OK-J01-04"]
 
 
 @pytest.fixture(scope="module")
-def conn(okan_db):
+def conn(ocant_db):
     from fuzer.analysis import trips  # noqa: F401  declares machine_trip
     from fuzer.core import work
     from fuzer.workflow import engine
 
-    c = okan_db.conn
+    c = ocant_db.conn
     engine.load_defaults(c)
     work.add_person(c, "sam", ["operator"], "test")
     work.add_person(c, "riley", ["ops_lead", "engineer"], "test")
@@ -38,7 +38,7 @@ def client(conn):
 
 
 def _order(conn) -> str:
-    """A work order on Okan with parts reserved on it."""
+    """A work order on Ocant with parts reserved on it."""
     return conn.execute("select src from edge where rel = 'reserves' and valid_to is null order by src limit 1"
                         ).fetchone()["src"]
 
@@ -52,13 +52,13 @@ def test_a_note_takes_only_the_fixed_reasons_and_kinds():
         undetermined.note("x", "no_data", "person", "y", "z", "t")
 
 
-def test_a_measure_the_assistant_read_as_unknown_names_the_source_it_needs(okan_db):
+def test_a_measure_the_assistant_read_as_unknown_names_the_source_it_needs(ocant_db):
     from fuzer.agents import unknown_in
     from fuzer.core import metrics
     from fuzer.core.pack import current_pack
 
-    v = metrics.value(okan_db.conn, current_pack(), "safety.bypasses_active", window="1d")
-    assert v["unknown"]  # Okan loads no bypass register
+    v = metrics.value(ocant_db.conn, current_pack(), "safety.bypasses_active", window="1d")
+    assert v["unknown"]  # Ocant loads no bypass register
     said = unknown_in("metric_value", v)
     assert said["reason"] == "no_data" and said["needs"] == {"kind": "source", "name": "bypass register"}
     assert said["asked"] == "Safeguards bypassed" and said["source"] == "metric_value"
@@ -69,7 +69,7 @@ def test_with_no_stock_source_parts_are_unknown_and_choosing_keeps_what_would_an
     order = _order(conn)
     unit = conn.execute("select dst from edge where src = %s and rel = 'concerns' limit 1", (order,)).fetchone()["dst"]
     stocked = readiness.spares(conn, [order])
-    assert stocked["checked"] and not stocked.get("unknown")  # Okan loads its stock levels
+    assert stocked["checked"] and not stocked.get("unknown")  # Ocant loads its stock levels
     conn.execute("delete from golden where field = 'stock'")  # the stock source is missing
     e = ex.raise_(conn, "machine_trip", "undetermined trip", "20-K-2300B tripped: four lifted wells on OKJ-01 down",
                   "agent:sre", refs=[*(f"well:{w}" for w in WELLS), unit, order], priority=0.9, role=None)

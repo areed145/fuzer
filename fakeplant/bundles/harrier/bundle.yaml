@@ -1,7 +1,7 @@
 # Harrier crude pipeline and terminal: a third, fictional asset of another type (P8.4, Gate C). Not a plant: a 210 km
 # 24 inch crude oil line from an origin pump station (A1) through a midline pump station at KP 110 (B1) to a coastal
 # terminal (D1 receipt, E1 tank farm, F1 ship loading and custody transfer, G1 vapour recovery, H1 utilities and the
-# thermal oxidiser). It has no wells. It shares no configuration with Okan or Kestrel, and runs the standard operating
+# thermal oxidiser). It has no wells. It shares no configuration with Ocant or Kestrel, and runs the standard operating
 # model with no deviations. Its historian is the synthetic one driven by exports/process_model.json: yesterday the
 # vapour recovery compressor's aftercooler fan lost its belt and the compressor tripped on discharge temperature,
 # sending tank vapours to the oxidiser; the midline runs on one pump after a seal leak; the origin strainer is plugging

@@ -12,13 +12,13 @@ from fuzer.evals import evaluate
 from fuzer.ops import pipeline
 from fuzer.sources import connectors, ingest, suggest
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 
 
 @pytest.fixture(scope="module")
-def setup(okan_db):
-    c = okan_db.conn
-    yield c, okan_db.data
+def setup(ocant_db):
+    c = ocant_db.conn
+    yield c, ocant_db.data
 
 
 class FakeClaude:

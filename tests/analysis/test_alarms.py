@@ -1,4 +1,4 @@
-"""Alarms, trips and states (#105 D) on Okan's November 2024 week: floods at train C's two trips, the
+"""Alarms, trips and states (#105 D) on Ocant's November 2024 week: floods at train C's two trips, the
 failed gas lift valve's standing low casing pressure, the hunting level transmitter chattering."""
 
 
@@ -10,13 +10,13 @@ from fuzer.analysis import alarms
 from fuzer.core.pack import load_pack
 from fuzer.plots import troubleshooting
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 WEEK = ("2024-11-04T00:00", "2024-11-11T00:00")
 
 
 @pytest.fixture(scope="module")
-def conn(okan_db):
-    c = okan_db.conn
+def conn(ocant_db):
+    c = ocant_db.conn
     yield c
 
 

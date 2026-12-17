@@ -1,7 +1,7 @@
 """Flow links that disagree with the drawings: where the flow network (Energy Components' flows_to) and the drawn
 piping (pipes_to) disagree inside one area, a question in the Review queue, never a change to either side.
 
-Okan's drawings and line list agree with its flow network, so each test makes the disagreement it needs and puts
+Ocant's drawings and line list agree with its flow network, so each test makes the disagreement it needs and puts
 the plant back."""
 
 from fastapi.testclient import TestClient
@@ -11,7 +11,7 @@ from fuzer.graph.queries.network import flow_disagreements
 from fuzer.graph.resolve import replace_open_reviews
 from fuzer.sources import llm_pids
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 
 
 def _area(label):
@@ -23,14 +23,14 @@ def _without_lines_into(conn, label: str) -> None:
                  "where label = %s)", (label,))
 
 
-def test_the_drawings_reach_every_export_meter_the_flow_network_names(okan_db):
+def test_the_drawings_reach_every_export_meter_the_flow_network_names(ocant_db):
     # the export pumps run side by side from the surge drum, and the line list carries each line into the meter
-    found = flow_disagreements(okan_db.conn, _area)
+    found = flow_disagreements(ocant_db.conn, _area)
     assert not found, [(d["from"], d["to"]) for d in found]
 
 
-def test_a_flow_link_no_drawn_line_follows_is_asked(okan_db):
-    conn = okan_db.conn
+def test_a_flow_link_no_drawn_line_follows_is_asked(ocant_db):
+    conn = ocant_db.conn
     try:
         _without_lines_into(conn, "10-FT-3001")
         d = next(d for d in flow_disagreements(conn, _area) if (d["from"], d["to"]) == ("10-V-2002", "10-FT-3001"))
@@ -40,14 +40,14 @@ def test_a_flow_link_no_drawn_line_follows_is_asked(okan_db):
         assert d["drawn_path"][:4] == [["10-V-2003"], ["10-E-3001"], ["10-V-2004"],
                                        ["10-P-1001A", "10-P-1001B", "10-P-1001C"]]
         [(_, q)] = llm_pids.mismatches(conn, {}, [], PACK, [d])
-        assert q["check"] == "flow" and q["sheet"] == "OKAN-10-PID-001" and q["tag"] == "10-V-2002>10-FT-3001"
+        assert q["check"] == "flow" and q["sheet"] == "OCANT-10-PID-001" and q["tag"] == "10-V-2002>10-FT-3001"
         assert "10-V-2002 → 10-V-2003 → 10-E-3001" in q["question"] and "isn't on any drawn line" in q["question"]
     finally:
         conn.rollback()
 
 
-def test_links_between_areas_are_pipelines_not_drawing_questions(okan_db):
-    conn = okan_db.conn
+def test_links_between_areas_are_pipelines_not_drawing_questions(ocant_db):
+    conn = ocant_db.conn
     try:
         _without_lines_into(conn, "10-V-2001")
         links = {(d["from"], d["to"]) for d in flow_disagreements(conn, _area)}
@@ -56,23 +56,23 @@ def test_links_between_areas_are_pipelines_not_drawing_questions(okan_db):
         conn.rollback()
 
 
-def test_a_drawn_line_the_flow_network_lacks_is_asked_too(okan_db):
-    conn = okan_db.conn
+def test_a_drawn_line_the_flow_network_lacks_is_asked_too(ocant_db):
+    conn = ocant_db.conn
     try:
         conn.execute("delete from edge where rel = 'flows_to' and src = (select fuzer_id from entity_label where "
                      "label = '10-V-2001') and dst = (select fuzer_id from entity_label where label = '10-V-2002')")
         found = {(d["from"], d["to"]): d for d in flow_disagreements(conn, _area)}
         d = found[("10-V-2001", "10-V-2002")]
         assert d["kind"] == "drawn_only" and d["drawn_path"] == [["10-V-2002"]]
-        assert d["sheets"] == ["OKAN-10-PID-001"]
+        assert d["sheets"] == ["OCANT-10-PID-001"]
     finally:
         conn.rollback()
 
 
-def test_an_answer_drafts_the_fix_for_the_side_that_is_wrong(okan_db):
+def test_an_answer_drafts_the_fix_for_the_side_that_is_wrong(ocant_db):
     from fuzer import api
 
-    conn = okan_db.conn
+    conn = ocant_db.conn
     for label in ("10-FT-3001", "50-FT-3001"):
         _without_lines_into(conn, label)
     flows = [d for d in flow_disagreements(conn, _area) if d["to"] in ("10-FT-3001", "50-FT-3001")]

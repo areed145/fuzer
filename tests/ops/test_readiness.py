@@ -1,5 +1,5 @@
 """Ready to dispatch (P5.5, #680): a job's spares from its equipment's BOM, stock and purchase orders, and its crew
-from the work center its work orders name, and its permits to work, on Kestrel and Okan, read from the records and never from the equipment
+from the work center its work orders name, and its permits to work, on Kestrel and Ocant, read from the records and never from the equipment
 type."""
 
 from datetime import datetime, timedelta
@@ -520,8 +520,8 @@ def test_the_shift_handover_has_an_empty_bypass_section_with_no_register(kestrel
         conn.execute("rollback to savepoint no_register")
 
 
-def test_okan_spares_come_from_its_own_records(okan_db):
-    conn = okan_db.conn
+def test_ocant_spares_come_from_its_own_records(ocant_db):
+    conn = ocant_db.conn
     short = conn.execute(
         "select b.src from edge b join golden s on s.fuzer_id = b.dst and s.field = 'stock' "
         "where b.rel = 'uses_part' and (s.value #>> '{}')::numeric = 0 limit 1").fetchone()["src"]
@@ -541,11 +541,11 @@ def test_okan_spares_come_from_its_own_records(okan_db):
     assert ordered > 0
 
 
-def test_instrument_work_is_checked_against_the_instrument_crew_only(okan_db):
+def test_instrument_work_is_checked_against_the_instrument_crew_only(ocant_db):
     """#1365: a drifting level transmitter on a separator listed the mechanical crew's nine jobs as not ready."""
     from fuzer.core.exceptions import TYPES, ExceptionType, raise_exception
 
-    conn = okan_db.conn
+    conn = ocant_db.conn
     mech = next((r["src"] for r in conn.execute(
         "select distinct o.dst as src from edge o join edge d on d.src = o.src and d.rel = 'done_by' "
         "join entity_label l on l.fuzer_id = d.dst where o.rel = 'concerns' and l.label = 'MECH' limit 50")

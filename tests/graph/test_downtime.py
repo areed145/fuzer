@@ -6,12 +6,12 @@ import pytest
 from fuzer.core.pack import load_pack
 from fuzer.graph import queries
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 
 
 @pytest.fixture(scope="module")
-def conn(okan_db):
-    c = okan_db.conn
+def conn(ocant_db):
+    c = ocant_db.conn
     yield c
 
 
@@ -23,7 +23,7 @@ def test_downtime_links_wells_facility_and_causes(conn):
     well = queries.downtime(conn, fid(conn, "OK-J07-03"))
     assert well["events"] >= 1 and all(r["affects"] for r in well["recent"])
     compressor = queries.downtime(conn, fid(conn, "20-K-2200B"))
-    facility = queries.downtime(conn, fid(conn, "OKAN"))
+    facility = queries.downtime(conn, fid(conn, "OCANT"))
     assert facility["lost_oil_bbl"] > compressor["lost_oil_bbl"] > 0
 
 
@@ -69,7 +69,7 @@ def test_since_filter(conn):
 def test_daily_reports(conn):
     e = queries.entity(conn, fid(conn, "2024-03-14"), pack=PACK)
     assert e["kind"] == "production_day" and e["golden"]["oil_bbl"]["value"] > 0
-    assert any(x["rel"] == "reports_on" and x["other_label"] == "OKAN" for x in e["edges"])
+    assert any(x["rel"] == "reports_on" and x["other_label"] == "OCANT" for x in e["edges"])
 
 
 def test_api(conn):

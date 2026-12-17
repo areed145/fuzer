@@ -14,7 +14,7 @@ const STEPS = [
 ] as const;
 type Step = typeof STEPS[number]["key"];
 
-const journeyHref = (step: Step, evidence?: string) => href("/investigate/okan", { step, evidence });
+const journeyHref = (step: Step, evidence?: string) => href("/investigate/ocant", { step, evidence });
 const kindLabel = (kind: string) => kindWord(kind);
 
 export function InvestigationPage({ query }: { query: URLSearchParams }) {

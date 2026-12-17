@@ -11,9 +11,9 @@ That only works on a register that agrees with itself. So underneath, Fuzer pull
 from many systems, works out which records describe the same real thing, links
 them into one graph, and serves that graph to apps, AI agents and engineers.
 
-The current reference project is the Okan field demo. Asset-specific behavior is
-isolated in an **asset pack**. Okan is the main demo; Kestrel Ridge, a second facility (a gas plant), boots from
-its own seed bundle to show nothing is tied to Okan, and Harrier, a crude oil pipeline and terminal with no wells,
+The current reference project is the Ocant field demo. Asset-specific behavior is
+isolated in an **asset pack**. Ocant is the main demo; Kestrel Ridge, a second facility (a gas plant), boots from
+its own seed bundle to show nothing is tied to Ocant, and Harrier, a crude oil pipeline and terminal with no wells,
 shows nothing is tied to a plant (Gate C).
 
 ## Decisions
@@ -113,7 +113,7 @@ production separator on 2024-01-01".
 Everything asset-specific lives in a pack: the tag grammar (function codes, the
 area format, loop length, or a whole tag pattern), well names, phrase aliases, and
 matching thresholds and survivorship rules that seed the source catalog's rules
-(edited there afterwards). Okan's is `fakeplant/bundles/okan/pack.yaml`; Fuzer packages none of its own.
+(edited there afterwards). Ocant's is `fakeplant/bundles/ocant/pack.yaml`; Fuzer packages none of its own.
 
 A **seed bundle** (#376) holds what a fresh database needs to serve one facility:
 `bundle.yaml`, the pack and, optionally, its exports. `fuzer init --bundle <folder>`
@@ -122,7 +122,7 @@ first project initialised in a database is its first project (its register is in
 `public`). The API, MCP server, jobs and CLI resolve the pack from the database they
 are connected to when they use it, not when they start. `FUZER_PROJECT` still picks
 a project for one process. There is no default pack: a database that holds no
-project says so and asks for `fuzer init --bundle`, and Okan is a registered project
+project says so and asks for `fuzer init --bundle`, and Ocant is a registered project
 like any other.
 
 One database can hold several projects. Accounts, access, the project list and
@@ -138,7 +138,7 @@ grants roles per project). The browser sends the pick as the `X-Fuzer-Project`
 header (links it opens itself, such as a document, carry `fuzer_project=`); the
 server checks the grant on every request and runs it in that project's schema.
 Dagster starts each schedule and sensor run once per project, tagged
-`fuzer/project`. On Render, each deploy makes Okan the first project and adds every
+`fuzer/project`. On Render, each deploy makes Ocant the first project and adds every
 other bundle in `fakeplant/bundles` (Harrier, Kestrel) beside it, loaded and rebuilt, with
 its own agent worker. A project added beside the first takes its data folder, time-series
 provider, timezone, mappings and cache from its own config, so the deployment's
@@ -151,4 +151,4 @@ FUZER_DATA_DIR=fakeplant/bundles/kestrel/exports fuzer ingest && fuzer rebuild
 
 Kestrel Ridge's pack shows the grammar is the pack's: train areas `A1`/`B1`/`C1`
 and four-digit loops (`A1-PT-1001`, written `KRGP:A1.PT1001.PV` in PI), against
-Okan's two-digit areas (`20-PT-3003`).
+Ocant's two-digit areas (`20-PT-3003`).
