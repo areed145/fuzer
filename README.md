@@ -616,3 +616,9 @@ curl "localhost:8000/work/inbox?person=alice"
 | `src/fuzer/workflow/` | Work engine: BPMN subset, publish checks, processes on Postgres, agent worker |
 | `ui/` | React + TypeScript web UI (Vite) |
 | `fakeplant/` | Fake plants (separate package, not imported by Fuzer): exports, drawings, documents, answer keys |
+
+---
+
+Part of [Adam Reeder's projects](https://areed145.github.io/) · [CV](https://areed145.github.io/cv/)
+
+Licensed under the [MIT License](LICENSE).
