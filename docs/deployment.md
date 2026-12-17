@@ -45,10 +45,10 @@ Reference: [command line](cli.md), [database schema](schema.md).
 
 ## Render
 
-`render.yaml` configures the **existing Okan test deployment**, keeping the
+`render.yaml` configures the **existing Ocant test deployment**, keeping the
 `fuzer` web service and `fuzer-db` database names. Sync that Blueprint rather
 than creating a second service/database. The default `Dockerfile` builds the
-React UI and generates all synthetic Okan exports, drawings, documents and the
+React UI and generates all synthetic Ocant exports, drawings, documents and the
 process model **inside the image**. The data therefore survives container
 replacement; generating files only in a Render shell does not.
 
@@ -102,9 +102,9 @@ one.
 
 ### Initial load and upgrades
 
-Startup applies schema migrations, then loads Okan if the register is empty,
+Startup applies schema migrations, then loads Ocant if the register is empty,
 even when the API has already created its tables. A database marker and advisory
-lock make interrupted loads retryable and completed loads one-time. A built Okan
+lock make interrupted loads retryable and completed loads one-time. A built Ocant
 register keeps its settings and reviewer decisions, and every deploy brings it up
 to date: startup registers new built-in mappings, never over a person's edit,
 loads exports that changed in the image, and rebuilds if anything did. This runs
@@ -118,7 +118,7 @@ there is **no automatic reset**, on first boot or on subsequent redeploys.
 Zero-record ingestion is an error, not a successful bootstrap.
 
 For an existing dashboard-managed service, remove any custom Docker Command
-override so the image runs `python -m fuzer.cli.deploy --bundle /app/fakeplant/bundles/okan`, detach any persistent
+override so the image runs `python -m fuzer.cli.deploy --bundle /app/fakeplant/bundles/ocant`, detach any persistent
 disk (it forces downtime on every deploy), and set these environment values (or sync the Blueprint):
 
 | Variable | Value |
@@ -151,8 +151,8 @@ overrides: each deploy registers the `--bundle` facility as the database's first
 and its pack, exports folder and time-series provider come from the project (P1.6). A leftover
 `FUZER_DATA_DIR` still overrides the first project's folder, with a deprecation warning in the log. Deploy the merged
 revision from the branch Render actually tracks. Once it starts, `/health`
-should report `{"ok":true,"pack":"okan"}` and, after approved sign-in, `/stats` should have nonzero records
-and entities. The logs should show `OKAN sample loaded` on the first empty load,
+should report `{"ok":true,"pack":"ocant"}` and, after approved sign-in, `/stats` should have nonzero records
+and entities. The logs should show `OCANT sample loaded` on the first empty load,
 and on later starts `already initialized` followed by `Data refreshed` or `Data unchanged`. Jobs should show a live daemon. Source
 timestamps are historic demo data, so freshness warnings are not live plant
 outages. Do not use `fakeplant demo`, `fuzer reset` or `up --fresh` as a startup
@@ -176,7 +176,7 @@ or linked group; do not paste them into SQL, source YAML or committed `.env`
 files. Sources -> connections shows `resolves` and supports connection tests.
 Settings edits models, limits, schedules and secret references, not the Anthropic
 key itself. Local reference/configuration rows can be recreated on Render, but
-local `.env` values do not transfer with the database. Synthetic Okan needs no
+local `.env` values do not transfer with the database. Synthetic Ocant needs no
 PI or ADX credentials.
 
 Dagster starts the repository's default schedules and sensors, and the worker
@@ -246,7 +246,7 @@ the repository or chat.
   context can also send the two headers on every request (`extraHTTPHeaders`).
 - The first sign-in creates the account enabled with the `operator` and `ai_user` roles in the
   projects named by `FUZER_DEMO_PROJECTS` (comma-separated; default every project the
-  database holds, which on the demo deployment are Okan, Kestrel and Harrier).
+  database holds, which on the demo deployment are Ocant, Kestrel and Harrier).
   It cannot open other projects unless an owner grants them.
 - It can go anywhere and change no configuration. It opens every page, including
   Sources, Ontology, Jobs, Settings and Users, and those pages say "View only". It can
@@ -257,7 +257,7 @@ the repository or chat.
   roll back a mapping version, rematch and rebuild (`STEWARD_ACTIONS` in
   `api/security.py`), so the data steward's jobs can be shown end to end. The Users page
   shows it accounts without their sign-in emails. It holds `ai_user` too, so a
-  demonstration can ask Ops IQ (each question is a paid model call); an account made before
+  demonstration can ask IQ (each question is a paid model call); an account made before
   this gets it once on its next sign-in, and an owner can take it away on Users.
 - It can be any role. It holds every human workflow role, so My work shows every
   queue, until someone picks one under **Acting as** in the sidebar (an operator, the
@@ -320,7 +320,7 @@ are disabled; reference documentation is shipped separately.
 
 Repository changes, opening a PR and merging do not themselves verify a live Render
 deployment. Before sharing a deployed revision, verify fresh-session login and approval,
-owner administration, desktop/mobile Okan navigation, and rejected unauthorized writes.
+owner administration, desktop/mobile Ocant navigation, and rejected unauthorized writes.
 
 ### Deploying and rolling back at a shift-safe time
 
@@ -403,7 +403,7 @@ To restore from a logical export instead, create an empty Postgres 16 database a
 
 ### Rehearsal
 
-A local rehearsal on 13 Nov 2026 used Postgres 16 and the Okan register (117 tables in `public`, 286,126 rows):
+A local rehearsal on 13 Nov 2026 used Postgres 16 and the Ocant register (117 tables in `public`, 286,126 rows):
 
 1. Recorded a settings change as `user:ioc-lead`.
 2. Took a `pg_dump -Fd` backup (5.2 MB, under a second).
@@ -433,5 +433,5 @@ authenticate, list, read) says in plain words what failed and what to ask the si
 
 ## Performance
 
-Okan is the only supported synthetic project and test fixture. Use
+Ocant is the only supported synthetic project and test fixture. Use
 `uv run fuzer bench` to measure the current build on your environment.

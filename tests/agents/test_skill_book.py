@@ -1,4 +1,4 @@
-"""The skills page (Ops IQ, Skills): every skill with its live version, a draft waiting and where it fell short; one
+"""The skills page (IQ, Skills): every skill with its live version, a draft waiting and where it fell short; one
 skill with its playbook and eval questions; a version against the live playbook. Reading calls no model."""
 
 import pytest
@@ -10,8 +10,8 @@ SKILL = "maintenance-integrity/compression"
 
 
 @pytest.fixture(scope="module")
-def conn(okan_db):
-    return okan_db.conn
+def conn(ocant_db):
+    return ocant_db.conn
 
 
 @pytest.fixture(autouse=True)

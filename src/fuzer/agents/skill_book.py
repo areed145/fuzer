@@ -1,4 +1,4 @@
-"""The skills page (Ops IQ, Skills): every skill the agents load, read and changed by the engineers who own them.
+"""The skills page (IQ, Skills): every skill the agents load, read and changed by the engineers who own them.
 
 A skill is a playbook (SKILL.md) an agent follows, versioned as data (skill_versions). This module is what the page
 reads: one row per skill with the version the agents load, a draft waiting for its owner and where it fell short since

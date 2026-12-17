@@ -29,7 +29,7 @@ export function ProjectPicker({ session }: { session: AuthSession | null }) {
   </label>;
 }
 
-/** A project's id ("okan") read as a name ("Okan"). */
+/** A project's id ("ocant") read as a name ("Ocant"). */
 const projectName = (id: string) => id.charAt(0).toUpperCase() + id.slice(1);
 
 /** Initials for the account badge: "Adam Reeder" → "AR". */

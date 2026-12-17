@@ -10,11 +10,11 @@ from fuzer.ops import fleet
 
 
 @pytest.fixture
-def ridge(okan_db):
-    """A second field beside Okan, in its own schema, with nothing loaded yet."""
+def ridge(ocant_db):
+    """A second field beside Ocant, in its own schema, with nothing loaded yet."""
     with db.connect() as conn:
         db.create_project_schema(conn, "proj_ridge")
-        projects.save(conn, "ridge", {"schema": "proj_ridge", "pack": "okan"}, "test")
+        projects.save(conn, "ridge", {"schema": "proj_ridge", "pack": "ocant"}, "test")
         conn.commit()
     yield "ridge"
     with db.connect() as conn:
@@ -32,7 +32,7 @@ def _person(conn, roles=("reader",)):
     return access.principal(conn, who.id)
 
 
-def test_a_fleet_view_reads_only_granted_projects_and_names_the_rest(okan_db, ridge):
+def test_a_fleet_view_reads_only_granted_projects_and_names_the_rest(ocant_db, ridge):
     with db.connect() as conn:
         access.seed(conn)
         conn.commit()
@@ -42,8 +42,8 @@ def test_a_fleet_view_reads_only_granted_projects_and_names_the_rest(okan_db, ri
     assert allowed == [first]
     out = fleet.scorecards(allowed)
     assert [p["project"] for p in out["projects"]] == [first] and out["left_out"] == [ridge]  # named, never read
-    okan = out["projects"][0]["scorecard"]
-    assert okan["now"]["through"] == "2025-12-30" and len(okan["kpis"]) == len(out["kpis"]) == 7
+    ocant = out["projects"][0]["scorecard"]
+    assert ocant["now"]["through"] == "2025-12-30" and len(ocant["kpis"]) == len(out["kpis"]) == 7
 
     # once granted, the second field reads in its own register: nothing loaded there, so every KPI is unknown
     with db.connect() as conn:

@@ -1,5 +1,5 @@
 """P3.1e (#351): a flare above its own baseline is raised for the HSE specialist with the downtime, log entries and
-detections around it, or with its cause unknown; on Okan, the gas plant curtailments of February and March 2025 and
+detections around it, or with its cause unknown; on Ocant, the gas plant curtailments of February and March 2025 and
 one unexplained day in November 2025."""
 
 import json
@@ -10,7 +10,7 @@ from fuzer.analysis import flare
 from fuzer.core import detectors
 from fuzer.core.pack import load_pack
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 
 
 @pytest.mark.unit
@@ -22,8 +22,8 @@ def test_an_episode_is_a_run_above_the_baseline():
 
 
 @pytest.fixture(scope="module")
-def conn(okan_db):
-    return okan_db.conn
+def conn(ocant_db):
+    return ocant_db.conn
 
 
 def test_a_flare_event_is_raised_with_its_records_or_unknown(conn):

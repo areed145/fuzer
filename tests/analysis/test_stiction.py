@@ -1,5 +1,5 @@
 """Valve stiction (#357): a cycling loop's output and value tell a sticking valve from tuning or a disturbance by
-their cross-correlation (Horch 1999). On Okan the test separator's sticky level valve is found while it sticks, the
+their cross-correlation (Horch 1999). On Ocant the test separator's sticky level valve is found while it sticks, the
 healthy loops are not, and a suspected valve is handed to Maintenance & Integrity for the technician to confirm."""
 
 import numpy as np
@@ -28,8 +28,8 @@ def test_a_sticking_valve_reads_odd_and_a_tuning_cycle_reads_even():
     assert st.indicator([1.0] * 20, [2.0] * 20, 12)["verdict"] == "inconclusive"  # too short and flat to say
 
 
-def test_the_sticky_level_valve_is_found_and_the_healthy_loops_are_not(okan_db):
-    conn = okan_db.conn
+def test_the_sticky_level_valve_is_found_and_the_healthy_loops_are_not(ocant_db):
+    conn = ocant_db.conn
     feb = st.stiction(conn, days=3, until="2025-02-14T00:00")
     top = feb["loops"][0]
     assert feb["summary"]["suspected"] == ["10-LIC-2003"] and top["valve"] == "10-LV-2003" and feb["synthetic"]
@@ -43,11 +43,11 @@ def test_the_sticky_level_valve_is_found_and_the_healthy_loops_are_not(okan_db):
     assert manual["verdict"] == "not_tested" and manual["auto_pct"] == 0  # in manual, the controller isn't moving it
 
 
-def test_a_suspected_valve_is_handed_to_maintenance_and_plotted(okan_db):
+def test_a_suspected_valve_is_handed_to_maintenance_and_plotted(ocant_db):
     from fuzer.agents.capabilities import operations
     from fuzer.plots import general
 
-    conn = okan_db.conn
+    conn = ocant_db.conn
     got = operations.valve_stiction(days=3, until="2025-02-14T00:00")
     lic = got["loops"][0]
     assert lic["route"]["agent"] == "maintenance-integrity" and lic["route"]["label"] == "Maintenance & Integrity"

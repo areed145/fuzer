@@ -9,17 +9,17 @@ from fuzer.core.pack import load_pack
 from fuzer.graph import queries
 from fuzer.sources import timeseries
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 
 
 @pytest.fixture(scope="module")
-def conn(okan_db):
-    c = okan_db.conn
+def conn(ocant_db):
+    c = ocant_db.conn
     yield c
 
 
-def test_synthetic_values_are_deterministic_and_show_upsets(okan_data):
-    p = timeseries.SyntheticProvider(okan_data)
+def test_synthetic_values_are_deterministic_and_show_upsets(ocant_data):
+    p = timeseries.SyntheticProvider(ocant_data)
     start, end = datetime(2024, 1, 20), datetime(2024, 3, 9)
     point = "OK_GGCP:20-VT-2200B.PV"
     a = p.values(point, "mm/s", start, end, 30, [])
@@ -90,7 +90,7 @@ def test_window_with_nothing_to_centre_on_follows_the_data_not_the_clock(conn):
     assert values._latest(conn, live, 24)[:10] == date.today().isoformat()
 
 
-def test_no_trend_value_is_later_than_now(conn, okan_data, monkeypatch):
+def test_no_trend_value_is_later_than_now(conn, ocant_data, monkeypatch):
     """#1350: a trend asked for hours past now (a case's window, "Later", the loaded data's last day) ends at now on the
     plant's clock. The provider itself is not capped: detectors read it in data time, which a replay or a rolled-forward
     scenario puts past the wall clock."""
@@ -99,7 +99,7 @@ def test_no_trend_value_is_later_than_now(conn, okan_data, monkeypatch):
     from fuzer.core import clock
 
     monkeypatch.setattr(clock, "name", lambda: "America/Chicago")  # hours behind UTC: now is the plant's wall clock
-    p = timeseries.SyntheticProvider(okan_data)
+    p = timeseries.SyntheticProvider(ocant_data)
     now = clock.now()
     inc = next(i for i in queries.incidents(conn, queries.resolve_ref(conn, PACK, "20-K-2200B"))["items"])
     out = values.around(conn, inc["id"], at=(now + timedelta(hours=3)).isoformat(timespec="minutes"),

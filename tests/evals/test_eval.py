@@ -8,13 +8,13 @@ import pytest
 from fuzer.core.pack import load_pack
 from fuzer.evals import evaluate
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 
 
 @pytest.fixture(scope="module")
-def scores(okan_db):
-    c = okan_db.conn
-    data = okan_db.data
+def scores(ocant_db):
+    c = ocant_db.conn
+    data = ocant_db.data
     return evaluate.run(c, PACK, data / "answer_keys")
 
 
@@ -64,12 +64,12 @@ def test_matches_scoring():
     assert m["precision"] == 0.5 and m["recall"] == round(1 / 3, 3)
 
 
-def test_assistant_keys_name_the_wet_line_and_accept_synonyms(okan_db):
-    keys = json.loads((okan_db.data / "answer_keys" / "assistant.json").read_text())
+def test_assistant_keys_name_the_wet_line_and_accept_synonyms(ocant_db):
+    keys = json.loads((ocant_db.data / "answer_keys" / "assistant.json").read_text())
     walls = next(k for k in keys if "wall thickness" in k["question"])
     line = walls["must_mention"][2][0]
     assert line.startswith("OK-PL-") and "{wet_line}" not in json.dumps(keys) and "{j1202_choke}" not in json.dumps(keys)
-    readings = (okan_db.data / "inspection_readings.csv").read_text()
+    readings = (ocant_db.data / "inspection_readings.csv").read_text()
     assert f"TM-{line}-01-202511" in readings  # the follow-up survey is on that line
     bad_actors = next(k for k in keys if k["domain"] == "reliability")
     answer = {"answer": "20-K-2200B fails every 41 days (mean time between failures).", "tools": [], "specialists": [],

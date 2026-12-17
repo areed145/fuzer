@@ -1,4 +1,4 @@
-"""Equipment performance (#105 B) on the Okan stories: the after-cooler fouling each summer, the 3rd
+"""Equipment performance (#105 B) on the Ocant stories: the after-cooler fouling each summer, the 3rd
 stage it heats losing efficiency, the bearing wear on 20-K-2200B; peers across the compressor class."""
 
 
@@ -11,17 +11,17 @@ from fuzer.core.pack import load_pack
 from fuzer.graph import queries
 from fuzer.plots import maintenance
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 
 
 @pytest.fixture(scope="module")
-def conn(okan_db):
-    c = okan_db.conn
+def conn(ocant_db):
+    c = ocant_db.conn
     yield c
 
 
 @pytest.fixture
-def okan_pack(monkeypatch):
+def ocant_pack(monkeypatch):
     monkeypatch.setattr(mcp_server, "PACK", PACK)
 
 
@@ -49,7 +49,7 @@ def test_compressor_efficiency_follows_the_stories(conn):
         equipment.compressor_performance(conn, fid(conn, "20-K-2100A"), 60, "2024-08-15T00:00")
 
 
-def test_peers_and_tools(conn, okan_pack):
+def test_peers_and_tools(conn, ocant_pack):
     p = equipment.peers(conn, fid(conn, "20-K-2200B"))
     assert len(p["units"]) >= 9 and p["flag"] in ("outliers", "class_wide_failures", None)
     assert p["units"][0]["failures_per_year"] >= p["class_median_failures_per_year"]

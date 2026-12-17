@@ -1,4 +1,4 @@
-"""Okan's production accounting and cost ledger: the books the operational figures are reconciled against (#372).
+"""Ocant's production accounting and cost ledger: the books the operational figures are reconciled against (#372).
 
 Production accounting closes each month on the custody meters, so its volumes sit a little under the sum of the
 daily allocated figures (shrinkage and meter factors). Two stories:
@@ -17,10 +17,10 @@ from collections import defaultdict
 Row = dict[str, str]
 
 ELEMENTS = [  # cost element, cost centre, monthly USD around
-    ("Maintenance", "OKAN-OPS-MNT", 1_450_000),
-    ("Chemicals", "OKAN-OPS-CHM", 380_000),
-    ("Personnel", "OKAN-OPS-PER", 2_100_000),
-    ("Well services", "OKAN-OPS-WEL", 520_000),
+    ("Maintenance", "OCANT-OPS-MNT", 1_450_000),
+    ("Chemicals", "OCANT-OPS-CHM", 380_000),
+    ("Personnel", "OCANT-OPS-PER", 2_100_000),
+    ("Well services", "OCANT-OPS-WEL", 520_000),
 ]
 LOGISTICS_NGN = 410_000_000  # a month's marine logistics, billed in NGN
 SHRINK = {"oil": 0.004, "gas": 0.006}  # accounting under the daily sum, in a normal month
@@ -62,8 +62,8 @@ def ledger(daily: list[dict], field: str, seed: int) -> dict[str, list[Row]]:
                           "period_end": _end(m, days), "facility": field, "cost_element": element,
                           "cost_centre": centre, "amount": f"{around * rng.uniform(0.85, 1.15):.2f}",
                           "currency": "USD"})
-        costs.append({"entry_id": f"GL-{m}-OKAN-OPS-LOG", "period": m, "period_start": f"{m}-01",
+        costs.append({"entry_id": f"GL-{m}-OCANT-OPS-LOG", "period": m, "period_start": f"{m}-01",
                       "period_end": _end(m, days), "facility": field, "cost_element": "Logistics",
-                      "cost_centre": "OKAN-OPS-LOG", "amount": f"{LOGISTICS_NGN * rng.uniform(0.9, 1.1):.2f}",
+                      "cost_centre": "OCANT-OPS-LOG", "amount": f"{LOGISTICS_NGN * rng.uniform(0.9, 1.1):.2f}",
                       "currency": "NGN"})
     return {"acct_volumes": volumes, "acct_cost_ledger": costs}

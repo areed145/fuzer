@@ -7,14 +7,14 @@ from pathlib import Path
 
 import pytest
 
-from fakeplant import okan
+from fakeplant import ocant
 from fuzer.core import db
 from fuzer.core.model import Candidate
 from fuzer.core.pack import load_pack
 from fuzer.ops import pipeline
 from fuzer.sources import extract, ingest, mappings
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 
 INSTRUMENT_INDEX = """\
 # An instrument index from the engineering contractor: service and range per instrument tag.
@@ -78,7 +78,7 @@ def test_new_source_from_a_mapping_file_only(extra_mapping, fmt):
     os.environ.pop("FUZER_DATABASE_URL", None)
     os.environ.setdefault("FUZER_PGDATA", tempfile.mkdtemp(prefix="fzpg"))
     data = Path(tempfile.mkdtemp(prefix="fzdata"))
-    okan.generate(data)
+    ocant.generate(data)
     write_index(data, fmt)
 
     assert "instrument_index" in ingest.tables()
@@ -113,8 +113,8 @@ def test_every_built_in_table_has_a_mapping():
     assert mappings.tables()["sap_bom"].key == ("equnr", "matnr")
 
 
-def test_okan_reference_catalogs_match_pack_defaults():
-    pack = load_pack("okan")
+def test_ocant_reference_catalogs_match_pack_defaults():
+    pack = load_pack("ocant")
     assert pack.maintenance_codes["damage"]["D03"] == "FTS"
     assert pack.downtime_reasons["LIFT-GAS"] == {"name": "Lift gas shortfall", "category": "equipment"}
 
@@ -134,7 +134,7 @@ def test_reference_shape_rows_are_code_lists_not_entities():
 
 
 def test_hooks_use_references_with_pack_defaults():
-    pack = load_pack("okan")
+    pack = load_pack("ocant")
     pack.reference_data = {
         "damage": {"D03": {"standard_code": "VIB", "name": "Loaded name"}},
         "downtime_reasons": {"WEATHER": {"name": "Loaded weather", "category": "planned"}},
@@ -156,12 +156,12 @@ def test_hooks_use_references_with_pack_defaults():
 
     fallback_downtime = Candidate("ec", "downtime", "2", "downtime", "2")
     extract.downtime(fallback_downtime, {"start": "2024-01-01T00:00", "end": "2024-01-01T01:00",
-                                         "reason_code": "WEATHER"}, load_pack("okan"))
+                                         "reason_code": "WEATHER"}, load_pack("ocant"))
     assert fallback_downtime.fields["reason"] == "Weather"
     assert fallback_downtime.fields["reason_category"] == "external"
 
     fallback = Candidate("sap", "notification", "2", "notification", "2")
-    extract.iso_code(fallback, {"damage_code": "D03"}, load_pack("okan"), column="damage_code", catalog="damage",
+    extract.iso_code(fallback, {"damage_code": "D03"}, load_pack("ocant"), column="damage_code", catalog="damage",
                      field="failure_mode")
     assert fallback.fields["failure_mode"] == "FTS"
 
@@ -185,7 +185,7 @@ def test_bad_mappings_fail_clearly(raw, message):
 def test_when_and_unless_test_values():
     from fuzer.core.pack import load_pack
 
-    pack = load_pack("okan")
+    pack = load_pack("ocant")
     m = mappings.Mapping({"source": "ec", "record_type": "edge", "shape": "network", "links": [
         {"rel": "flows_to", "unless": {"service": "lift_gas"}, "from": {"kind": "well", "from": "a"},
          "to": {"kind": "well", "from": "b"}},

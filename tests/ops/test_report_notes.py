@@ -19,8 +19,8 @@ def _id(conn, label):
     return conn.execute("select fuzer_id from entity_label where label = %s", (label,)).fetchone()["fuzer_id"]
 
 
-def test_a_note_shows_on_its_own_period_and_the_longer_ones_that_hold_it(okan_db):
-    conn = okan_db.conn
+def test_a_note_shows_on_its_own_period_and_the_longer_ones_that_hold_it(ocant_db):
+    conn = ocant_db.conn
     from fuzer.core.pack import current_pack
 
     pack = current_pack()
@@ -36,8 +36,8 @@ def test_a_note_shows_on_its_own_period_and_the_longer_ones_that_hold_it(okan_db
     assert rn.for_period(conn, pack, "notes-periods", "fz-elsewhere", "7d", DAY) == []
 
 
-def test_only_the_author_changes_a_note_and_a_removed_one_is_kept(okan_db):
-    conn = okan_db.conn
+def test_only_the_author_changes_a_note_and_a_removed_one_is_kept(ocant_db):
+    conn = ocant_db.conn
     n = rn.add(conn, "notes-authors", None, "7d", DAY, "First go.", "user:ana")
     with pytest.raises(rn.NotYours):
         rn.edit(conn, "notes-authors", n["id"], "Not mine.", "user:ben")
@@ -51,13 +51,13 @@ def test_only_the_author_changes_a_note_and_a_removed_one_is_kept(okan_db):
         rn.add(conn, "notes-authors", None, "2w", DAY, "Bad window.", "user:ana")
 
 
-def test_live_values_are_the_measure_for_the_scope_and_period(okan_db):
+def test_live_values_are_the_measure_for_the_scope_and_period(ocant_db):
     from fuzer.core import metrics
     from fuzer.core.pack import current_pack
 
-    conn = okan_db.conn
+    conn = ocant_db.conn
     pack = current_pack()
-    area = _id(conn, "OKAN-20")
+    area = _id(conn, "OCANT-20")
     body = "Urgent overdue {maintenance.urgent_overdue}, at the field {maintenance.urgent_overdue@facility}, " \
            "unknown {no.such_measure}, nowhere {maintenance.urgent_overdue@pump}."
     v = rn.values(conn, pack, body, area, "7d", DAY)
@@ -70,7 +70,7 @@ def test_live_values_are_the_measure_for_the_scope_and_period(okan_db):
     assert v["{maintenance.urgent_overdue@pump}"]["error"] == "the scope sits in no pump"
 
 
-def test_the_routes_bind_the_author_and_refuse_someone_elses_note(okan_db, monkeypatch):
+def test_the_routes_bind_the_author_and_refuse_someone_elses_note(ocant_db, monkeypatch):
     app = FastAPI()
     app.include_router(commentary.router)
     client = TestClient(app)
@@ -79,7 +79,7 @@ def test_the_routes_bind_the_author_and_refuse_someone_elses_note(okan_db, monke
     nid = r.json()["id"]
     assert client.post("/reports/no-such-report/notes", json={"body": "x", "window": "7d"}).status_code == 404
     assert client.post("/reports/work/notes", json={"body": "x", "window": "2w"}).status_code == 422
-    okan_db.conn.execute("update report_note set by_user = 'user:someone-else' where id = %s", (nid,))
-    okan_db.conn.commit()
+    ocant_db.conn.execute("update report_note set by_user = 'user:someone-else' where id = %s", (nid,))
+    ocant_db.conn.commit()
     assert client.patch(f"/reports/work/notes/{nid}", json={"body": "mine now"}).status_code == 403
     assert client.delete(f"/reports/work/notes/{nid}").status_code == 403

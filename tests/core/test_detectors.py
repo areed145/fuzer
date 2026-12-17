@@ -60,8 +60,8 @@ def test_adding_a_detector_is_one_registered_function():
 
 
 @pytest.mark.integration
-def test_a_detector_missing_its_inputs_reports_not_applicable_and_the_run_is_kept(okan_db):
-    conn, pack, called = okan_db.conn, load_pack("okan"), []
+def test_a_detector_missing_its_inputs_reports_not_applicable_and_the_run_is_kept(ocant_db):
+    conn, pack, called = ocant_db.conn, load_pack("ocant"), []
 
     @detectors.register("seal_pots", title="A seal pot losing level", kind=detectors.RULE, cadence="daily",
                         raises=("machine_health",), found=lambda out: len(out["raised"]),
@@ -79,11 +79,11 @@ def test_a_detector_missing_its_inputs_reports_not_applicable_and_the_run_is_kep
         assert row["last_run"]["status"] == "not_applicable" and row["last_run"]["note"] == out["note"]
 
         detectors.get("seal_pots").needs.pop("a seal pot level")  # the input arrives
-        assert detectors.run(conn, pack, "seal_pots") == {"raised": ["P-101"]} and called == ["okan"]
+        assert detectors.run(conn, pack, "seal_pots") == {"raised": ["P-101"]} and called == ["ocant"]
         last = detectors.last_runs(conn)["seal_pots"]
         assert last["status"] == "ran" and last["found"] == 1
 
-        here = {d["name"]: d for d in detectors.listing(conn, pack)}  # Okan has what its own detectors need
+        here = {d["name"]: d for d in detectors.listing(conn, pack)}  # Ocant has what its own detectors need
         assert all(here[n]["applicable"] for n in ("excursions", "stops", "compressor_trips", "machine_health")), here
     finally:
         detectors.unregister("seal_pots")
@@ -98,8 +98,8 @@ def test_a_parameter_read_per_class_is_one_of_the_detectors_params():
 
 
 @pytest.mark.integration
-def test_a_detector_is_switched_and_tuned_per_class_on_one_asset_with_who_and_why(okan_db):
-    conn, pack, p = okan_db.conn, load_pack("okan"), settings.project()
+def test_a_detector_is_switched_and_tuned_per_class_on_one_asset_with_who_and_why(ocant_db):
+    conn, pack, p = ocant_db.conn, load_pack("ocant"), settings.project()
     classes = {c["code"]: c for c in detectors.asset_classes(conn)}
     assert {"CO", "PU"} <= set(classes) and classes["CO"]["units"] > 0, classes
     co = next(u for u, c in detectors.classes_of(conn, [r["src"] for r in conn.execute(

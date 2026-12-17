@@ -1,4 +1,4 @@
-"""Messy maintenance text on Okan (#890): the record checks find the duplicate and misfiled notifications and the
+"""Messy maintenance text on Ocant (#890): the record checks find the duplicate and misfiled notifications and the
 orders closed without saying what was done, against the generator's answer key."""
 
 import json
@@ -10,13 +10,13 @@ from fuzer.analysis import record_quality
 
 
 @pytest.fixture(scope="module")
-def truth(okan_db):
-    return json.loads((okan_db.data / "answer_keys" / "records_text.json").read_text())
+def truth(ocant_db):
+    return json.loads((ocant_db.data / "answer_keys" / "records_text.json").read_text())
 
 
 @pytest.fixture(scope="module")
-def found(okan_db):
-    return record_quality.check(okan_db.conn)
+def found(ocant_db):
+    return record_quality.check(ocant_db.conn)
 
 
 def test_every_duplicate_is_found_against_the_one_it_repeats_and_nothing_else(truth, found):
@@ -30,7 +30,7 @@ def test_every_misfiled_notification_is_found_and_names_where_it_belongs(truth, 
     got = {m["notification"]: m for m in found["misfiled"]}
     assert set(got) == {m["qmnum"] for m in truth["misfiled"]}
     for m in truth["misfiled"]:
-        real = m["true_floc"].split("-", 1)[1]  # OKAN-20-K2300B -> 20-K2300B
+        real = m["true_floc"].split("-", 1)[1]  # OCANT-20-K2300B -> 20-K2300B
         assert got[m["qmnum"]]["kind"] == m["kind"]
         assert any(t.replace("-", "") == real.replace("-", "") for t in got[m["qmnum"]]["text_names"]), m
 

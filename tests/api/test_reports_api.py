@@ -9,7 +9,7 @@ from fuzer.core import reports
 pytestmark = pytest.mark.sequence
 
 
-def test_every_panel_of_every_report_answers_on_okan(okan_db):
+def test_every_panel_of_every_report_answers_on_ocant(ocant_db):
     from fuzer import api
 
     with TestClient(api.app) as client:
@@ -35,7 +35,7 @@ def test_every_panel_of_every_report_answers_on_okan(okan_db):
                     assert "whole register" in (body["note"] or "").lower(), p["id"]
 
 
-def test_the_work_report_reads_the_registered_numbers_and_the_work_list(okan_db):
+def test_the_work_report_reads_the_registered_numbers_and_the_work_list(ocant_db):
     from fuzer import api
 
     with TestClient(api.app) as client:
@@ -50,7 +50,7 @@ def test_the_work_report_reads_the_registered_numbers_and_the_work_list(okan_db)
         assert [r["uid"] for r in cases["cases"]] == [r["uid"] for r in listed["rows"][:8]]
 
 
-def test_a_report_link_that_cant_be_read_is_refused(okan_db):
+def test_a_report_link_that_cant_be_read_is_refused(ocant_db):
     from fuzer import api
 
     with TestClient(api.app) as client:
@@ -60,13 +60,13 @@ def test_a_report_link_that_cant_be_read_is_refused(okan_db):
         assert client.get("/reports/work/panels/no-such").status_code == 400
 
 
-def test_daily_operations_ends_on_the_last_production_day_and_draws_its_daily_report(okan_db):
+def test_daily_operations_ends_on_the_last_production_day_and_draws_its_daily_report(ocant_db):
     from fuzer import api
     from fuzer.core import metrics
 
     with TestClient(api.app) as client:
         view = client.get("/reports/operations").json()
-        day = metrics.cutoff_day(okan_db.conn, "production_day").isoformat()
+        day = metrics.cutoff_day(ocant_db.conn, "production_day").isoformat()
         assert view["window"]["at"] == day and view["window"]["asked"] and view["window"]["key"] == "1d"
         oil = client.get("/reports/operations/panels/oil").json()
         assert oil["window"]["at"] == day and str(oil["as_of"])[:10] == day
@@ -85,7 +85,7 @@ def test_daily_operations_ends_on_the_last_production_day_and_draws_its_daily_re
         assert named["window"]["at"] == "2025-12-01"
 
 
-def test_a_table_of_several_measures_has_a_column_for_each(okan_db):
+def test_a_table_of_several_measures_has_a_column_for_each(ocant_db):
     from fuzer import api
 
     with TestClient(api.app) as client:
@@ -96,14 +96,14 @@ def test_a_table_of_several_measures_has_a_column_for_each(okan_db):
         assert not t["scoped"] and "whole register" in t["note"].lower()
 
 
-def test_a_report_scopes_to_places_with_something_in_them_and_the_daily_report_lists_overdue_on_a_phone(okan_db):
-    """Tour G (G18): Daily operations offered EGP and ESCRAVOS as scopes beside OKAN, the gas plant and terminal the
-    allocation network sells to, with nothing of Okan's in them; and a phone never had its Overdue panel."""
+def test_a_report_scopes_to_places_with_something_in_them_and_the_daily_report_lists_overdue_on_a_phone(ocant_db):
+    """Tour G (G18): Daily operations offered EGP and ESCRAVOS as scopes beside OCANT, the gas plant and terminal the
+    allocation network sells to, with nothing of Ocant's in them; and a phone never had its Overdue panel."""
     from fuzer import api
 
     with TestClient(api.app) as client:
         view = client.get("/reports/operations").json()
         labels = [s["label"] for s in view["scopes"] if s["kind"] == "facility"]
-        assert labels == ["OKAN"], labels
+        assert labels == ["OCANT"], labels
         overdue = next(p for p in reports.panels(view["definition"]) if p["id"] == "overdue")
         assert overdue.get("phone", True) is not False

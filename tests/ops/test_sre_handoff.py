@@ -1,4 +1,4 @@
-"""The SRE hand-off (#96c) and the work board (#99) on the upsets of Okan's 5 November 2024 scan: each test
+"""The SRE hand-off (#96c) and the work board (#99) on the upsets of Ocant's 5 November 2024 scan: each test
 sets up what it needs through fixtures, so it passes on its own and in any order (#137)."""
 
 import pytest
@@ -7,16 +7,16 @@ from fuzer.agents import mcp_server
 from fuzer.core.pack import load_pack
 from fuzer.ops import pipeline, sre
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 
 
 @pytest.fixture(scope="module")
-def conn(okan_db):
+def conn(ocant_db):
     """Scanned from midnight to 18:00 on 5 November 2024 (train C's trip), and rebuilt so the trip's
     downtime lands on the detected upset's incident."""
     from fuzer.workflow import engine
 
-    c = okan_db.conn
+    c = ocant_db.conn
     engine.load_defaults(c)
     sre.scan(c, PACK, "2024-11-05T00:00", "2024-11-05T18:00")
     pipeline.rebuild(c, PACK)

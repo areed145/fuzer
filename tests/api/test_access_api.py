@@ -31,7 +31,7 @@ def assertion(claims=None, *, key=KEY, **overrides) -> str:
 
 
 @pytest.fixture
-def runtime(okan_db, monkeypatch):
+def runtime(ocant_db, monkeypatch):
     monkeypatch.setenv("FUZER_AUTH_MODE", "cloudflare")
     monkeypatch.setenv("FUZER_PUBLIC_URL", "https://testserver")
     monkeypatch.setenv("FUZER_CF_ACCESS_TEAM", TEAM)
@@ -214,7 +214,7 @@ def test_reader_cannot_mutate_spend_or_configure(runtime):
     assert runtime.get("/demo/config").json() == {"enabled": True}
     assert runtime.get("/assistant/agents").status_code == 200
     assert runtime.get("/demo/investigation").status_code == 200
-    assert runtime.get("/demo/okan/investigation").status_code == 200  # the earlier URL, naming the project's pack
+    assert runtime.get("/demo/ocant/investigation").status_code == 200  # the earlier URL, naming the project's pack
     assert runtime.get("/ontology/declared").status_code == 200
     assert len(runtime.get("/assistant/agents").json()["agents"]) == 9  # the roster is readable, asking is not
     # where work goes is readable, and explaining an intake writes nothing (#509)
@@ -531,7 +531,7 @@ def second_project(runtime):
 
     with db.connect() as conn:
         db.create_project_schema(conn, "proj_ridge")
-        projects.save(conn, "ridge", {"schema": "proj_ridge", "pack": "okan"}, "test")
+        projects.save(conn, "ridge", {"schema": "proj_ridge", "pack": "ocant"}, "test")
     yield "ridge"
     with db.connect() as conn:
         conn.execute("delete from project where name = 'ridge'")
@@ -725,8 +725,8 @@ def test_audit_record_is_owner_only_and_per_project(runtime, second_project):
 
 
 def _area_and_two_subjects(conn):
-    """An area of the register, something inside it, and something outside it. Okan nests one area inside another
-    (OKAN-25 is part of OKAN-20), and fuzer ids differ from run to run, so "part of another area" is not enough:
+    """An area of the register, something inside it, and something outside it. Ocant nests one area inside another
+    (OCANT-25 is part of OCANT-20), and fuzer ids differ from run to run, so "part of another area" is not enough:
     the outside subject must not reach the area by any containment path."""
     inside = conn.execute(
         "select e.src, e.dst from edge e join entity t on t.fuzer_id = e.dst where t.kind = 'area' "
@@ -757,7 +757,7 @@ def test_area_grants_narrow_what_a_person_acts_on_never_what_they_read(runtime):
         return client.post(f"/work/items/{item['id']}/comment", json={"by": "system", "text": "On it"}).status_code
 
     assert comment(there) == 200  # no area grants: the whole project, as before
-    r = client.put(f"/auth/accounts/{person.id}/projects/okan/areas", json={"areas": [area]})
+    r = client.put(f"/auth/accounts/{person.id}/projects/ocant/areas", json={"areas": [area]})
     assert r.status_code == 403  # only an owner grants access
     owner, owner_token = signed_in(client, owner=True, roles=(), subject=str(uuid.UUID(int=32)))
     with db.connect() as conn:
@@ -925,7 +925,7 @@ def test_demo_account_operates_asks_and_audits_as_demo_but_cannot_configure(runt
     me = demo_signed_in(runtime)
     assert me["actor"] == "user:demo"
     assert me["display_name"] == "Demo account" and not me["owner"]
-    # It operates and asks Ops IQ, so a demonstration shows the whole product.
+    # It operates and asks IQ, so a demonstration shows the whole product.
     assert me["roles"] == ["ai_user", "operator"] and me["permissions"] == ["ai", "operate", "read"]
     assert runtime.get("/stats").status_code == 200
     result = runtime.post("/board/pins", json={"key": "demo-test", "rank": 2, "reason": "Demo", "by": "system"})
@@ -1011,7 +1011,7 @@ def test_demo_account_does_a_data_stewards_fixes_but_not_configuration(runtime, 
     assert not security.steward_action("/sources/connections/{cid}", "PATCH")
     monkeypatch.setenv("FUZER_CF_DEMO_CLIENT_ID", DEMO_CLIENT)
     demo_signed_in(runtime)
-    refused = runtime.patch("/sources/systems/okan_dcs", json={"description": "demo tries"})
+    refused = runtime.patch("/sources/systems/ocant_dcs", json={"description": "demo tries"})
     assert refused.status_code == 403 and "can't change it" in refused.json()["detail"]
     passed = runtime.post("/sources/datasets/not_a_dataset/profile")  # past the access check, to the route itself
     assert passed.status_code != 403, passed.text
@@ -1028,7 +1028,7 @@ def test_demo_account_never_owns_or_configures_and_an_owner_or_the_deployment_ca
         assert not demo.owner and not demo.allows("configure") and demo.allows("operate")
     assert runtime.get("/settings").status_code == 200  # read only
     assert runtime.get("/auth/audit/coverage").status_code == 200  # reads the Users page it is shown
-    assert runtime.put("/auth/projects/okan/document-groups", json={"restricted": {}}).status_code == 403
+    assert runtime.put("/auth/projects/ocant/document-groups", json={"restricted": {}}).status_code == 403
     assert runtime.put("/settings/agents.model", json={"value": "changed", "reason": "demo tries"}).status_code == 403
     signed_in(runtime, owner=True)
     assert runtime.put("/auth/accounts/demo", json={"enabled": True, "owner": True, "roles": []}).status_code == 400

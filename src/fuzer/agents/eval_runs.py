@@ -1,4 +1,4 @@
-"""AI eval runs (Ops IQ, Evals): how well each skill answers its questions, and how sound the summaries, report
+"""AI eval runs (IQ, Evals): how well each skill answers its questions, and how sound the summaries, report
 notes and daily reports Fuzer kept are, run by a person and kept with their history.
 
 Two kinds of subject:
@@ -36,7 +36,7 @@ from .capabilities import catalog
 log = logging.getLogger(__name__)
 RECORDED = ROOT / "evals" / "runs"
 SKILL = "skill:"
-OPS_IQ = "orchestrator/answering"  # the assistant eval (all its specialists) is recorded against Ops IQ's own skill
+IQ = "orchestrator/answering"  # the assistant eval (all its specialists) is recorded against IQ's own skill
 TREND = 8
 
 
@@ -51,7 +51,7 @@ def _label(subject: str) -> str:
     from . import skill_book
 
     s = skill_versions._skill(path)
-    return "Ops IQ answers" if path == OPS_IQ else skill_book._title(s)
+    return "IQ answers" if path == IQ else skill_book._title(s)
 
 
 def _subject(subject: str) -> str:
@@ -97,7 +97,7 @@ def _score(results: list[dict]) -> float | None:
 
 
 def recorded(conn) -> dict[str, list[dict]]:
-    """The runs recorded with the code for this project's bundle, by subject: the assistant eval against Ops IQ's
+    """The runs recorded with the code for this project's bundle, by subject: the assistant eval against IQ's
     skill, each pack eval against its skill."""
     bundle, out = _bundle(conn), {}
     if not RECORDED.is_dir():
@@ -109,7 +109,7 @@ def recorded(conn) -> dict[str, list[dict]]:
             continue
         model = run.get("model")
         if run.get("kind") == "assistant":
-            parts = {OPS_IQ: run}
+            parts = {IQ: run}
         elif run.get("kind") == "packs" and run.get("bundle") == bundle:
             parts = run.get("packs") or {}
         else:
@@ -134,7 +134,7 @@ def recorded(conn) -> dict[str, list[dict]]:
 
 
 def overview(conn) -> dict:
-    """Every subject: the outputs first, then Ops IQ and each skill, with its latest run, its trend and its questions."""
+    """Every subject: the outputs first, then IQ and each skill, with its latest run, its trend and its questions."""
     from . import skill_book
 
     rows = conn.execute("select * from (select r.*, row_number() over (partition by subject order by started_at desc) "
@@ -146,11 +146,11 @@ def overview(conn) -> dict:
         runs[subject] = sorted(runs.get(subject, []) + xs, key=lambda x: x["at"], reverse=True)[:TREND]
     subjects = [{"subject": s, "label": v["label"], "kind": "outputs", "group": "What the agents wrote",
                  "questions": None} for s, v in output_checks.SUBJECTS.items()]
-    for s in sorted(catalog.SKILL_CATALOG, key=lambda s: (s.path != OPS_IQ, s.path)):
+    for s in sorted(catalog.SKILL_CATALOG, key=lambda s: (s.path != IQ, s.path)):
         if s.shared:
             continue
         subjects.append({"subject": SKILL + s.path, "label": _label(SKILL + s.path), "kind": "skill",
-                         "group": skill_book._label(s.owner) if s.path != OPS_IQ else "Ops IQ",
+                         "group": skill_book._label(s.owner) if s.path != IQ else "IQ",
                          "questions": len(eval_questions.active(conn, s.path))})
     for x in subjects:
         xs = runs.get(x["subject"], [])

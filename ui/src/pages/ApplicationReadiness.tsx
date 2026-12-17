@@ -33,7 +33,7 @@ export function ApplicationReadiness({ list }: { list: SettingsLoad }) {
       <ButtonLink href="https://areed145.github.io/fuzer/deployment/" target="_blank" rel="noreferrer">Deployment instructions ↗</ButtonLink>
     </Card>
     <Card title="Optional AI and application limits">
-      <p>The Okan guided investigation works without AI. A present credential is checked only by a real paid call,
+      <p>The Ocant guided investigation works without AI. A present credential is checked only by a real paid call,
         which this page never makes.</p>
       <ul>{["llm", "agents"].map((prefix) => {
         const provider = rows.find((s) => s.key === `${prefix}.provider`);

@@ -1,4 +1,4 @@
-"""P3.10a (#840): alarm performance as work for the alarm owner, never a list to acknowledge. On Okan, the 20-K-2300A
+"""P3.10a (#840): alarm performance as work for the alarm owner, never a list to acknowledge. On Ocant, the 20-K-2300A
 trip of June 2025 floods the alarm system (one case with its top contributors), and the PP test separator's level
 alarms over and over (one bad actor case, quiet until resolved or back after a fix)."""
 
@@ -10,7 +10,7 @@ from fuzer.analysis import alarm_performance as ap
 from fuzer.core import detectors
 from fuzer.core.pack import load_pack
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 
 
 @pytest.mark.unit
@@ -28,8 +28,8 @@ def test_a_flood_counts_new_alarms_only_and_names_its_top_contributors():
 
 
 @pytest.fixture(scope="module")
-def conn(okan_db):
-    return okan_db.conn
+def conn(ocant_db):
+    return ocant_db.conn
 
 
 def test_a_flood_is_one_case_and_a_bad_actor_is_raised_once(conn):

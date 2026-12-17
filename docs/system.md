@@ -9,8 +9,8 @@ Data sources, systems of action and the logic that runs on them sit below; the r
 common work model are in the middle; the surfaces people and agents use are on top. Approved updates go back down to
 the system that owns the work. Drawn by `scripts/architecture_picture.py`.
 
-![Fuzer architecture: sources and logic feed the register and the common work model; IOC and field surfaces, Ops IQ and the APIs sit on top; approved updates go back to the systems of action](assets/diagrams/fuzer-architecture-light.svg#only-light)
-![Fuzer architecture: sources and logic feed the register and the common work model; IOC and field surfaces, Ops IQ and the APIs sit on top; approved updates go back to the systems of action](assets/diagrams/fuzer-architecture-dark.svg#only-dark)
+![Fuzer architecture: sources and logic feed the register and the common work model; IOC and field surfaces, IQ and the APIs sit on top; approved updates go back to the systems of action](assets/diagrams/fuzer-architecture-light.svg#only-light)
+![Fuzer architecture: sources and logic feed the register and the common work model; IOC and field surfaces, IQ and the APIs sit on top; approved updates go back to the systems of action](assets/diagrams/fuzer-architecture-dark.svg#only-dark)
 
 ## Layers
 
@@ -113,6 +113,6 @@ its tier; [work types](work-types.md) lists what each raises and where that goes
 ## One register, many projects
 
 Everything specific to a facility lives in its **asset pack** (YAML): naming grammars, source priorities, the
-taxonomy, and the units and areas. Okan (an offshore oil field) is the main demo; Kestrel Ridge (a gas plant) and
+taxonomy, and the units and areas. Ocant (an offshore oil field) is the main demo; Kestrel Ridge (a gas plant) and
 Harrier (a crude pipeline and terminal with no wells) boot from their own seed bundles with no code of their own.
 [Extend Fuzer](extend.md) shows how to add one.

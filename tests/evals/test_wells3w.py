@@ -1,4 +1,4 @@
-"""Real well upsets from the 3W slice, replayed onto a fake Okan well and scored (#904)."""
+"""Real well upsets from the 3W slice, replayed onto a fake Ocant well and scored (#904)."""
 
 from datetime import timedelta
 
@@ -10,8 +10,8 @@ from fuzer.sources.timeseries import SyntheticProvider
 
 
 @pytest.fixture(scope="module")
-def src(okan_data):
-    return SyntheticProvider(okan_data)
+def src(ocant_data):
+    return SyntheticProvider(ocant_data)
 
 
 def test_the_slice_is_two_normal_records_and_six_upsets_with_their_licence():

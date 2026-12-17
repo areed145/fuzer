@@ -1,4 +1,4 @@
-"""Water cut, GOR and test staleness (#339), on the Okan field: OK-J03-02's water cut steps from about 25 % to 72 % in
+"""Water cut, GOR and test staleness (#339), on the Ocant field: OK-J03-02's water cut steps from about 25 % to 72 % in
 June 2025 (a breakthrough suggestion, at a cumulative oil estimated from the tests and labelled so), and every producing
 well's latest test is aged at the data's latest day. Patterns are suggestions for the engineer, not mechanisms."""
 
@@ -13,8 +13,8 @@ def _id(conn, label):
     return conn.execute("select fuzer_id from entity_label where label = %s", (label,)).fetchone()["fuzer_id"]
 
 
-def test_water_cut_step_is_found_with_estimated_cumulative(okan_db):
-    conn = okan_db.conn
+def test_water_cut_step_is_found_with_estimated_cumulative(ocant_db):
+    conn = ocant_db.conn
     d = wd.diagnose(conn, _id(conn, "OK-J03-02"))
     assert d["verdict"] == "water_cut_step"
     s = d["water_cut_step"]
@@ -27,14 +27,14 @@ def test_water_cut_step_is_found_with_estimated_cumulative(okan_db):
     assert "not a mechanism" in d["note"]
 
 
-def test_a_well_with_too_few_tests_says_so(okan_db):
-    conn = okan_db.conn
+def test_a_well_with_too_few_tests_says_so(ocant_db):
+    conn = ocant_db.conn
     d = wd.diagnose(conn, _id(conn, "OK-NWP-G1"))  # a gas producer metered another way
     assert d["verdict"] == "too_little_data" and "fewer than four" in d["reason"]
 
 
-def test_staleness_counts_add_up_and_gas_wells_have_no_test(okan_db):
-    conn = okan_db.conn
+def test_staleness_counts_add_up_and_gas_wells_have_no_test(ocant_db):
+    conn = ocant_db.conn
     out = wd.staleness(conn)
     s = out["summary"]
     assert s["current"] + s["stale"] + s["no_test_on_file"] == s["wells"] == len(out["wells"])
@@ -51,8 +51,8 @@ def test_staleness_counts_add_up_and_gas_wells_have_no_test(okan_db):
     assert tight["summary"]["stale_share_pct"] == round(100 * len(stale) / len(tight["wells"]), 1)
 
 
-def test_screen_lists_patterns_with_the_water_cut_step_first(okan_db):
-    out = wd.screen(okan_db.conn)
+def test_screen_lists_patterns_with_the_water_cut_step_first(ocant_db):
+    out = wd.screen(ocant_db.conn)
     assert out["wells_screened"] > 100
     assert out["patterns"][0]["verdict"] == "water_cut_step"
     assert "OK-J03-02" in {p["well"] for p in out["patterns"] if p["verdict"] == "water_cut_step"}
@@ -60,7 +60,7 @@ def test_screen_lists_patterns_with_the_water_cut_step_first(okan_db):
     assert out["staleness"]["summary"]["wells"] >= out["wells_screened"]
 
 
-def test_screen_reaches_people_and_agents(okan_db):
+def test_screen_reaches_people_and_agents(ocant_db):
     from fuzer import api
     r = TestClient(api.app).get("/plant/well-screen")
     assert r.status_code == 200, r.text
@@ -68,9 +68,9 @@ def test_screen_reaches_people_and_agents(okan_db):
     one = mcp_server.well_diagnostics("OK-J03-02")
     assert one["verdict"] == "water_cut_step"
     assert mcp_server.test_staleness(max_days=10)["summary"]["stale"] > 0
-    climbing = next(p["well_id"] for p in wd.screen(okan_db.conn)["patterns"] if p["verdict"] == "gor_climb")
-    fig = production.gor_trend(okan_db.conn, climbing)
+    climbing = next(p["well_id"] for p in wd.screen(ocant_db.conn)["patterns"] if p["verdict"] == "gor_climb")
+    fig = production.gor_trend(ocant_db.conn, climbing)
     assert fig.data[0]["name"] == "GOR (scf/bbl)" and len(fig.data) == 3 and fig.summary["gor_climb"]
-    water = production.water_diagnostic(okan_db.conn, _id(okan_db.conn, "OK-J03-02"))
+    water = production.water_diagnostic(ocant_db.conn, _id(ocant_db.conn, "OK-J03-02"))
     assert "estimated" in water.summary["cumulative_basis"]
-    okan_db.conn.rollback()
+    ocant_db.conn.rollback()

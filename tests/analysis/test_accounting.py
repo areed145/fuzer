@@ -1,4 +1,4 @@
-"""Operational against accounting volumes, and unit cost (P7.5c, #372), on the Okan field. Okan's books close each
+"""Operational against accounting volumes, and unit cost (P7.5c, #372), on the Ocant field. Ocant's books close each
 month a little under the daily sum; August 2025's oil is booked 3.2 % under it (the export meter was proved
 mid-month), and December 2025 isn't closed. Logistics is billed in NGN, the rest in USD."""
 
@@ -14,9 +14,9 @@ def _month(out, period, product="oil"):
     return next(m for m in out["months"] if m["period"] == period and m["product"] == product)
 
 
-def test_differences_cite_both_sources_and_periods(okan_db):
-    conn = okan_db.conn
-    out = accounting.reconcile(conn)  # the year to Okan's latest daily report
+def test_differences_cite_both_sources_and_periods(ocant_db):
+    conn = ocant_db.conn
+    out = accounting.reconcile(conn)  # the year to Ocant's latest daily report
     assert out["summary"]["differs"] == 1 and out["summary"]["agrees"] >= 12
     aug = _month(out, "2025-08")
     assert aug["verdict"] == "differs" and 2.5 < aug["difference_pct"] < 4.0
@@ -35,8 +35,8 @@ def test_differences_cite_both_sources_and_periods(okan_db):
     conn.rollback()
 
 
-def test_months_that_cant_be_compared_say_why(okan_db):
-    conn = okan_db.conn
+def test_months_that_cant_be_compared_say_why(ocant_db):
+    conn = ocant_db.conn
     # a closed month missing a daily report is incomplete, never compared on a short sum
     day = conn.execute("select fuzer_id from golden where field = 'report_date' and value #>> '{}' = '2025-10-15'"
                        ).fetchone()["fuzer_id"]
@@ -52,11 +52,11 @@ def test_months_that_cant_be_compared_say_why(okan_db):
     conn.rollback()
 
 
-def test_a_rolled_demonstration_names_months_by_their_dates_and_never_lists_a_compared_day_again(okan_db):
+def test_a_rolled_demonstration_names_months_by_their_dates_and_never_lists_a_compared_day_again(ocant_db):
     """#1349: a rolling demonstration moves every date by the days since its exports were written but not the period
     label beside them, so a '2025-12' booking covered a 2026 window, and the calendar months it covered were listed
     again as having no accounted volume beside the months said to agree."""
-    conn = okan_db.conn
+    conn = ocant_db.conn
     conn.execute("""
         update golden g set value = to_jsonb(((g.value #>> '{}')::date + 330)::text)
         from entity e where e.fuzer_id = g.fuzer_id and (e.kind = 'production_day' and g.field = 'report_date'
@@ -73,28 +73,28 @@ def test_a_rolled_demonstration_names_months_by_their_dates_and_never_lists_a_co
     conn.rollback()
 
 
-def test_a_frozen_daily_reading_is_never_summed_against_the_books(okan_db):
-    """Tour G (G18): the daily report reads Okan's gas as unknown, the same 109,476 Mscf every day, while Against the
+def test_a_frozen_daily_reading_is_never_summed_against_the_books(ocant_db):
+    """Tour G (G18): the daily report reads Ocant's gas as unknown, the same 109,476 Mscf every day, while Against the
     accounts summed it month by month (3,284,280 Mscf) and called it agreeing with the books. A month whose daily
     figure is frozen isn't compared: no sum, no difference, and why."""
-    out = accounting.reconcile(okan_db.conn)
+    out = accounting.reconcile(ocant_db.conn)
     nov = _month(out, "2025-11", "gas")
     assert nov["verdict"] == "incomplete" and nov["operational"]["value"] is None and nov["difference"] is None
     assert "gives the same 109,476 Mscf: the reading looks frozen" in nov["why"], nov["why"]
     assert nov["accounting"]["value"] and nov["operational"]["days"] == 30  # the books and the reports, both cited
     assert _month(out, "2025-11")["verdict"] == "agrees"  # the oil, which moves, is compared
     assert out["summary"]["not_compared"] >= sum(m["verdict"] == "incomplete" for m in out["months"])
-    okan_db.conn.rollback()
+    ocant_db.conn.rollback()
 
 
-def test_a_period_still_open_counts_only_the_days_that_have_passed(okan_db):
+def test_a_period_still_open_counts_only_the_days_that_have_passed(ocant_db):
     """Tour G (G18): on the rolled demonstration the open month's books run to today, so November read "daily reports
     cover 30 of its 31 days" when every day that could have a report had one."""
     from datetime import date, timedelta
 
     from fuzer.core import clock
 
-    conn = okan_db.conn
+    conn = ocant_db.conn
     shift = (clock.today() - date(2025, 12, 31)).days  # the books' open month ends today, as a rolled facility's does
     conn.execute("""
         update golden g set value = to_jsonb(((g.value #>> '{}')::date + %s)::text)
@@ -107,8 +107,8 @@ def test_a_period_still_open_counts_only_the_days_that_have_passed(okan_db):
     conn.rollback()
 
 
-def test_unit_cost_keeps_currencies_apart(okan_db):
-    conn = okan_db.conn
+def test_unit_cost_keeps_currencies_apart(ocant_db):
+    conn = ocant_db.conn
     out = accounting.unit_cost(conn)
     assert out["currencies"] == ["NGN", "USD"] and set(out["window"]) == {"NGN", "USD"}
     nov = [m for m in out["months"] if m["period"] == "2025-11"]
@@ -126,14 +126,14 @@ def test_unit_cost_keeps_currencies_apart(okan_db):
     conn.rollback()
 
 
-def test_accounting_reaches_people_and_agents(okan_db):
+def test_accounting_reaches_people_and_agents(ocant_db):
     from fuzer import api
     r = TestClient(api.app).get("/plant/accounting")
     assert r.status_code == 200, r.text
     assert r.json()["reconciliation"]["summary"]["differs"] == 1 and r.json()["unit_cost"]["window"]
     assert mcp_server.accounting_reconciliation()["months"]
     assert mcp_server.unit_cost()["currencies"] == ["NGN", "USD"]
-    fig = general.reconciliation(okan_db.conn)
+    fig = general.reconciliation(ocant_db.conn)
     assert fig.summary["differs"][0]["period"] == "2025-08"
-    assert any(m["verdict"] == "preliminary" for m in accounting.reconcile(okan_db.conn)["months"])
-    okan_db.conn.rollback()
+    assert any(m["verdict"] == "preliminary" for m in accounting.reconcile(ocant_db.conn)["months"])
+    ocant_db.conn.rollback()

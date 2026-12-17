@@ -11,7 +11,7 @@ with what to check, read on their job list with no raw ids and reported on site 
 remaining decision taken until the case and the work **close**, and closed with a time and outcome a measure can
 **count**. A type the field never sees is worked at the desk instead. The report names the first step that failed
 for each type and why, and the command exits 1 when any type fails. It writes cases, so run it on a scratch copy;
-`tests/evals/test_loop.py`, `test_loop_kestrel.py` and `test_loop_harrier.py` run it on Okan, Kestrel and Harrier.
+`tests/evals/test_loop.py`, `test_loop_kestrel.py` and `test_loop_harrier.py` run it on Ocant, Kestrel and Harrier.
 
 Work **arrives** the way it does in production (P1.7c, Gate A). Each bundle's `evals/loop.yaml` names what brings each
 type in and the window of the bundle's history where it does: a registered detector run as a schedule runs it
@@ -31,7 +31,7 @@ match nothing, links that name nothing) says `about: source`, and its match step
 sources. Kestrel's windows are relative (`today-1d 03:10`) like its
 process model. The arrive step takes the exception that came in, about an asset and with its own case; whatever else
 the same run brought in is set aside, so it doesn't host the next type's work. A type the bundle names nothing for is
-raised by the loop and listed as `synthetic`: on Okan none; on Kestrel and Harrier only a curve to confirm, since none
+raised by the loop and listed as `synthetic`: on Ocant none; on Kestrel and Harrier only a curve to confirm, since none
 of their datasheets has a pump or choke curve for the reader to read (#747). Arrivals that change the data (deliveries,
 suggestions, rounds, readings) run after the other types, since the rebuild after a load runs the detectors too and a round finding would
 host the next detector's work on the same machine.
@@ -56,7 +56,7 @@ project's notifications and answering over HTTP as SAP PM's notification service
 holds the notification completed. Work no system raised says "no source to write back to", and desk work about a
 record says nothing goes back.
 
-Each bundle's run keeps the job each field type handed the operator in `ui/tests/fixtures/`: Okan's in
+Each bundle's run keeps the job each field type handed the operator in `ui/tests/fixtures/`: Ocant's in
 `loop-field-jobs.json`, Kestrel's and Harrier's in `loop-field-jobs-kestrel.json` and `loop-field-jobs-harrier.json`
 (rewrite them with `FUZER_WRITE_FIXTURES=1`; the test fails when the API's job shape drifts from them), and the browser
 tests render every one at 390 px: title, what the IOC asked and the asset visible, no raw ids, no sideways scroll,
@@ -74,7 +74,7 @@ the `measurement_role` table): what it means for the equipment or well it is on,
 instrument letters, its units and that equipment's class. `fuzer eval --roles` (`src/fuzer/evals/roles.py`) scores
 the proposals against the fake plant's `process_model.json`, which says which unit variable each point is; a unit
 that holds one value names its role there (`"role": "differential_pressure"`). It fails under 90% right, or when a
-wrong role was confident enough not to go to a steward. `tests/evals/test_measurement_roles.py` runs it on Okan and Kestrel.
+wrong role was confident enough not to go to a steward. `tests/evals/test_measurement_roles.py` runs it on Ocant and Kestrel.
 
 A proposal below the confidence threshold is steward work: it is a question on Master data › Questions › Measurement roles and a case in the data steward's queue,
 with the point's evidence and the proposed role. Confirming it or choosing another role pins it in
@@ -117,7 +117,7 @@ rest are false alarms.
 **Scores.** Recall and median hours to detect per kind of upset (with the missed ones), precision,
 false alarms per week, seconds per window. Each `fuzer eval --ops` run is kept in `ops_eval`; it exits
 1 if overall or any kind's recall fell since the last run of the same detector and period.
-`tests/evals/test_replay.py` is the CI check: it replays 3–13 November 2024 on Okan, with a scripted
+`tests/evals/test_replay.py` is the CI check: it replays 3–13 November 2024 on Ocant, with a scripted
 detector to test the scoring and the `limits` detector (the #101 excursions, standing in until #96).
 `fuzer eval --ops --full` (`ops_eval.py`) scores everything that runs on a schedule:
 - **SRE:** the replay of the period, with grouping.
@@ -129,7 +129,7 @@ detector to test the scoring and the `limits` detector (the #101 excursions, sta
 
 It uses a scripted Claude by default (no network) and the real one with `--live`. Each run is kept, and
 it fails when a score is under its floor (`GATES`, `CEILINGS`) or recall fell since the last run. The
-GitHub workflow (`.github/workflows/ci.yml`) runs the tests and this eval on the fake Okan plant for
+GitHub workflow (`.github/workflows/ci.yml`) runs the tests and this eval on the fake Ocant plant for
 4–10 November 2024.
 
 ## Sweeping the work detectors over history
@@ -141,7 +141,7 @@ fragment and the window in which a run should raise it. A detector that can't ar
 why (`not_here`). An entry may first land the next delivery in the bundle's history (`deliver`), for a detector that
 reads what it brings (a bypass register, a changed alarm limit, a lab result), bring the plan in from its sources first
 (`plan: true`, for the plan changes the late parts and lapsed permits swept before it put on planned work), and may score only some of the
-detector's work types (`types`): Okan's alarm floods each follow an injected upset, while a bad actor there is the rule
+detector's work types (`types`): Ocant's alarm floods each follow an injected upset, while a bad actor there is the rule
 itself applied to the DCS's alarm data.
 
 **Runs.** The detector runs as a schedule runs it, every `every_days` across the stretch (or on the dates listed
@@ -157,7 +157,7 @@ transmitter, and its controller's measurement and output): a raise on any of the
 which events were missed and which raises were false. `fuzer eval --sweep` keeps each detector's scores in
 `ops_eval` as `sweep:<detector>`, which the Detection page reads, and exits 1 when one is under its floor
 (`sweep.GATES`, or the detector's own `gates` in the file, set where a false alarm is kept as found rather than
-hidden). `tests/evals/test_sweep.py` checks Okan's cheap detectors on every change and its whole sweep (about 20 minutes)
+hidden). `tests/evals/test_sweep.py` checks Ocant's cheap detectors on every change and its whole sweep (about 20 minutes)
 in the e2e tier; `test_sweep_kestrel.py` and `test_sweep_harrier.py` sweep those bundles whole on every change.
 
 **Every detector scored (P3.6c).** A window detector is scored by the replay its eval names; a work detector by the

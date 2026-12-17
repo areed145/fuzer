@@ -14,7 +14,7 @@ def test_compression_is_the_reference_pack():
     p = packs.load(COMPRESSION)
     assert p["owner"] == "maintenance-integrity" and p["classes"] == ["CO"]
     assert {"surge", "rod_load", "valve_health", "protection", "seal_gas"} <= set(p["methods"])
-    assert {"okan", "kestrel"} <= set(p["questions"])
+    assert {"ocant", "kestrel"} <= set(p["questions"])
 
 
 @pytest.mark.parametrize("path", packs.shipped())
@@ -30,7 +30,7 @@ def test_conformance_names_what_is_wrong(monkeypatch):
         return {**p, "tools": [*p["tools"], "plot_choke", "no_such_tool"], "methods": [*p["methods"][1:], "nope"],
                 "detectors": ["nope"], "classes": ["ZZ"], "charts": ["calc"],
                 "roles": [*p["roles"][1:], "no_such_role"], "briefs": ["source_issue"],
-                "questions": {"okan": [{"question": "q", "must_mention": ["x"], "specialists": ["orchestrator"]}]}}
+                "questions": {"ocant": [{"question": "q", "must_mention": ["x"], "specialists": ["orchestrator"]}]}}
 
     monkeypatch.setattr(packs, "load", broken)
     said = "\n".join(packs.conformance(COMPRESSION))
@@ -38,7 +38,7 @@ def test_conformance_names_what_is_wrong(monkeypatch):
                   "methods in the playbook but not declared: compressor_performance", "detectors not registered: nope",
                   "roles not in the measurement role list: no_such_role",
                   "briefs work types none of its detectors raise: source_issue", "classes not in ISO 14224: ZZ", "charts that are not plot tools",
-                  "no eval questions for the kestrel bundle", "okan question 1 does not expect maintenance-integrity"):
+                  "no eval questions for the kestrel bundle", "ocant question 1 does not expect maintenance-integrity"):
         assert words in said, words
 
 
@@ -74,7 +74,7 @@ def fourth(tmp_path, monkeypatch):
     name. Returns a writer for its manifest's packs_not_applicable list."""
     from fuzer import resources
 
-    for b in ("okan", "kestrel", "harrier"):
+    for b in ("ocant", "kestrel", "harrier"):
         (tmp_path / b).symlink_to(resources.BUNDLES / b)
     plover = tmp_path / "plover"
     plover.mkdir()

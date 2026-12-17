@@ -1,4 +1,4 @@
-"""P8.1 (#810): the operating model as a package. Okan runs the built-in standard with nothing different; a package
+"""P8.1 (#810): the operating model as a package. Ocant runs the built-in standard with nothing different; a package
 exported from it reads back the same; a local change shows as a deviation until the standard is applied again."""
 
 import shutil
@@ -14,13 +14,13 @@ pytestmark = pytest.mark.sequence
 
 
 @pytest.fixture
-def conn(okan_db):
-    engine.load_defaults(okan_db.conn)
-    okan_db.conn.commit()
-    return okan_db.conn
+def conn(ocant_db):
+    engine.load_defaults(ocant_db.conn)
+    ocant_db.conn.commit()
+    return ocant_db.conn
 
 
-def test_okan_runs_the_standard_with_nothing_different(conn):
+def test_ocant_runs_the_standard_with_nothing_different(conn):
     std = om.standard()
     assert std["name"] == "standard" and std["version"] == om.STANDARD_VERSION
     assert {"upset", "queue_item", "task"} <= set(std["processes"]) and "engineer" in std["roles"]
@@ -29,10 +29,10 @@ def test_okan_runs_the_standard_with_nothing_different(conn):
 
 
 def test_an_exported_package_reads_back_the_same(conn, tmp_path):
-    out = om.export(conn, tmp_path / "pkg", "okan-local", 3, "Okan as it runs")
+    out = om.export(conn, tmp_path / "pkg", "ocant-local", 3, "Ocant as it runs")
     assert out["version"] == 3 and out["counts"]["processes"] >= 3 and out["counts"]["roles"] >= 7
     pkg = om.load(tmp_path / "pkg")
-    assert (pkg["name"], pkg["version"]) == ("okan-local", 3)
+    assert (pkg["name"], pkg["version"]) == ("ocant-local", 3)
     assert om.digest(pkg) == out["digest"] == om.digest(om.snapshot(conn))
     assert om.deviations(conn, tmp_path / "pkg") == []
 
@@ -68,13 +68,13 @@ def test_a_package_may_only_hold_operating_settings(tmp_path):
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def _bundle(name: str, tmp_path: Path, okan_data: Path) -> Path:
+def _bundle(name: str, tmp_path: Path, ocant_data: Path) -> Path:
     folder = ROOT / "fakeplant" / "bundles" / name
-    if name == "okan":  # its exports are generated per test session (CI has no fakeplant/data/okan)
-        folder = tmp_path / "okan"
-        shutil.copytree(ROOT / "fakeplant" / "bundles" / "okan", folder)
+    if name == "ocant":  # its exports are generated per test session (CI has no fakeplant/data/ocant)
+        folder = tmp_path / "ocant"
+        shutil.copytree(ROOT / "fakeplant" / "bundles" / "ocant", folder)
         manifest = yaml.safe_load((folder / "bundle.yaml").read_text())
-        manifest["project"]["data"] = str(okan_data)
+        manifest["project"]["data"] = str(ocant_data)
         (folder / "bundle.yaml").write_text(yaml.safe_dump(manifest))
     return folder
 
@@ -118,13 +118,13 @@ def fresh(monkeypatch):
 
 
 @pytest.mark.parametrize("bundle, named", [
-    ("okan", {}),
+    ("ocant", {}),
     ("kestrel", {("settings", "handover.shift_times"): "ops_lead"}),
 ])
-def test_each_bundle_adopts_the_standard_with_its_deviations_named(bundle, named, fresh, tmp_path, okan_data):
+def test_each_bundle_adopts_the_standard_with_its_deviations_named(bundle, named, fresh, tmp_path, ocant_data):
     from fuzer.core import settings
 
-    conn = fresh(_bundle(bundle, tmp_path, okan_data))
+    conn = fresh(_bundle(bundle, tmp_path, ocant_data))
     before = om.conformance(conn)
     assert (before["model"], before["version"], before["applied"]) == ("standard", 1, False)
 

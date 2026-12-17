@@ -1,4 +1,4 @@
-/** Skills (Ops IQ): the playbooks the agents follow, read and changed by the engineers who own them. A change is a
+/** Skills (IQ): the playbooks the agents follow, read and changed by the engineers who own them. A change is a
  * draft; it goes live when a person publishes it behind the skill's eval (agents/skill_gate), and one action rolls it
  * back. Every version stays in the skill's history. */
 import { useState } from "react";

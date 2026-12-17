@@ -7,7 +7,7 @@ from mcp import Client
 
 
 @pytest.fixture(scope="module")
-def call(okan_db):  # the tools open their own connections, to this module's copy
+def call(ocant_db):  # the tools open their own connections, to this module's copy
     from fuzer.agents.mcp_server import server
 
     async def _call(name, args):
@@ -40,7 +40,7 @@ def test_get_entity_accepts_any_tag_style(call):
     by_pi_style = call("get_entity", ref="20-V-2001")
     assert by_pi_style["label"] == "20-V-2001"
     assert by_pi_style["values"]["description"]["source"] == "sap"
-    assert any(x.startswith("sap:floc:OKAN-20-V2001") for x in by_pi_style["source_records"])
+    assert any(x.startswith("sap:floc:OCANT-20-V2001") for x in by_pi_style["source_records"])
     assert call("trace_flow", ref="20-V-2001", direction="up", max_depth=3)["path"]
 
 
@@ -68,7 +68,7 @@ def test_equipment_history_and_changes(call):
 
 def test_link_text(call):
     out = call("link_text", text="Train B down on OK_GGCP, lift gas short to OKA_ST2")
-    assert {"OKAN-20", "OKAN-40"} <= {m["key"] for m in out}
+    assert {"OCANT-20", "OCANT-40"} <= {m["key"] for m in out}
     assert all(m["fuzer_id"] for m in out)
 
 

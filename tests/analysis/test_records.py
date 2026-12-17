@@ -1,4 +1,4 @@
-"""Records mismatch (#344) on the Okan fake plant: the planted downtime with no log or notification and the logged
+"""Records mismatch (#344) on the Ocant fake plant: the planted downtime with no log or notification and the logged
 stop with no downtime are found, the stories' own records match, the tolerances are settings stated in the output,
 and the gaps reach the ops lead queue and the shift handover as questions, clearing when they no longer hold."""
 
@@ -13,8 +13,8 @@ WEEK = ("2025-12-23T00:00", "2025-12-31T00:00")
 
 
 @pytest.fixture(scope="module")
-def conn(okan_db):
-    return okan_db.conn
+def conn(ocant_db):
+    return ocant_db.conn
 
 
 def _set(conn, key, value):

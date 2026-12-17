@@ -244,11 +244,11 @@ Use `lib.timestamp` for ingestion/run/observation timestamps: offset-bearing val
 UTC, missing/invalid values are unknown, and timezone-free values remain explicitly unzoned (shown as
 written, to the minute, labelled "plant time").
 Never apply this normalization to source event dates with no supplied timezone. Retain the
-Okan synthetic/historical labels and distinguish event time from ingestion observation time.
+Ocant synthetic/historical labels and distinguish event time from ingestion observation time.
 Do not infer percent units from a numeric value below one; scheduler metadata keeps its recorded
 field name and numeric value. A scheduler asset result does not by itself establish ingestion.
 
-Demo's Okan entry leads to the compatible `#/investigate/okan`: a four-step, read-only journey
+Demo's Ocant entry leads to the compatible `#/investigate/ocant`: a four-step, read-only journey
 (issue, asset, evidence, finding). Step and citation selection live in the URL so
 Back, reload and deep links work. Use ordinary links for steps, `aria-current="step"`,
 and focus the step heading after navigation. Findings cite the same evidence shown
@@ -258,7 +258,7 @@ model calls. This boundary is limited to the journey, not an application-wide
 public-demo access policy.
 
 Demo is not in the menu. The guided tour still opens at `#/demo` while the global `demo.enabled`
-registry setting is on, and Home no longer embeds the Okan callout.
+registry setting is on, and Home no longer embeds the Ocant callout.
 The `#/demo?step=…` tour introduces evidence, registered agents and loaded workflows;
 progress remains in URLs. Agent prompts open Ask for review and explicit paid-call confirmation,
 never automatic submission. Contextual case views are read-only; task entries confirm shared

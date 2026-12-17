@@ -21,7 +21,7 @@ and flow instability are left out (their records are the upset from the start), 
 hydrates (3 to 6 MB each). Some readings are frozen in the source: WELL-00002's annulus pressure holds
 one value for hours at a time. The eval counts those as frozen readings to find, not as noise.
 
-`fuzer.evals.wells3w` replays these onto a fake Okan well and scores change detection and instrument
+`fuzer.evals.wells3w` replays these onto a fake Ocant well and scores change detection and instrument
 health against the labels (see docs/sources.md). `fetch.py` downloads the same files again from the
 3W repository on GitHub.
 

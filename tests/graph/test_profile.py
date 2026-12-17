@@ -6,12 +6,12 @@ import pytest
 from fuzer.core.pack import load_pack
 from fuzer.graph import queries
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 
 
 @pytest.fixture(scope="module")
-def conn(okan_db):
-    yield okan_db.conn
+def conn(ocant_db):
+    yield ocant_db.conn
 
 
 def test_a_position_shows_the_unit_installed_there(conn):

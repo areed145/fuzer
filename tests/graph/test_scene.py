@@ -12,9 +12,9 @@ def _fid(conn, label: str) -> str:
 
 
 @pytest.fixture(scope="module")
-def compression(okan_db):
+def compression(ocant_db):
     """The scene asked for from a compressor: its area, with the compressor as the focus."""
-    conn = okan_db.conn
+    conn = ocant_db.conn
     k = _fid(conn, "20-K-2200B")
     return conn, k, scene.scene(conn, k)
 
@@ -107,14 +107,14 @@ def test_the_same_plant_draws_the_same_way(compression):
     assert scene.scene(conn, k) == s
 
 
-def test_a_facility_draws_every_area_and_a_jacket_stands_on_a_frame(okan_db):
-    conn = okan_db.conn
+def test_a_facility_draws_every_area_and_a_jacket_stands_on_a_frame(ocant_db):
+    conn = ocant_db.conn
     s = scene.scene(conn)
     assert s["root"]["kind"] == "facility"
     areas = [p for p in s["plates"] if p["area"]]
     every = scene._areas(conn, s["root"])
     decks = scene._decks(conn, shapes.for_pack(None), every)
-    assert decks == {_fid(conn, "OKAN-25"): _fid(conn, "OKAN-20")}  # GGCP's flare deck stands on GGCP's jacket
+    assert decks == {_fid(conn, "OCANT-25"): _fid(conn, "OCANT-20")}  # GGCP's flare deck stands on GGCP's jacket
     assert len(areas) + len(decks) == conn.execute("select count(*) as n from entity where kind = 'area'").fetchone()["n"]
     assert {p["frame"] for p in areas if "jacket" in (p["type"] or "")} == {"lattice"}
     for i, p in enumerate(s["plates"]):  # plates never overlap
@@ -126,8 +126,8 @@ def test_a_facility_draws_every_area_and_a_jacket_stands_on_a_frame(okan_db):
     assert all(p["description"] for p in areas), "each area plate carries its description, for its common name"
 
 
-def test_something_in_no_area_says_so_instead_of_drawing_nothing(okan_db):
-    conn = okan_db.conn
+def test_something_in_no_area_says_so_instead_of_drawing_nothing(ocant_db):
+    conn = ocant_db.conn
     loose = conn.execute("select fuzer_id from entity where kind = 'document' limit 1").fetchone()["fuzer_id"]
     s = scene.scene(conn, loose)
     assert s["root"] is None and s["basis"] == "not in an area" and s["items"] == []
@@ -167,8 +167,8 @@ def test_the_api_serves_the_scene_and_refuses_an_unknown_link_type(compression):
     assert client.get("/scene", params={"rels": "nonsense"}).status_code == 422
 
 
-def test_by_location_the_areas_keep_their_bearings_but_not_their_distances(okan_db):
-    conn = okan_db.conn
+def test_by_location_the_areas_keep_their_bearings_but_not_their_distances(ocant_db):
+    conn = ocant_db.conn
     s = scene.scene(conn, layout="geo")
     assert s["layout"] == "geo"
     located = [p for p in s["plates"] if p["located"]]
@@ -188,8 +188,8 @@ def test_by_location_the_areas_keep_their_bearings_but_not_their_distances(okan_
     assert span < 2000, "long distances are shortened, so the field stays in one view"
 
 
-def test_with_no_location_the_scene_stays_schematic_and_says_so(okan_db):
-    conn = okan_db.conn
+def test_with_no_location_the_scene_stays_schematic_and_says_so(ocant_db):
+    conn = ocant_db.conn
     conn.execute("delete from geo_index")  # rolled back below
     try:
         s = scene.scene(conn, layout="geo")

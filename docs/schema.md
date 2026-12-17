@@ -2443,7 +2443,7 @@ The assistant's conversations (#93): each message as MAF wrote it, in order. `js
 
 ### `assistant_fact`
 
-Facts the assistant learned from answers rated useful, or statements an engineer marked "remember this" (#93). Dated in the plant (valid_from / valid_to) and in Fuzer (learned_at). A new fact waits as 'proposed' for a person on Ops IQ, Knowledge; once approved it is current and ends the facts it contradicts (status 'ended', invalidated_by). A fact is never deleted, except by an engineer.
+Facts the assistant learned from answers rated useful, or statements an engineer marked "remember this" (#93). Dated in the plant (valid_from / valid_to) and in Fuzer (learned_at). A new fact waits as 'proposed' for a person on IQ, Knowledge; once approved it is current and ends the facts it contradicts (status 'ended', invalidated_by). A fact is never deleted, except by an engineer.
 
 | Column | Type | Note |
 |---|---|---|
@@ -2518,7 +2518,7 @@ A report's AI note (docs/reports.md, the `summary` panel): what one report's pan
 
 ### `eval_question`
 
-The eval questions people keep for a skill (Ops IQ, Evals): one they added, or a shipped answer key (the bundle's evals/<pack eval>.yaml) they edited or retired, named by its shipped question. The eval gate and a skill's eval run ask the active ones, beside the shipped keys nobody changed and the questions drawn from cases.
+The eval questions people keep for a skill (IQ, Evals): one they added, or a shipped answer key (the bundle's evals/<pack eval>.yaml) they edited or retired, named by its shipped question. The eval gate and a skill's eval run ask the active ones, beside the shipped keys nobody changed and the questions drawn from cases.
 
 | Column | Type | Note |
 |---|---|---|
@@ -2537,7 +2537,7 @@ The eval questions people keep for a skill (Ops IQ, Evals): one they added, or a
 
 ### `ai_eval_run`
 
-An AI eval run (Ops IQ, Evals): a skill's questions asked of its live version, or the checks on the entity summaries, report notes or daily reports Fuzer kept. `scores` and each result's checks need no model; `grade` is the model's reading of the same results, graded when a model may be called, else waiting with why.
+An AI eval run (IQ, Evals): a skill's questions asked of its live version, or the checks on the entity summaries, report notes or daily reports Fuzer kept. `scores` and each result's checks need no model; `grade` is the model's reading of the same results, graded when a model may be called, else waiting with why.
 
 | Column | Type | Note |
 |---|---|---|

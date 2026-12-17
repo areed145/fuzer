@@ -16,17 +16,17 @@ from fuzer.ops import sre
 from fuzer.plots import troubleshooting
 from fuzer.sources.process_model import ProcessModel
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 
 
 @pytest.fixture(scope="module")
-def data(okan_data):
-    return okan_data
+def data(ocant_data):
+    return ocant_data
 
 
 @pytest.fixture(scope="module")
-def conn(okan_db):
-    c = okan_db.conn
+def conn(ocant_db):
+    c = ocant_db.conn
     mp = pytest.MonkeyPatch()
     mp.setenv("FUZER_CACHE_DIR", tempfile.mkdtemp(prefix="fzcache"))
     yield c
@@ -63,7 +63,7 @@ def test_recurring_upsets_spe_and_entities(conn):
     together = [g for g in ev["groups"] if set(trips) <= {x["upset"] for x in g["upsets"]}]
     assert together and together[0]["recurring"]
 
-    area = conn.execute("select fuzer_id from entity_label where label = 'OKAN-20'").fetchone()["fuzer_id"]
+    area = conn.execute("select fuzer_id from entity_label where label = 'OCANT-20'").fetchone()["fuzer_id"]
     r = clusters.spe(conn, area, ("2024-10-28T00:00", "2024-11-04T00:00"), ("2024-11-04T12:00", "2024-11-05T12:00"))
     assert r["flag"] == "anomaly" and any("2024-11-05T0" in a["start"] for a in r["anomalies"])
 
@@ -79,7 +79,7 @@ def test_tools_and_charts(conn, monkeypatch):
     assert out["value"] == 3 and "labels" not in out
     fig = troubleshooting.modes_chart(conn, train_a(conn), "2024-01-01T00:00", "2024-12-31T00:00", pack=PACK)
     plots.check(fig)
-    area = conn.execute("select fuzer_id from entity_label where label = 'OKAN-20'").fetchone()["fuzer_id"]
+    area = conn.execute("select fuzer_id from entity_label where label = 'OCANT-20'").fetchone()["fuzer_id"]
     plots.check(troubleshooting.spe_chart(conn, area, "2024-10-28T00:00", "2024-11-04T00:00", "2024-11-04T12:00",
                                           "2024-11-05T12:00"))
 

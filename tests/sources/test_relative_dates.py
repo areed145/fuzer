@@ -126,7 +126,7 @@ def test_a_controlled_value_holds_steps_drifts_and_idles():
 
 
 def test_coolers_reject_heat_to_the_sites_medium():
-    """Okan's coolers keep seawater; an inland plant's air cooler follows the air, cold in a winter night."""
+    """Ocant's coolers keep seawater; an inland plant's air cooler follows the air, cold in a winter night."""
     base = json.loads((KESTREL / "process_model.json").read_text())
     winter = datetime(2026, 1, 15, 4), datetime(2026, 1, 15, 6)
 
@@ -144,7 +144,7 @@ def test_fake_historian_serves_kestrel_with_its_own_tag_grammar():
     assert plant.af_database == "KRGP" and "KRGP:B1.TT2011.PV" in plant.points
     assert historian.loops("B1-K-2001 tripped on high vibration (B1-VT-2003)", plant.grammar) == [
         ("B1", "2001"), ("B1", "2003")]
-    assert historian.loops("20-K-2200B tripped") == [("20", "2200B")]  # Okan's numeric areas without a bundle
+    assert historian.loops("20-K-2200B tripped") == [("20", "2200B")]  # Ocant's numeric areas without a bundle
     assert ("B1", "2001") in plant.upsets  # yesterday's trip, from its own downtime and log records
     client = TestClient(historian.app(KESTREL))
     found = client.get("/piwebapi/dataservers").json()["Items"][0]

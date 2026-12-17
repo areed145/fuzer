@@ -23,7 +23,7 @@ def _answer(item_id: int, decision: str, value=None) -> dict:
 
 
 def _conflict(conn) -> dict:
-    """An open conflict whose systems genuinely disagree (not just in how they write it); Okan plants one, and more
+    """An open conflict whose systems genuinely disagree (not just in how they write it); Ocant plants one, and more
     are made like it on other equipment."""
     for r in conn.execute("select id, subject, payload from review_item where kind = 'conflict' and status = 'open' "
                           "order by id"):
@@ -39,8 +39,8 @@ def _conflict(conn) -> dict:
                         "returning id, subject, payload", (f"{fid}:manufacturer", Jsonb(payload))).fetchone()
 
 
-def test_choosing_a_systems_value_drafts_a_change_for_each_system_that_is_wrong(okan_db):
-    conn = okan_db.conn
+def test_choosing_a_systems_value_drafts_a_change_for_each_system_that_is_wrong(ocant_db):
+    conn = ocant_db.conn
     item = _conflict(conn)
     p = item["payload"]
     right = p["values"][0]
@@ -58,7 +58,7 @@ def test_choosing_a_systems_value_drafts_a_change_for_each_system_that_is_wrong(
     from fuzer.core.pack import load_pack
     from fuzer.ops import pipeline
 
-    pipeline.rebuild(conn, load_pack("okan"))
+    pipeline.rebuild(conn, load_pack("ocant"))
     c = out[0]
     says = conn.execute("select value from reviewed_value where fuzer_id = %s and field = %s and source = %s",
                         (p["fuzer_id"], p["field"], c["system"])).fetchone()
@@ -74,8 +74,8 @@ def test_choosing_a_systems_value_drafts_a_change_for_each_system_that_is_wrong(
     conn.commit()
 
 
-def test_an_owner_who_rejects_the_change_sends_the_question_back_to_the_steward(okan_db):
-    conn = okan_db.conn
+def test_an_owner_who_rejects_the_change_sends_the_question_back_to_the_steward(ocant_db):
+    conn = ocant_db.conn
     item = _conflict(conn)
     conn.commit()
     out = _answer(item["id"], "accept")
@@ -91,8 +91,8 @@ def test_an_owner_who_rejects_the_change_sends_the_question_back_to_the_steward(
     conn.commit()
 
 
-def test_check_it_in_the_field_opens_a_field_check_that_comes_back_to_the_steward(okan_db):
-    conn = okan_db.conn
+def test_check_it_in_the_field_opens_a_field_check_that_comes_back_to_the_steward(ocant_db):
+    conn = ocant_db.conn
     item = _conflict(conn)
     conn.commit()
     (c,) = [x for x in _answer(item["id"], "field") if x["state"] == "open"]  # a reopened question keeps its history
@@ -107,11 +107,11 @@ def test_check_it_in_the_field_opens_a_field_check_that_comes_back_to_the_stewar
     conn.commit()
 
 
-def test_a_drawing_disagreement_drafts_a_redline_or_a_register_change(okan_db):
-    conn = okan_db.conn
+def test_a_drawing_disagreement_drafts_a_redline_or_a_register_change(ocant_db):
+    conn = ocant_db.conn
     items = conn.execute("select id, payload from review_item where kind = 'pid_mismatch' and status = 'open' "
                          "order by id").fetchall()
-    assert items, "the Okan drawings disagree with the systems somewhere"
+    assert items, "the Ocant drawings disagree with the systems somewhere"
     (redline,) = _answer(items[0]["id"], "choose", "system")  # the drawing needs changing
     assert redline["kind"] == "drawing_correction" and redline["system"] == "pid"
     assert writeback.get(conn, redline["writeback_id"])["kind"] == "drawing_correction"
@@ -135,13 +135,13 @@ def test_a_drawing_disagreement_drafts_a_redline_or_a_register_change(okan_db):
     conn.commit()
 
 
-def test_an_answered_question_stays_answered_through_a_rebuild(okan_db):
+def test_an_answered_question_stays_answered_through_a_rebuild(ocant_db):
     from fuzer.core.pack import load_pack
     from fuzer.ops import pipeline
 
-    conn = okan_db.conn
+    conn = ocant_db.conn
     decided = {r["id"] for r in conn.execute("select review_item_id as id from source_correction where state = 'open'")}
-    pipeline.rebuild(conn, load_pack("okan"))
+    pipeline.rebuild(conn, load_pack("ocant"))
     assert decided and all(conn.execute("select status from review_item where id = %s", (i,)).fetchone()["status"]
                            in ("decided", "stale") for i in decided)
     conn.commit()

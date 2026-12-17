@@ -187,11 +187,11 @@ def test_graph_rejects_non_facility(graph):
         production_efficiency(graph, "fz-pe-separator")
 
 
-def test_existing_mapped_reports_supply_capacity_reference(okan_db):
-    facility = okan_db.conn.execute(
+def test_existing_mapped_reports_supply_capacity_reference(ocant_db):
+    facility = ocant_db.conn.execute(
         "select fuzer_id from entity where kind = 'facility' and retired_at is null limit 1",
     ).fetchone()["fuzer_id"]
-    out = production_efficiency(okan_db.conn, facility)
+    out = production_efficiency(ocant_db.conn, facility)
     assert len(out["points"]) == 14
     assert out["summary"]["paired_days"] == 14
     assert all(p["capacity_basis"] == "declared_limits" for p in out["points"])

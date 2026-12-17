@@ -20,7 +20,7 @@ def lesson_list(status: str | None = "suggested", limit: int = 100, conn=Depends
 
 @router.get("/knowledge/review")
 def knowledge_review(conn=Depends(get_conn)):
-    """Ops IQ, Knowledge: the facts, lessons and skill drafts waiting for a person, and the latest decisions."""
+    """IQ, Knowledge: the facts, lessons and skill drafts waiting for a person, and the latest decisions."""
     from ..agents import knowledge_review as review
 
     return review.queue(conn)

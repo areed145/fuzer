@@ -1,4 +1,4 @@
-"""Rotating equipment analysis (#474) on the Okan stories: 20-K-2200B's bearing wear shows as vibration climbing
+"""Rotating equipment analysis (#474) on the Ocant stories: 20-K-2200B's bearing wear shows as vibration climbing
 through the ISO zones before its trip; 10-P-1001A's internal wear as head below its curve; each machine's health
 summary combines the checks with basis, data dates and confidence, and says what it couldn't check."""
 
@@ -9,12 +9,12 @@ from fuzer.analysis.calcs import CalcError
 from fuzer.core.pack import load_pack
 from fuzer.graph import queries
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 
 
 @pytest.fixture(scope="module")
-def conn(okan_db):
-    yield okan_db.conn
+def conn(ocant_db):
+    yield ocant_db.conn
 
 
 def fid(conn, ref):

@@ -1,5 +1,5 @@
 """P3.1d (#342): a lab analyte at a sample point whose latest samples all moved off its own baseline is routed to
-the engineer, with no on or off specification claim; on Okan, the HP separator's oil in water after OK-J03-02's June
+the engineer, with no on or off specification claim; on Ocant, the HP separator's oil in water after OK-J03-02's June
 2025 water breakthrough."""
 
 import json
@@ -11,7 +11,7 @@ from fuzer.analysis import quality
 from fuzer.core import detectors
 from fuzer.core.pack import load_pack
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 
 
 def _samples(vals, start=datetime(2025, 1, 5), every=14):
@@ -37,8 +37,8 @@ def test_a_drift_is_every_latest_sample_past_its_own_range():
 
 
 @pytest.fixture(scope="module")
-def conn(okan_db):
-    return okan_db.conn
+def conn(ocant_db):
+    return ocant_db.conn
 
 
 def test_a_drifting_analyte_is_raised_until_it_comes_back(conn):

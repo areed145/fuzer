@@ -1,4 +1,4 @@
-"""Production at risk from planned shutdowns (P5.9a, #337) on Kestrel and Okan: the wells behind each unit going down,
+"""Production at risk from planned shutdowns (P5.9a, #337) on Kestrel and Ocant: the wells behind each unit going down,
 at their latest test rate, counted once per window of overlapping outages, with the durations used said."""
 
 from datetime import UTC, datetime, timedelta
@@ -101,8 +101,8 @@ def test_a_due_date_without_an_outage_length_is_said_to_be_assumed(kestrel):
     conn.commit()
 
 
-def test_okan_oil_at_risk_behind_a_unit(okan_db):
-    conn = okan_db.conn
+def test_ocant_oil_at_risk_behind_a_unit(ocant_db):
+    conn = ocant_db.conn
     unit = conn.execute(
         "select e.dst as id from edge e join entity w on w.fuzer_id = e.src and w.kind = 'well' "
         "where e.rel = 'flows_to' group by e.dst order by count(*) desc limit 1").fetchone()["id"]

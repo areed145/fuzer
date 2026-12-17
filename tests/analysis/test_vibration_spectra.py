@@ -1,4 +1,4 @@
-"""Vibration spectra (#367): Okan's monthly pump spectra. 10-P-1001B's NDE bearing shows the outer race defect at its
+"""Vibration spectra (#367): Ocant's monthly pump spectra. 10-P-1001B's NDE bearing shows the outer race defect at its
 ball pass frequency and harmonics from August 2025, growing while the overall level barely moves; no other point
 shows an indication."""
 
@@ -7,9 +7,9 @@ import json
 from fuzer.analysis import vibration_spectra as vs
 
 
-def test_the_planted_outer_race_defect_shows_at_its_frequency(okan_db):
-    conn = okan_db.conn
-    key = json.loads((okan_db.data / "answer_keys" / "vibration_spectra.json").read_text())
+def test_the_planted_outer_race_defect_shows_at_its_frequency(ocant_db):
+    conn = ocant_db.conn
+    key = json.loads((ocant_db.data / "answer_keys" / "vibration_spectra.json").read_text())
     out = vs.spectra(conn)
     assert out["verdict"] == "indications"
     assert out["summary"]["with_indications"] == [f"{key['tag']} {key['point']}"]

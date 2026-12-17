@@ -1,5 +1,5 @@
-"""Is the backlog under control (#348), on the Okan field: orders created against closed each month, the open backlog
-at each month's end, and the notification-to-order lag. Okan's backlog grows through late 2025; most of its orders were
+"""Is the backlog under control (#348), on the Ocant field: orders created against closed each month, the open backlog
+at each month's end, and the notification-to-order lag. Ocant's backlog grows through late 2025; most of its orders were
 raised without a notification, and those are counted and left out of the lag."""
 
 from datetime import date
@@ -12,9 +12,9 @@ from fuzer.graph import operations
 from fuzer.plots import maintenance
 
 
-def test_created_closed_and_open_each_month(okan_db):
-    conn = okan_db.conn
-    out = backlog.burn(conn)  # the whole months in the year to Okan's latest daily report
+def test_created_closed_and_open_each_month(ocant_db):
+    conn = ocant_db.conn
+    out = backlog.burn(conn)  # the whole months in the year to Ocant's latest daily report
     months = out["months"]
     assert out["since"].endswith("-01") and months[0]["since"] == out["since"]
     assert out["summary"]["created"] == sum(m["created"] for m in months)
@@ -28,8 +28,8 @@ def test_created_closed_and_open_each_month(okan_db):
         assert len(m["refs"]["created"]) == min(m["created"], 50)
 
 
-def test_lag_leaves_out_orders_with_no_notification(okan_db):
-    lag = backlog.burn(okan_db.conn)["lag"]
+def test_lag_leaves_out_orders_with_no_notification(ocant_db):
+    lag = backlog.burn(ocant_db.conn)["lag"]
     assert lag["without_notification"] > 0  # counted, not dropped
     assert lag["with_notification"] + lag["without_notification"] == lag["orders"]
     assert lag["median_days"] is not None and 0 <= lag["median_days"] <= lag["p90_days"] <= lag["max_days"]
@@ -38,11 +38,11 @@ def test_lag_leaves_out_orders_with_no_notification(okan_db):
     assert (date.fromisoformat(top["ordered"]) - date.fromisoformat(top["notified"])).days == top["lag_days"]
 
 
-def test_burn_reaches_people_and_agents(okan_db):
+def test_burn_reaches_people_and_agents(ocant_db):
     from fuzer import api
     r = TestClient(api.app).get("/plant/backlog-burn")
     assert r.status_code == 200, r.text
     assert r.json()["months"] and r.json()["lag"]["orders"]
     assert mcp_server.backlog_burn()["summary"]["trend"] in ("growing", "steady", "shrinking")
-    fig = maintenance.backlog_burn(okan_db.conn)
+    fig = maintenance.backlog_burn(ocant_db.conn)
     assert [t["name"] for t in fig.data] == ["created", "closed", "open at month end"]

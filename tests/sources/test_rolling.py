@@ -1,5 +1,5 @@
 """A generated facility that rolls forward (#1085): its project names the day its exports were written as today
-(`rolls_from`), and every whole date read from them moves on by the days since, so Okan's latest data day is always
+(`rolls_from`), and every whole date read from them moves on by the days since, so Ocant's latest data day is always
 yesterday. Identifiers and free text stay as written, a re-dated record keeps no daily history, and the work that
 follows the register (the daily report, the plan's SAP maintenance plans) treats the move as a move, not new work. The
 historian joins up across midnight, nothing is dated later than yesterday, the SRE scan moves on a day at a time, and
@@ -18,12 +18,12 @@ from fuzer.ops import daily_report, pipeline, sre
 from fuzer.sources import ingest, instruments, process_model, relative_dates
 from fuzer.sources.relative_dates import place, roll
 
-PACK = load_pack("okan")
-ANCHOR = date(2025, 12, 31)  # Okan's AS_OF: the day its exports were written as today
+PACK = load_pack("ocant")
+ANCHOR = date(2025, 12, 31)  # Ocant's AS_OF: the day its exports were written as today
 TODAY = date(2026, 11, 14)
 DAYS = (TODAY - ANCHOR).days  # 318
 
-pytestmark = pytest.mark.sequence  # one copy of Okan, read on one day and then the next
+pytestmark = pytest.mark.sequence  # one copy of Ocant, read on one day and then the next
 
 
 def on(monkeypatch, today: date, anchor: date | None = ANCHOR) -> None:
@@ -63,27 +63,27 @@ def test_only_a_rolling_facility_closes_just_its_latest_day():
     assert len(daily_report.recheck_days(last)) == 7
 
 
-def test_the_process_model_and_instrument_faults_move_on(monkeypatch, okan_data):
-    as_written = process_model.read(okan_data)
+def test_the_process_model_and_instrument_faults_move_on(monkeypatch, ocant_data):
+    as_written = process_model.read(ocant_data)
     on(monkeypatch, TODAY)
-    rolled = process_model.read(okan_data)
+    rolled = process_model.read(ocant_data)
     e0, e1 = as_written["events"][0], rolled["events"][0]
     assert datetime.fromisoformat(e1["start"]) - datetime.fromisoformat(e0["start"]) == timedelta(days=DAYS)
-    faults = json.loads((okan_data / "instrument_faults.json").read_text())["faults"]
+    faults = json.loads((ocant_data / "instrument_faults.json").read_text())["faults"]
     point = faults[0]["point"]
     a = datetime.fromisoformat(faults[0]["start"]) + timedelta(days=DAYS)
-    assert instruments.load(okan_data).touches(point, a, a + timedelta(minutes=10))
+    assert instruments.load(ocant_data).touches(point, a, a + timedelta(minutes=10))
 
 
-def test_the_historian_runs_on_across_midnight_without_a_step(monkeypatch, okan_data):
+def test_the_historian_runs_on_across_midnight_without_a_step(monkeypatch, ocant_data):
     """Read before midnight and after it (a day further on), the trend joins up: the last value of the day and the
     first of the next differ by no more than the values move every five minutes either side."""
     midnight = datetime.combine(TODAY + timedelta(days=1), datetime.min.time())
     window = (midnight - timedelta(hours=6), midnight + timedelta(hours=6))
     on(monkeypatch, TODAY)
-    before = process_model.ProcessModel(process_model.read(okan_data))
+    before = process_model.ProcessModel(process_model.read(ocant_data))
     on(monkeypatch, TODAY + timedelta(days=1))
-    after = process_model.ProcessModel(process_model.read(okan_data))
+    after = process_model.ProcessModel(process_model.read(ocant_data))
     steps = []
     for point in before.points:
         if not before.covers(point):
@@ -96,11 +96,11 @@ def test_the_historian_runs_on_across_midnight_without_a_step(monkeypatch, okan_
 
 
 @pytest.fixture(scope="module")
-def okan(okan_db, tmp_path_factory):
+def ocant(ocant_db, tmp_path_factory):
     """Its own copy of the exports, so the fingerprints it records are its own."""
     data = tmp_path_factory.mktemp("rolling") / "data"
-    shutil.copytree(okan_db.data, data)
-    return okan_db.conn, data
+    shutil.copytree(ocant_db.data, data)
+    return ocant_db.conn, data
 
 
 def _latest_day(conn) -> str:
@@ -108,8 +108,8 @@ def _latest_day(conn) -> str:
                         "where source = 'ec' and record_type = 'daily_report'").fetchone()["d"]
 
 
-def test_read_today_the_latest_data_day_is_yesterday(okan, monkeypatch):
-    conn, data = okan
+def test_read_today_the_latest_data_day_is_yesterday(ocant, monkeypatch):
+    conn, data = ocant
     first_log = next(csv.DictReader((data / "oplogs.csv").open()))
     on(monkeypatch, TODAY)
     ingest.ingest(conn, data)
@@ -137,8 +137,8 @@ def _upsets_on(conn, unit: str) -> list[dict]:
     return [u for u in sre.upsets(conn, limit=200) if u["first_unit"] == unit]
 
 
-def test_the_scan_reads_the_latest_day(okan, monkeypatch):
-    conn, data = okan
+def test_the_scan_reads_the_latest_day(ocant, monkeypatch):
+    conn, data = ocant
     on(monkeypatch, TODAY)
     monkeypatch.setenv("FUZER_DATA_DIR", str(data))
     out = sre.scan(conn, PACK)
@@ -148,8 +148,8 @@ def test_the_scan_reads_the_latest_day(okan, monkeypatch):
     conn.commit()
 
 
-def test_read_the_next_day_every_date_moves_on_without_daily_history(okan, monkeypatch):
-    conn, data = okan
+def test_read_the_next_day_every_date_moves_on_without_daily_history(ocant, monkeypatch):
+    conn, data = ocant
     plans = conn.execute("select count(*) as n from plan_item where source = 'sap_plan'").fetchone()["n"]
     on(monkeypatch, TODAY + timedelta(days=1))
     out = ingest.ingest(conn, data)
@@ -164,10 +164,10 @@ def test_read_the_next_day_every_date_moves_on_without_daily_history(okan, monke
     conn.commit()
 
 
-def test_the_next_scan_moves_on_and_what_was_going_ends(okan, monkeypatch):
+def test_the_next_scan_moves_on_and_what_was_going_ends(ocant, monkeypatch):
     """A day on, yesterday's story is the day before's: the scan carries on from where it reached, the upset it left
     going ends where it was last seen, and the story's latest day is found again on the new latest day."""
-    conn, data = okan
+    conn, data = ocant
     on(monkeypatch, TODAY + timedelta(days=1))
     monkeypatch.setenv("FUZER_DATA_DIR", str(data))
     out = sre.scan(conn, PACK)
@@ -179,11 +179,11 @@ def test_the_next_scan_moves_on_and_what_was_going_ends(okan, monkeypatch):
     conn.commit()
 
 
-def test_the_day_close_closes_yesterday(okan, okan_db, monkeypatch):
+def test_the_day_close_closes_yesterday(ocant, ocant_db, monkeypatch):
     from fuzer.ops import jobs
 
-    conn, data = okan
+    conn, data = ocant
     on(monkeypatch, TODAY + timedelta(days=1))
     assert jobs.day_close.execute_in_process(
-        resources={"fuzer": jobs.Fuzer(data_dir=str(data), database_url=okan_db.url)}).success
+        resources={"fuzer": jobs.Fuzer(data_dir=str(data), database_url=ocant_db.url)}).success
     assert [r["day"] for r in conn.execute("select distinct day from daily_ops_report")] == [TODAY]

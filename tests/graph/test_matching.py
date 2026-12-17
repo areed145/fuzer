@@ -1,4 +1,4 @@
-"""Matching the legacy registers (JDE, Maximo) to SAP, and the match review queue, on the Okan plant.
+"""Matching the legacy registers (JDE, Maximo) to SAP, and the match review queue, on the Ocant plant.
 
 The generator writes each register's copies of SAP items and answer_keys/matches.json, naming which SAP item
 each record really is and how it was planted (fakeplant.registers): with a serial, without one but scoring high
@@ -16,14 +16,14 @@ from fuzer.evals import evaluate
 from fuzer.graph.resolve import score_equipment
 from fuzer.ops import pipeline
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 
 pytestmark = pytest.mark.sequence  # the review steps change the queue the later steps read
 
 
 @pytest.fixture(scope="module")
-def key(okan_db):
-    return json.loads((okan_db.data / "answer_keys" / "matches.json").read_text())
+def key(ocant_db):
+    return json.loads((ocant_db.data / "answer_keys" / "matches.json").read_text())
 
 
 def cases(key, case, source="jde"):
@@ -45,11 +45,11 @@ def jde_ref(k):
     return f"jde:asset:{k['key']}"
 
 
-def test_registers_are_loaded_and_keyed(okan_db, key):
-    loaded = okan_db.built.loaded
-    gen = okan_db.built.generated
+def test_registers_are_loaded_and_keyed(ocant_db, key):
+    loaded = ocant_db.built.loaded
+    gen = ocant_db.built.generated
     assert gen["jde_assets"] > 100 and gen["maximo_assets"] > 80 and gen["match_pairs"] == len(key)
-    n = {r["source"]: r["n"] for r in okan_db.conn.execute(
+    n = {r["source"]: r["n"] for r in ocant_db.conn.execute(
         "select source, count(*) as n from crosswalk where source in ('jde', 'maximo') group by source")}
     assert n == {"jde": gen["jde_assets"], "maximo": gen["maximo_assets"]}, loaded
     assert {k["case"] for k in key} == {"serial", "score", "review", "ambiguous", "conflict"}
@@ -67,9 +67,9 @@ def stopped(conn, key) -> set[str]:
     return gated(conn) & {k["key"] for k in cases(key, "score")}
 
 
-def test_answer_key_scores(okan_db, key):
-    m = evaluate.matches(okan_db.conn, PACK, key)
-    stopped = gated(okan_db.conn)
+def test_answer_key_scores(ocant_db, key):
+    m = evaluate.matches(ocant_db.conn, PACK, key)
+    stopped = gated(ocant_db.conn)
     assert stopped and stopped <= {k["key"] for k in cases(key, "score")}
     waiting = len(cases(key, "review")) + len(cases(key, "ambiguous")) + len(stopped)
     assert m["pairs"] == len(key) and m["wrong_merges"] == 0 and m["precision"] == 1.0
@@ -77,8 +77,8 @@ def test_answer_key_scores(okan_db, key):
     assert m["recall"] >= 0.9  # the rest wait in the review queue
 
 
-def test_each_case_takes_its_path(okan_db, key):
-    c = okan_db.conn
+def test_each_case_takes_its_path(ocant_db, key):
+    c = ocant_db.conn
     for k in key:
         mine, sap = owner(c, k["source"], k["key"]), owner(c, "sap", k["same_as"]["key"])
         if k["case"] in ("serial", "conflict"):
@@ -101,8 +101,8 @@ def test_spaced_maker_spellings_score_as_equal():
     assert score_equipment(item("sap", "Flowserve"), item("jde", "Sulzer"))[0] < PACK.matching["equipment"]["auto_accept"]
 
 
-def test_review_cases_are_queued_with_reasons(okan_db, key):
-    c = okan_db.conn
+def test_review_cases_are_queued_with_reasons(ocant_db, key):
+    c = ocant_db.conn
     for k in cases(key, "review"):
         items = match_items(c, jde_ref(k))
         assert len(items) == 1 and items[0]["payload"]["score"] == 0.7, k
@@ -113,13 +113,13 @@ def test_review_cases_are_queued_with_reasons(okan_db, key):
     assert all("more than one possible match" in i["payload"]["why"] for i in items)
     sides = {i["payload"][s]["ref"].split(":", 2)[2] for i in items for s in ("left", "right")} - {amb["key"]}
     assert amb["same_as"]["key"] in sides and len(sides) == 2
-    assert okan_db.built.stats["match_reviews"] == len(cases(key, "review")) + 2 + len(gated(c))
+    assert ocant_db.built.stats["match_reviews"] == len(cases(key, "review")) + 2 + len(gated(c))
 
 
-def test_the_gate_stops_matches_on_high_criticality_assets_and_below_99_percent(okan_db):
+def test_the_gate_stops_matches_on_high_criticality_assets_and_below_99_percent(ocant_db):
     """P5.10: an automatic match goes through only at 99% confidence or above, never on an A-criticality asset, and
     the question says what it was sure of and what it needed."""
-    c = okan_db.conn
+    c = ocant_db.conn
     stopped = c.execute("select payload from review_item where kind = 'match' and payload ? 'gate'").fetchall()
     assert stopped
     for p in (r["payload"] for r in stopped):
@@ -140,8 +140,8 @@ def test_the_gate_stops_matches_on_high_criticality_assets_and_below_99_percent(
         "select ref from gate_decision where kind = 'auto_match' and not fired")})
 
 
-def test_conflicting_maker_goes_to_review(okan_db, key):
-    c = okan_db.conn
+def test_conflicting_maker_goes_to_review(ocant_db, key):
+    c = ocant_db.conn
     (k,) = cases(key, "conflict")
     fid = owner(c, "sap", k["same_as"]["key"])[0]
     item = c.execute("select payload from review_item where kind = 'conflict' and status = 'open' and subject = %s",
@@ -152,8 +152,8 @@ def test_conflicting_maker_goes_to_review(okan_db, key):
     assert sap_maker["value"] == item["payload"]["chosen"]  # SAP still wins until someone chooses
 
 
-def test_scrapped_item_with_its_own_serial_stays_apart(okan_db):
-    c = okan_db.conn
+def test_scrapped_item_with_its_own_serial_stays_apart(ocant_db):
+    c = ocant_db.conn
     scrapped = c.execute(
         "select source_key from source_record where source = 'jde' and payload->>'serial' = '69001'"
     ).fetchone()["source_key"]
@@ -165,7 +165,7 @@ def test_scrapped_item_with_its_own_serial_stays_apart(okan_db):
 
 
 @pytest.fixture(scope="module")
-def api(okan_db):
+def api(ocant_db):
     from fuzer.api import app
 
     return TestClient(app)
@@ -180,8 +180,8 @@ def _decide(api, item_id, decision):
     assert "error" not in rebuilder.last, rebuilder.last
 
 
-def test_accepting_a_match_merges_and_survives_rebuild(okan_db, key, api):
-    c = okan_db.conn
+def test_accepting_a_match_merges_and_survives_rebuild(ocant_db, key, api):
+    c = ocant_db.conn
     k = cases(key, "review")[0]
     (item,) = match_items(c, jde_ref(k))
     _decide(api, item["id"], "accept")
@@ -194,8 +194,8 @@ def test_accepting_a_match_merges_and_survives_rebuild(okan_db, key, api):
                                                             - 1 + len(stopped(c, key)))
 
 
-def test_rejecting_one_side_of_an_ambiguous_match_lets_the_other_merge(okan_db, key, api):
-    c = okan_db.conn
+def test_rejecting_one_side_of_an_ambiguous_match_lets_the_other_merge(ocant_db, key, api):
+    c = ocant_db.conn
     (amb,) = cases(key, "ambiguous")
     right = amb["same_as"]["key"]
     wrong = next(i for i in match_items(c, jde_ref(amb))
@@ -211,8 +211,8 @@ def test_rejecting_one_side_of_an_ambiguous_match_lets_the_other_merge(okan_db, 
     assert m["wrong_merges"] == 0 and m["not_merged"] == len(cases(key, "review")) - 1 + len(stopped(c, key))
 
 
-def test_rejecting_a_match_keeps_records_apart(okan_db, key, api):
-    c = okan_db.conn
+def test_rejecting_a_match_keeps_records_apart(ocant_db, key, api):
+    c = ocant_db.conn
     k = cases(key, "review")[1]
     (item,) = match_items(c, jde_ref(k))
     _decide(api, item["id"], "reject")

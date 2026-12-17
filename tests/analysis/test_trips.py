@@ -1,4 +1,4 @@
-"""Compressor trip diagnosis on the Okan stories: each train tripped for its own reason (train B on 20-K-2200B's
+"""Compressor trip diagnosis on the Ocant stories: each train tripped for its own reason (train B on 20-K-2200B's
 bearing vibration, train A on 20-K-2300A's discharge temperature behind a fouled after-cooler, train C on liquid
 carried over from the inlet separator), and the data says which moved first, how long before, and what to check
 before the restart. A second trip of the same kind inside 30 days is an inspection, not another restart. Raised for
@@ -11,16 +11,16 @@ from fuzer.analysis.calcs import CalcError
 from fuzer.core.pack import load_pack
 from fuzer.graph import queries
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 
 
 @pytest.fixture(scope="module")
-def conn(okan_db):
+def conn(ocant_db):
     from fuzer.workflow import engine
 
-    engine.load_defaults(okan_db.conn)
-    okan_db.conn.commit()
-    yield okan_db.conn
+    engine.load_defaults(ocant_db.conn)
+    ocant_db.conn.commit()
+    yield ocant_db.conn
 
 
 def fid(conn, ref):

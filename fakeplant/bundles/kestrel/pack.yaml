@@ -96,7 +96,7 @@ classification:
     atlas copco: Atlas Copco
   extra_classes: {}
 
-# Kestrel's own SAP catalog codes (not Okan's D01/C01/A01), mapped onto ISO 14224.
+# Kestrel's own SAP catalog codes (not Ocant's D01/C01/A01), mapped onto ISO 14224.
 maintenance_codes:
   damage: {DM-VIB: VIB, DM-LEAK: ELP, DM-OHT: OHE, DM-NOI: NOI, DM-FTS: FTS, DM-AIR: AIR, DM-PDE: PDE, DM-LOO: LOO,
            DM-PLU: PLU}

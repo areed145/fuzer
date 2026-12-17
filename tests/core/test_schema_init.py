@@ -90,7 +90,7 @@ def test_a_database_from_before_the_split_moves_shared_tables_in_place(url):
         c.execute("insert into access_account (id, tenant_id, object_id, display_name, enabled, owner) "
                   "values ('a1', 't', 'o', 'Ana', true, true)")
         c.execute("insert into setting (scope, key, value, updated_by) values ('global', 'demo.enabled', 'false', 'ana')")
-        c.execute("insert into project (name, config, updated_by) values ('okan', '{}', 'ana')")
+        c.execute("insert into project (name, config, updated_by) values ('ocant', '{}', 'ana')")
         c.execute("insert into setting_history (scope, key, new, by) values ('global', 'demo.enabled', 'false', 'ana')")
         # Put them back where an older release kept them.
         for t in ("access_account", "access_role", "access_membership", "access_session",
@@ -104,7 +104,7 @@ def test_a_database_from_before_the_split_moves_shared_tables_in_place(url):
         assert c.execute("select to_regclass('public.access_account') as t").fetchone()["t"] is None
         assert c.execute("select display_name from access_account").fetchone()["display_name"] == "Ana"
         assert c.execute("select value from setting where key = 'demo.enabled'").fetchone()["value"] is False
-        assert c.execute("select name from project").fetchone()["name"] == "okan"
+        assert c.execute("select name from project").fetchone()["name"] == "ocant"
         c.execute("insert into setting_history (scope, key, new, by) values ('global', 'x', '1', 'ana')")  # sequence moved too
         c.rollback()
 

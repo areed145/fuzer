@@ -1,5 +1,5 @@
 """P3.7a (#936): the LDAR source pack brings work. A component found leaking in consecutive surveys and still leaking at
-its latest screening is work for the engineer until it screens clean. On Okan, 20-K-2300A's dry gas seal vent leaks in
+its latest screening is work for the engineer until it screens clean. On Ocant, 20-K-2300A's dry gas seal vent leaks in
 the May, August and November 2025 surveys; every other leak was repaired before the next survey."""
 
 import pytest
@@ -9,7 +9,7 @@ from fuzer.core.pack import load_pack
 from fuzer.ops import emissions
 from fuzer.sources import packs
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 KEY = "20-K-2300A dry gas seal vent"
 
 
@@ -25,8 +25,8 @@ def test_the_ldar_and_ec_packs_bring_their_detectors_and_work_types():
 
 
 @pytest.mark.integration
-def test_a_leak_found_in_consecutive_surveys_is_work_until_it_screens_clean(okan_db):
-    conn = okan_db.conn
+def test_a_leak_found_in_consecutive_surveys_is_work_until_it_screens_clean(ocant_db):
+    conn = ocant_db.conn
     try:
         assert emissions.watch_repeat_leaks(conn, now="2025-05-20")["raised"] == []  # leaking once: a repair to do
         out = emissions.watch_repeat_leaks(conn, now="2025-08-14")
@@ -52,9 +52,9 @@ def test_a_leak_found_in_consecutive_surveys_is_work_until_it_screens_clean(okan
 
 
 @pytest.mark.integration
-def test_a_gas_balance_open_for_days_is_work_until_it_closes(okan_db):
+def test_a_gas_balance_open_for_days_is_work_until_it_closes(ocant_db):
     """The GGCP fuel gas meter reads zero from 15 September to 8 October 2025 while the trains keep burning fuel."""
-    conn = okan_db.conn
+    conn = ocant_db.conn
     try:
         assert emissions.watch_gas_balance(conn, now="2025-09-10")["raised"] == []
         assert emissions.watch_gas_balance(conn, now="2025-09-16")["raised"] == []  # two days open: not yet

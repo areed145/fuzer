@@ -60,8 +60,8 @@ trip taking a train's capacity out of the lift gas header, header pressure
 setting wells' injection rate and casing pressure, oil from lift gas by each
 well's performance curve, wellhead pressure through an equal-percentage choke,
 pump head and power from a quadratic curve, a hunting level transmitter, and
-liquid carryover between vessels. On Okan, 998 points are modelled; the rest,
-and the Okan asset, keep the per-point signals. A month of 12 points reads
+liquid carryover between vessels. On Ocant, 998 points are modelled; the rest,
+and the Ocant asset, keep the per-point signals. A month of 12 points reads
 in about 20 ms.
 
 Instruments and the historian (#868): real readings also carry what the instruments and the historian did
@@ -73,7 +73,7 @@ I/O Timeout on every point of one jacket's RTU for an hour or more. Faults apply
 the model. The synthetic provider leaves bad values out, as the PI reader does, and the analyses line
 values up by time, not by order. The fake PI serves the states as PI system digital states (`Good`
 false), and `recorded` returns the archive after swinging-door compression (the point's `compdev`, else
-0.2% of its level). Okan plants about 25 faults and 3 outages from June 2024 to December 2025, away from
+0.2% of its level). Ocant plants about 25 faults and 3 outages from June 2024 to December 2025, away from
 the quarter its normal ranges are learned on. They go on transmitters with no alarm or IOW that aren't a
 run signal, so limits, excursions and operating modes are unchanged. Instrument health finds every
 frozen, stuck, noisy and pinned fault. Drift needs a redundant twin to find, and a gap is only a gap.
@@ -81,7 +81,7 @@ frozen, stuck, noisy and pinned fault. Drift needs a redundant twin to find, and
 Real well upsets (#904): `evals/3w/` keeps eight real instances from Petrobras's 3W Dataset (CC BY 4.0,
 its licence and attribution beside it): two of normal operation, and an abrupt rise in water cut, two
 spurious DHSV closures, a rapid productivity loss and two quick choke restrictions, each a few hours at
-1 Hz with its onset labelled. `fuzer.evals.wells3w` replays one onto a fake Okan well (`Overlay`, a source
+1 Hz with its onset labelled. `fuzer.evals.wells3w` replays one onto a fake Ocant well (`Overlay`, a source
 over any other): tree pressure as WHP, tree temperature as WHT and annulus pressure as CASP, scaled to the
 well's level, the last value held for three hours after the record ends. `score(src)` runs change
 detection as the SRE's steps detector reads (10-minute steps, 180-minute windows) and instrument health
@@ -189,7 +189,7 @@ point, dated and with their source record, in `point_limit`:
 - **Alarm limits** (HiHi / Hi / Lo / LoLo): PI AF limit traits on an attribute (`pi_af_element.yaml`,
   a `limits` block over each attribute) and DCS / SCADA alarm exports (`dcs_alarm.yaml`: one row per
   alarm, the DCS's names for the types mapped, enabled flag, priority, last change). When both give
-  one, the first source in the pack's `limits.priority` counts (Okan: the DCS, which actually alarms).
+  one, the first source in the pack's `limits.priority` counts (Ocant: the DCS, which actually alarms).
   Where the DCS also exports its alarm and event journal (`dcs_alarm_journal.yaml`, #859: ALARM, ACK, RTN,
   SHELVE, SUPPRESS and STATE events to the second), the alarm analyses count the alarms it logged over the
   windows it covers, matched to points through these limits, instead of deriving them from readings.
@@ -203,7 +203,7 @@ point, dated and with their source record, in `point_limit`:
   (chokes, valves) are left out (`limits.not_learned`).
 
 **Operating mode.** A point's unit is the equipment tag its instrument belongs to, or the well. A unit
-runs when its run signal, the first of its points matching the pack's `limits.run_signals` (Okan:
+runs when its run signal, the first of its points matching the pack's `limits.run_signals` (Ocant:
 motor power, turbine speed, vibration, choke opening), is above a level; it is in `startup` for
 `settle_minutes` after it starts. Units without a signal (scrubbers, coolers) follow the units in the
 same area and train (the train `graph.structure` reads from piping and drives), else the area. Excursions count only while
@@ -229,7 +229,7 @@ finds.
 Limits show on trends (dashed lines, IOWs solid, learned grey; off-scale ones named), on each series
 from `/entities/{id}/values`, in the troubleshooting brief, and through the `limits(ref)` MCP tool.
 
-Okan's limits are set from its process model run without the stories (choke moves kept), so the
+Ocant's limits are set from its process model run without the stories (choke moves kept), so the
 stories cross them: train A's fouled 3rd stage after-cooler breaches IOW-001 (critical, 144 degC, 2 h)
 on hot afternoons in summer 2025 and IOW-004 (standard) for weeks; the inlet separator's high level in
 November 2024. Planted faults (answer key `limits.json`): AF Hi typed in psi, DCS limits moved without

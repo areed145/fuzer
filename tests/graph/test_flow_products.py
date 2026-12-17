@@ -1,6 +1,6 @@
 """What each flow edge carries (P2.7, #205): taken from the source's service where it says, else worked out from the
 nodes' process types, and left unsaid where nothing settles it. Kestrel's EC network states no service at all, so
-every product there is worked out; Okan's lift gas network says its own."""
+every product there is worked out; Ocant's lift gas network says its own."""
 
 import pytest
 from test_calibration import kestrel  # noqa: F401  (the Kestrel bundle, built fresh)
@@ -71,8 +71,8 @@ def test_kestrel_gas_plant_says_what_every_edge_carries(kestrel):  # noqa: F811
     assert all(v["props"]["product_basis"] != "source" for v in e.values())  # Kestrel's export says no service
 
 
-def test_okan_lift_gas_says_its_own_and_wells_carry_what_they_make(okan_db):
-    e = _edges(okan_db.conn)
+def test_ocant_lift_gas_says_its_own_and_wells_carry_what_they_make(ocant_db):
+    e = _edges(ocant_db.conn)
     props = {k: v["props"] or {} for k, v in e.items()}
     lift = [p for k, p in props.items() if e[k]["rel"] == "lift_gas_to"]
     assert lift and all((p["product"], p["product_basis"]) == ("lift_gas", "source") for p in lift)
@@ -90,5 +90,5 @@ def test_okan_lift_gas_says_its_own_and_wells_carry_what_they_make(okan_db):
         ("PP-LPSEP", "PP-OILMTR"),
         ("PP-OILMTR", "ESCRAVOS-TERM"),
     }, unsaid
-    stats = products.build(okan_db.conn)["flow_products"]  # the same again: re-running changes nothing
+    stats = products.build(ocant_db.conn)["flow_products"]  # the same again: re-running changes nothing
     assert stats["unknown"] == len(unsaid) and sum(stats.values()) == len(e)

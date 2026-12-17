@@ -1,5 +1,5 @@
-"""Shared test databases (#137): the Okan fake plant is generated, ingested and rebuilt once per session into a
-template database on the embedded test Postgres; each test module that asks for it (`okan_db`) gets its own
+"""Shared test databases (#137): the Ocant fake plant is generated, ingested and rebuilt once per session into a
+template database on the embedded test Postgres; each test module that asks for it (`ocant_db`) gets its own
 copy (CREATE DATABASE ... TEMPLATE, a file copy), so modules can write without
 seeing each other's changes and nothing is rebuilt twice.
 
@@ -41,7 +41,7 @@ os.environ.pop("FUZER_ANTHROPIC_API_KEY", None)
 os.environ["FUZER_LIVE_EVENTS"] = "off"
 os.environ["FUZER_AUTH_MODE"] = "local"  # Legacy API fixtures opt into trusted loopback attribution explicitly.
 
-PLANTS = {"okan": ("okan", "okan")}  # name: (generator module, pack)
+PLANTS = {"ocant": ("ocant", "ocant")}  # name: (generator module, pack)
 
 
 @dataclass
@@ -140,15 +140,15 @@ def _plant_db(request, built: dict, name: str):
 
 
 @pytest.fixture(scope="session")
-def okan_data(_templates) -> Path:
-    """The Okan field's generated files (read-only: a module that edits them generates its own)."""
-    return _template(_templates, "okan").data
+def ocant_data(_templates) -> Path:
+    """The Ocant field's generated files (read-only: a module that edits them generates its own)."""
+    return _template(_templates, "ocant").data
 
 
 @pytest.fixture(scope="module")
-def okan_db(request, _templates):
-    """This module's copy of the Okan field, ingested and rebuilt: Plant(conn, data, url, built)."""
-    yield from _plant_db(request, _templates, "okan")
+def ocant_db(request, _templates):
+    """This module's copy of the Ocant field, ingested and rebuilt: Plant(conn, data, url, built)."""
+    yield from _plant_db(request, _templates, "ocant")
 
 
 @pytest.hookimpl(wrapper=True)
@@ -168,9 +168,9 @@ def _shared_connection_left_clean(request):
     would need. A test that already failed keeps its own failure: a half-finished transaction is expected."""
     shared = {}  # the plant's connection, and a module's own shared `conn` fixture (often the same one)
     defs = request.node._fixtureinfo.name2fixturedefs
-    if "okan_db" in request.fixturenames:
-        c = request.getfixturevalue("okan_db").conn
-        shared[id(c)] = ("okan_db", c)
+    if "ocant_db" in request.fixturenames:
+        c = request.getfixturevalue("ocant_db").conn
+        shared[id(c)] = ("ocant_db", c)
     if "conn" in request.fixturenames and defs.get("conn") and defs["conn"][-1].scope != "function":
         if isinstance(c := request.getfixturevalue("conn"), psycopg.Connection):  # a test's own conn isn't shared
             shared.setdefault(id(c), ("conn", c))
@@ -195,7 +195,7 @@ def _shared_connection_left_clean(request):
 # ---- tiers -----------------------------------------------------------------------------------------
 
 E2E = {"test_replay", "test_ops_eval", "test_eval", "test_up"}  # replays and evals: CI and nightly
-PLANT_FIXTURES = {"okan_db", "okan_data"}
+PLANT_FIXTURES = {"ocant_db", "ocant_data"}
 DB_USE = ("db.connect(", "db.reset(", "TestClient(", "mcp_server.", "ingest.ingest(")
 _src: dict[str, str] = {}
 

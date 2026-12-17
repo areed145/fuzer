@@ -13,7 +13,7 @@ The shape follows Graphiti / Zep (arXiv 2501.13956), in Postgres:
   answer's entities and says which ones each new fact replaces. Only a replaced fact that shares an entity
   with the new one is ended.
 
-**Review:** with the setting `agents.memory_review` on (the default), a learned fact waits as `proposed` on Ops IQ,
+**Review:** with the setting `agents.memory_review` on (the default), a learned fact waits as `proposed` on IQ,
 Knowledge, and the facts it would replace stay current until a person approves it (`approve`); a rejected one is kept
 as `rejected` with who and why (`reject`). Only current facts are recalled.
 

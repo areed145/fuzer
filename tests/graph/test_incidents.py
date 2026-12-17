@@ -10,13 +10,13 @@ from fuzer.core.pack import load_pack
 from fuzer.graph import incidents, llm_links, queries
 from fuzer.ops import pipeline
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 
 
 @pytest.fixture(scope="module")
-def conn(okan_db):
+def conn(ocant_db):
     """With the operator logs read (by a fake Claude) into events, so incidents have them."""
-    c = okan_db.conn
+    c = ocant_db.conn
     llm_links.run(c, PACK, client=FakeClaude(), workers=1, sources=["oplog"])
     pipeline.rebuild(c, PACK)
     yield c

@@ -46,8 +46,8 @@ def _same(conn) -> dict:
     return seen
 
 
-def test_the_api_and_an_agent_agree_on_okan(okan_db):
-    seen = _same(okan_db.conn)
+def test_the_api_and_an_agent_agree_on_ocant(ocant_db):
+    seen = _same(ocant_db.conn)
     assert seen["production.efficiency"]["value"] is not None
     assert seen["context.completeness"]["value"] is not None and seen["sources.straight_through"]["value"] > 50
 
@@ -57,21 +57,21 @@ def test_the_api_and_an_agent_agree_on_kestrel(request):
     assert seen["context.completeness"]["value"] is not None
 
 
-def _okan_facility(conn) -> str:
+def _ocant_facility(conn) -> str:
     return conn.execute("select distinct dst from edge where rel = 'reports_on'").fetchone()["dst"]
 
 
-def test_a_scope_rolls_up_what_is_beneath_it_and_a_window_ends_on_its_day(okan_db):
+def test_a_scope_rolls_up_what_is_beneath_it_and_a_window_ends_on_its_day(ocant_db):
     from fuzer.core import pack as packs
 
-    conn, pack = okan_db.conn, packs.current_pack(okan_db.conn)
-    fac = _okan_facility(conn)
+    conn, pack = ocant_db.conn, packs.current_pack(ocant_db.conn)
+    fac = _ocant_facility(conn)
     whole = metrics.value(conn, pack, "downtime.events", window="ytd", history=True)
     assert whole["window"] == "ytd" and whole["scope"] is None and whole["value"] > 0
     assert whole["as_of"] == "2025-12-30"  # the last production day: its cut-off
     assert len(whole["history"]) == metrics.HISTORY_WEEKS and whole["previous"] is not None
     on_fac = metrics.value(conn, pack, "downtime.events", scope=fac, window="ytd")
-    assert on_fac["scope"] == fac and on_fac["value"] == whole["value"]  # every stop is on Okan's register
+    assert on_fac["scope"] == fac and on_fac["value"] == whole["value"]  # every stop is on Ocant's register
     by_cause = metrics.value(conn, pack, "production.deferred", window="ytd", grain="cause")
     assert round(sum(r["value"] for r in by_cause["rows"]), 2) == by_cause["value"]
     by_well = metrics.value(conn, pack, "downtime.events", window="ytd", grain="well")
@@ -93,7 +93,7 @@ def test_a_scope_rolls_up_what_is_beneath_it_and_a_window_ends_on_its_day(okan_d
         metrics.value(conn, pack, "work.backlog", scope="fz-nothing")
 
 
-def test_row_sets_and_measure_trends_read_the_same_model(okan_db):
+def test_row_sets_and_measure_trends_read_the_same_model(ocant_db):
     from fastapi.testclient import TestClient
 
     from fuzer import api
@@ -101,8 +101,8 @@ def test_row_sets_and_measure_trends_read_the_same_model(okan_db):
     from fuzer.core import pack as packs
     from fuzer.core import rowsets
 
-    conn, pack = okan_db.conn, packs.current_pack(okan_db.conn)
-    fac = _okan_facility(conn)
+    conn, pack = ocant_db.conn, packs.current_pack(ocant_db.conn)
+    fac = _ocant_facility(conn)
     stops = rowsets.read(conn, pack, "downtime.events", scope=fac, window="ytd", limit=5)
     assert stops["total"] == metrics.value(conn, pack, "downtime.events", scope=fac, window="ytd")["value"]
     assert len(stops["rows"]) == 5 and stops["rows"][0]["href"].startswith("/e/fz-downtime-")

@@ -1,4 +1,4 @@
-"""The machinery engineer's second look, on the Okan stories: the API 670 protection channels (20-K-2200B's thrust
+"""The machinery engineer's second look, on the Ocant stories: the API 670 protection channels (20-K-2200B's thrust
 bearing walked half a millimetre before its March 2024 trips), outright surges on 20-K-2100C in December 2025, train
 B's 3rd stage dry gas seal passing more and more gas, train A's turbine lube oil filter plugging, train C's turbine
 with a lean combustor behind exhaust thermocouple 4, train B's turbine close to its hot section inspection on fired
@@ -12,16 +12,16 @@ from fuzer.analysis.calcs import CalcError
 from fuzer.core.pack import load_pack
 from fuzer.graph import queries
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 
 
 @pytest.fixture(scope="module")
-def conn(okan_db):
+def conn(ocant_db):
     from fuzer.workflow import engine
 
-    engine.load_defaults(okan_db.conn)
-    okan_db.conn.commit()
-    yield okan_db.conn
+    engine.load_defaults(ocant_db.conn)
+    ocant_db.conn.commit()
+    yield ocant_db.conn
 
 
 def fid(conn, ref):
