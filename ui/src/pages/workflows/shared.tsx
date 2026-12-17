@@ -167,7 +167,7 @@ export function SampleTeam({ onAdded }: { onAdded?: () => void }) {
   const demo = useAsync(() => api.demoConfig(), []);
   const people = useAsync(() => api.workPeople(), []);
   const { busy, error, run } = useAction();
-  if (session?.mode === "microsoft" || !configure || !demo.data?.enabled || !people.data) return null;
+  if (session?.mode === "cloudflare" || !configure || !demo.data?.enabled || !people.data) return null;
   const sample = new Set(SAMPLE_TEAM.map((p) => p.name));
   if (people.data.some((p) => !sample.has(p.name))) return null;  // someone's own roster: leave it alone
   const have = new Set(people.data.map((p) => p.name));

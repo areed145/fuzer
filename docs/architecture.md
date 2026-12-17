@@ -638,13 +638,12 @@ The HTTP API the app uses. More in [deployment](deployment.md).
 - **Code:** [`src/fuzer/api`](https://github.com/areed145/fuzer/tree/main/src/fuzer/api)
 - **Uses:** agents, analysis, core, graph, ops, plots, sources, workflow
 - **Writes** ([schema](schema.md)):
-    - `access_login`
     - `access_session`
     - `ai_eval_run`
     - `feedback`
     - `pinned_link`
     - `value_ranking`
-- **Settings:** `access.session_hours`, `agents.case_cap_usd`, `demo.enabled`, `notify.app_url` ([settings](settings.md))
+- **Settings:** `agents.case_cap_usd`, `demo.enabled`, `notify.app_url` ([settings](settings.md))
 - **Tests:** [`tests/api`](https://github.com/areed145/fuzer/tree/main/tests/api)
 
 ### Command line
@@ -670,7 +669,6 @@ Database, settings, projects and packs, Claude calls, tags and units: used by ev
     - `access_document_group`
     - `access_event`
     - `access_group_grant`
-    - `access_login`
     - `access_membership`
     - `access_project_grant`
     - `access_role`
@@ -693,7 +691,6 @@ Database, settings, projects and packs, Claude calls, tags and units: used by ev
     - `access_document_group`
     - `access_event`
     - `access_group_grant`
-    - `access_login`
     - `access_membership`
     - `access_project_grant`
     - `access_role`
@@ -709,5 +706,5 @@ Database, settings, projects and packs, Claude calls, tags and units: used by ev
     - `schema_version`
     - `setting`
     - `setting_history`
-- **Settings:** `access.session_hours`, `assistant.retention_days`, `audit.retention_days`, `llm.budget_alert_pct`, `llm.budget_usd_month`, `llm.effort`, `llm.model`, `llm.pid_model`, `sre.handoff.max_usd` ([settings](settings.md))
+- **Settings:** `assistant.retention_days`, `audit.retention_days`, `llm.budget_alert_pct`, `llm.budget_usd_month`, `llm.effort`, `llm.model`, `llm.pid_model`, `sre.handoff.max_usd` ([settings](settings.md))
 - **Tests:** [`tests/core`](https://github.com/areed145/fuzer/tree/main/tests/core)

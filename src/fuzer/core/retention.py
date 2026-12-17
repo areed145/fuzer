@@ -1,7 +1,8 @@
 """How long Fuzer keeps what it records about people (R.5d, D9 in docs/ot-security.md): sign-in sessions, the access
 log the audit record reads, and assistant conversations. Each is a setting with a stated default:
 
-    access.session_hours       8      a session ends this long after sign-in; ended ones are deleted daily
+    (sessions)                        a session ends with the Cloudflare Access token it belongs to; ended ones
+                                      are deleted daily
     audit.retention_days       0      access events (sign-ins, permission changes, exports) older than this are
                                       deleted; 0 keeps every one
     assistant.retention_days   0      a conversation untouched this long goes, with its answers and images;
@@ -26,8 +27,7 @@ def run(conn, now: datetime | None = None) -> dict:
     from . import access
 
     now = now or datetime.now(UTC)
-    out = {"sessions": conn.execute("delete from access_session where expires_at <= %s", (now,)).rowcount
-           + conn.execute("delete from access_login where expires_at <= %s", (now,)).rowcount,
+    out = {"sessions": conn.execute("delete from access_session where expires_at <= %s", (now,)).rowcount,
            "access_events": 0}
     days = settings.get(conn, "audit.retention_days")
     if days > 0:
@@ -42,9 +42,8 @@ def run(conn, now: datetime | None = None) -> dict:
 
 def policy(conn) -> dict:
     """The retention in force, in words, for the audit export and the Settings page."""
-    hours = settings.get(conn, "access.session_hours")
     audit, talk = settings.get(conn, "audit.retention_days"), settings.get(conn, "assistant.retention_days")
-    return {"sessions": f"a session ends {hours} h after sign-in and is deleted once ended",
+    return {"sessions": "a session ends with its Cloudflare Access token and is deleted once ended",
             "audit": f"access events are kept {audit} days" if audit else "access events are kept indefinitely",
             "conversations": (f"assistant conversations go {talk} days after their last message" if talk
                               else "assistant conversations are kept until their owner deletes them"),

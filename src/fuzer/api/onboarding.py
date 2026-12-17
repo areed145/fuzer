@@ -193,14 +193,14 @@ def _go_live(conn) -> dict:
         auth = access.readiness()
     except access.AccessError as e:
         auth = {"mode": "invalid", "configured": False, "error": str(e)}
-    if auth["mode"] != "microsoft":
+    if auth["mode"] != "cloudflare":
         blocked = True
         gaps.append(_gap("sign-in is in local attribution mode", "nobody but this computer can use it, and decisions "
                          "aren't tied to named accounts", "#/settings"))
     elif not auth["configured"]:
         blocked = True
-        gaps.append(_gap("Microsoft sign-in isn't configured", "nobody can sign in", "#/settings"))
-    if not conn.execute("select 1 from access_account where owner and enabled").fetchone():
+        gaps.append(_gap("Cloudflare Access sign-in isn't configured", "nobody can sign in", "#/settings"))
+    if not access.has_owner(conn):
         blocked = True
         gaps.append(_gap("no owner", "nobody can approve accounts or grant access, so new people wait at sign-in",
                          "#/users"))

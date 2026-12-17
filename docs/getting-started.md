@@ -28,9 +28,9 @@ FUZER_AUTH_MODE=local uv run fuzer up    # trusted local development; open http:
 ```
 
 Local mode is attribution-only and loopback-only; do not expose it through a proxy or tunnel.
-For a shared deployment, use the default Microsoft sign-in mode and follow
-[Microsoft registration and owner setup](deployment.md#microsoft-sign-in-and-first-owner).
-Personal Microsoft accounts and work/school accounts are supported. An approved signed-in visitor can follow the
+For a shared deployment, put the site behind Cloudflare Access (the default sign-in mode) and follow
+[Cloudflare Access sign-in and owner setup](deployment.md#sign-in-through-cloudflare-access-and-the-first-owner).
+Whoever the Access policies let through gets an account for an owner to approve. An approved signed-in visitor can follow the
 guided Okan investigation at `#/investigate/okan` with no AI key; it is no longer in the menu. Paid questions and
 shared task actions require deliberate confirmation and existing permissions.
 
@@ -75,7 +75,7 @@ Things to try:
   [Where work goes](work-map.md) shows the path each kind of work takes.
 - **Work > My work**: set your name with the account button at the top right first (try `riley`, the sample ops
   lead, or `sam`, a field operator). This is decision attribution, not authentication, **in explicit local mode
-  only**. In Microsoft mode, the server supplies your signed-in identity; an owner grants application access, and
+  only**. Behind Cloudflare Access, the server supplies your signed-in identity; an owner grants application access, and
   workflow roles are assigned under **Settings > Users**.
 - **Plan**: the timeline, then **Schedules** for the turnaround and the planning system's projects as Gantt boards,
   and **Resources** for demand against capacity.

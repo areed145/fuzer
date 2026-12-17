@@ -86,7 +86,7 @@ Users owns account approval/disablement, owner and application-role grants, work
 coverage and routing defaults. Its Accounts & access view is owner-only; configuration administrators
 may use Workflow assignments & routing without reading the owner-only account catalog or granting
 application access. Effective access cites saved application roles or owner status. Account identity
-uses Microsoft's validated tenant/object IDs and the stable actor, never display-name inference.
+uses the email Cloudflare Access verified and the stable actor, never display-name inference.
 Legacy roster names remain explicit; they are not automatically merged with accounts.
 
 `#/access` redirects to `#/users`; `#/settings?view=people` redirects to the workflow view.

@@ -58,8 +58,8 @@ def server_error(request, error):
     return JSONResponse({"detail": "Internal Server Error"}, status_code=500)
 
 
-def cookie_name(kind: str) -> str:
-    return ("__Host-" if access.public_url().startswith("https://") else "") + "fuzer_" + kind
+# Cloudflare Access adds its signed token to every request it lets through to the origin.
+ASSERTION = "cf-access-jwt-assertion"
 
 
 def local_request(request: Request) -> bool:
@@ -67,18 +67,29 @@ def local_request(request: Request) -> bool:
             and request.url.hostname in ("localhost", "127.0.0.1", "::1", "testserver"))
 
 
+def assertion(request: Request) -> str:
+    return request.headers.get(ASSERTION, "")
+
+
 def identify(request: Request) -> access.Principal | None:
     if access.mode() == "local":
         if not local_request(request):
-            raise HTTPException(403, "Local attribution mode accepts loopback requests only; configure Microsoft sign-in")
+            raise HTTPException(403, "Local attribution mode accepts loopback requests only; configure Cloudflare Access")
         return None
     if not access.configured():
-        raise HTTPException(503, "Microsoft sign-in is not configured. Contact the deployment owner.")
-    token = request.cookies.get(cookie_name("session"), "")
-    with db.connect() as conn:
-        person = access.session(conn, token) if token else None
+        raise HTTPException(503, "Cloudflare Access is not configured. Contact the deployment owner.")
+    token = assertion(request)
+    if not token:
+        raise HTTPException(401, "Open Fuzer through Cloudflare Access to sign in")
+    try:
+        with db.connect() as conn:
+            person = access.authenticate(conn, token)
+    except access.Unreachable as e:
+        raise HTTPException(503, str(e)) from e
+    except access.AccessError as e:
+        raise HTTPException(401, str(e)) from e
     if person is None:
-        raise HTTPException(401, "Sign in with Microsoft to continue")
+        raise HTTPException(401, "Sign in through Cloudflare Access to continue")
     return person
 
 

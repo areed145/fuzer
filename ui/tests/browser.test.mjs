@@ -184,7 +184,7 @@ test("Wave 1 Downtime rankings fit mobile and recover a failed ranking read", as
   test("Wave 1 sign-in distinguishes approval from enabled accounts lacking application access", async () => {
     let user = { ...signedInUser, enabled: false };
     const protectedRequests = [];
-    await page.route("**/auth/me", route => route.fulfill({ json: { mode: "microsoft", configured: true, user } }));
+    await page.route("**/auth/me", route => route.fulfill({ json: { mode: "cloudflare", configured: true, user } }));
     page.on("request", request => {
       if (["/stats", "/work/inbox", "/auth/access"].includes(new URL(request.url()).pathname)) protectedRequests.push(request.url());
     });
@@ -1538,7 +1538,7 @@ for (const [name, width, height] of [["phone", 390, 844], ["desktop", 1440, 900]
       await tabs.getByRole("link", { name: "List" }).waitFor();
     }
     // the demo account acting as every role (tour B, finding 2): My work as well, from Tower and from a case
-    await page.route("**/auth/me", (route) => route.fulfill({ json: { mode: "microsoft", configured: true, user: {
+    await page.route("**/auth/me", (route) => route.fulfill({ json: { mode: "cloudflare", configured: true, user: {
       id: "demo", actor: "user:demo", display_name: "Demo account", roles: ["operator", "ops_lead", "engineer", "data_steward"],
       permissions: ["operate", "read"], inspect: true, owner: false, acting_here: [] } } }));
     await page.unroute("**/work/inbox?*");
@@ -1749,7 +1749,7 @@ const signedInUser = {
 
 const setupSettings = {
   project: "okan", projects: ["okan"],
-  deployment: { mode: "microsoft", configured: true, bootstrap_present: true },
+  deployment: { mode: "cloudflare", configured: true, team: "team.cloudflareaccess.com", bootstrap_present: true },
   settings: [
     { key: "agents.provider", group: "Agents", type: "choice", value: "anthropic", default: "anthropic",
       global: null, project: null, from: "default", restart: true, scopes: ["global", "project"], description: "Assistant provider" },
@@ -1767,7 +1767,7 @@ const setupSettings = {
 
 test("The demo account goes anywhere, view only on configuration, and picks the role it acts as (#1068)", async () => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.route("**/auth/me", (route) => route.fulfill({ json: { mode: "microsoft", configured: true,
+  await page.route("**/auth/me", (route) => route.fulfill({ json: { mode: "cloudflare", configured: true,
     user: { ...signedInUser, id: "demo", actor: "user:demo", display_name: "Demo account", roles: ["operator"],
       permissions: ["operate", "read"], inspect: true } } }));
   await page.route("**/settings?*", (route) => route.fulfill({ json: setupSettings }));
@@ -1812,7 +1812,7 @@ test("The demo account goes anywhere, view only on configuration, and picks the 
 });
 
 test("Source readiness belongs in Sources and Settings remains application-wide on desktop/mobile", async () => {
-  await page.route("**/auth/me", (route) => route.fulfill({ json: { mode: "microsoft", configured: true,
+  await page.route("**/auth/me", (route) => route.fulfill({ json: { mode: "cloudflare", configured: true,
     user: { ...signedInUser, roles: ["administrator"], permissions: ["read", "configure"] } } }));
   await page.route("**/settings?*", (route) => route.fulfill({ json: setupSettings }));
   await page.route("**/settings", (route) => route.fulfill({ json: setupSettings }));
@@ -1854,7 +1854,7 @@ test("Source readiness belongs in Sources and Settings remains application-wide 
 });
 
 test("Detection under Settings switches a detector and sets a threshold for one equipment class", async () => {
-  await page.route("**/auth/me", (route) => route.fulfill({ json: { mode: "microsoft", configured: true,
+  await page.route("**/auth/me", (route) => route.fulfill({ json: { mode: "cloudflare", configured: true,
     user: { ...signedInUser, roles: ["administrator"], permissions: ["read", "configure"] } } }));
   await page.route("**/settings?*", (route) => route.fulfill({ json: setupSettings }));
   await page.route("**/settings", (route) => route.fulfill({ json: setupSettings }));
@@ -1905,7 +1905,7 @@ test("Detection under Settings switches a detector and sets a threshold for one 
 });
 
 test("Detection shows close-out rates beside each detector, duplicates counted as noise (P6.3a), and mutes a noisy provider for one class (P3.8b)", async () => {
-  await page.route("**/auth/me", (route) => route.fulfill({ json: { mode: "microsoft", configured: true,
+  await page.route("**/auth/me", (route) => route.fulfill({ json: { mode: "cloudflare", configured: true,
     user: { ...signedInUser, roles: ["administrator"], permissions: ["read", "configure"] } } }));
   await page.route("**/settings?*", (route) => route.fulfill({ json: setupSettings }));
   await page.route("**/settings", (route) => route.fulfill({ json: setupSettings }));
@@ -1945,7 +1945,7 @@ test("Detection shows close-out rates beside each detector, duplicates counted a
 });
 
 test("P6.3 a tuning proposal on Detection shows its replay and is accepted, confirmed, by the person", async () => {
-  await page.route("**/auth/me", (route) => route.fulfill({ json: { mode: "microsoft", configured: true,
+  await page.route("**/auth/me", (route) => route.fulfill({ json: { mode: "cloudflare", configured: true,
     user: { ...signedInUser, roles: ["administrator"], permissions: ["read", "configure"] } } }));
   await page.route("**/settings?*", (route) => route.fulfill({ json: setupSettings }));
   await page.route("**/settings", (route) => route.fulfill({ json: setupSettings }));
@@ -1976,7 +1976,7 @@ test("P6.3 a tuning proposal on Detection shows its replay and is accepted, conf
 });
 
 test("reader Settings and Sources do not request protected configuration or connection details", async () => {
-  await page.route("**/auth/me", (route) => route.fulfill({ json: { mode: "microsoft", configured: true, user: signedInUser } }));
+  await page.route("**/auth/me", (route) => route.fulfill({ json: { mode: "cloudflare", configured: true, user: signedInUser } }));
   const administrative = [];
   page.on("request", (request) => {
     if (["/settings", "/sources/catalog", "/jobs/health"].includes(new URL(request.url()).pathname)) administrative.push(request.url());
@@ -2004,7 +2004,7 @@ test("reader Settings and Sources do not request protected configuration or conn
 });
 
 test("owner administration remains available within Settings secondary navigation", async () => {
-  await page.route("**/auth/me", (route) => route.fulfill({ json: { mode: "microsoft", configured: true,
+  await page.route("**/auth/me", (route) => route.fulfill({ json: { mode: "cloudflare", configured: true,
     user: { ...signedInUser, owner: true } } }));
   await page.goto(`${url}/#/settings`);
   const area = page.getByRole("navigation", { name: "Settings pages", exact: true });
@@ -2030,7 +2030,7 @@ async function usersFixture(user = { ...signedInUser, owner: true }) {
       escalate_to: null, members: [], processes: [], waiting: 0, overdue: 0, uncovered: false },
   ];
   const writes = [], administration = [];
-  await page.route("**/auth/me", route => route.fulfill({ json: { mode: "microsoft", configured: true, user } }));
+  await page.route("**/auth/me", route => route.fulfill({ json: { mode: "cloudflare", configured: true, user } }));
   await page.route("**/auth/access", route => { administration.push(route.request().url()); return route.fulfill({ json: { accounts, roles, permissions } }); });
   await page.route("**/work/roles/catalog", route => route.fulfill({ json: workflow }));
   await page.route("**/work/people", route => route.fulfill({ json: people }));
@@ -2131,7 +2131,7 @@ test("Users restricts non-owner administrators to workflow routing and blocks re
   await page.getByRole("heading", { name: "Workflow assignments & routing", exact: true }).waitFor();
   assert.equal(await page.getByRole("link", { name: "Accounts & access", exact: true }).count(), 0);
   assert.deepEqual(administration, []);
-  await page.route("**/auth/me", route => route.fulfill({ json: { mode: "microsoft", configured: true, user: signedInUser } }));
+  await page.route("**/auth/me", route => route.fulfill({ json: { mode: "cloudflare", configured: true, user: signedInUser } }));
   await page.reload();
   await page.getByText("Users administration requires configuration access.", { exact: false }).waitFor();
   assert.deepEqual(administration, []);
@@ -2192,7 +2192,7 @@ test("Users loading failures recover explicitly and access-refresh errors remain
   await page.route("**/auth/me", route => route.fulfill({ status: 503, json: { detail: "Session check unavailable" } }));
   await page.evaluate(() => window.dispatchEvent(new Event("fuzer:access-changed")));
   await page.getByRole("alert").filter({ hasText: "Access could not be refreshed" }).waitFor();
-  await page.route("**/auth/me", route => route.fulfill({ json: { mode: "microsoft", configured: true, user: signedInUser } }));
+  await page.route("**/auth/me", route => route.fulfill({ json: { mode: "cloudflare", configured: true, user: signedInUser } }));
   await page.getByRole("button", { name: "Reload access", exact: true }).click();
   await page.getByText("Users administration requires configuration access.", { exact: false }).waitFor();
   assert.equal(await page.getByRole("button", { name: "Save account access", exact: true }).count(), 0);
@@ -2979,9 +2979,9 @@ test("primary destination navigation keeps page headings and active context alig
   }
 });
 
-test("fresh Microsoft visitor gets a responsive sign-in entry without preloading protected APIs", async () => {
+test("a visitor without Cloudflare Access in front gets a responsive sign-in entry without preloading protected APIs", async () => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.route("**/auth/me", (route) => route.fulfill({ json: { mode: "microsoft", configured: true, user: null } }));
+  await page.route("**/auth/me", (route) => route.fulfill({ json: { mode: "cloudflare", configured: true, user: null } }));
   const protectedRequests = [];
   page.on("request", (request) => {
     if (["/stats", "/jobs", "/assistant/ask", "/demo/investigation"].includes(new URL(request.url()).pathname)) {
@@ -2990,59 +2990,25 @@ test("fresh Microsoft visitor gets a responsive sign-in entry without preloading
   });
   await page.goto(url);
   await page.getByRole("heading", { name: "Sign in" }).waitFor();
-  assert.equal(await page.getByRole("link", { name: "Continue with Microsoft" }).getAttribute("href"), "/auth/login");
+  await page.getByRole("button", { name: "Sign in", exact: true }).waitFor();
+  assert.equal(await page.getByLabel("Password").count(), 0);  // no sign-in of Fuzer's own: Access is the sign-in
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   assert.deepEqual(protectedRequests, []);
 });
 
-test("the demo account signs in with its username and password beside Microsoft", async () => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  let signedIn = false;
-  await page.route("**/auth/me", (route) => route.fulfill({ json: signedIn
-    ? { mode: "microsoft", configured: true, user: signedInUser }
-    : { mode: "microsoft", configured: true, user: null, demo_sign_in: true } }));
-  await page.route("**/stats", (route) => route.fulfill({ json: {
-    facility: "OKAN", pack: "okan", records: 100, entities: { tag: 1 }, edges: 1, open_reviews: {}, rebuild: {},
-  } }));
-  const sent = [];
-  await page.route("**/auth/password", async (route) => {
-    const body = route.request().postDataJSON();
-    sent.push(body);
-    if (body.password !== "demo") return route.fulfill({ status: 403, json: { detail: "Wrong username or password" } });
-    signedIn = true;
-    await route.fulfill({ json: { ok: true } });
-  });
-  await page.goto(url);
-  await page.getByRole("heading", { level: 1, name: "Sign in", exact: true }).waitFor();
-  await page.getByRole("link", { name: "Continue with Microsoft" }).waitFor();
-  const submit = page.getByRole("button", { name: "Sign in", exact: true });
-  assert.equal(await submit.isDisabled(), true);
-  await page.getByLabel("Username").fill("demo");
-  await page.getByLabel("Password").fill("wrong");
-  await submit.click();
-  await page.getByRole("alert").filter({ hasText: "Wrong username or password" }).waitFor();
-  await page.getByLabel("Password").fill("demo");
-  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-  await page.getByLabel("Password").press("Enter");
-  await page.getByRole("link", { name: "Skip to content" }).waitFor({ state: "attached" });
-  assert.deepEqual(sent, [{ username: "demo", password: "wrong" }, { username: "demo", password: "demo" }]);
-});
-
 test("sign-in setup and session failures have useful retry paths", async () => {
   let configured = false;
-  await page.route("**/auth/me", (route) => route.fulfill({ json: { mode: "microsoft", configured, user: null } }));
+  await page.route("**/auth/me", (route) => route.fulfill({ json: { mode: "cloudflare", configured, user: null } }));
   await page.goto(url);
   await page.getByRole("alert").filter({ hasText: "not been configured" }).waitFor();
   configured = true;
   await page.getByRole("button", { name: "Check again" }).click();
-  await page.getByRole("link", { name: "Continue with Microsoft" }).waitFor();
-  await page.goto(`${url}/#/?signin=expired`);
-  await page.getByRole("alert").filter({ hasText: "Sign-in expired" }).waitFor();
+  await page.getByRole("button", { name: "Sign in", exact: true }).waitFor();
 });
 
 test("approved reader completes the keyless journey with trusted identity and no administrative API calls", async () => {
   await page.addInitScript(() => localStorage.setItem("fuzer.reviewer", "system"));
-  await page.route("**/auth/me", (route) => route.fulfill({ json: { mode: "microsoft", configured: true, user: signedInUser } }));
+  await page.route("**/auth/me", (route) => route.fulfill({ json: { mode: "cloudflare", configured: true, user: signedInUser } }));
   await page.route("**/stats", (route) => route.fulfill({ json: {
     facility: "OKAN", pack: "okan", records: 100, entities: { tag: 1 }, edges: 1, open_reviews: {}, rebuild: {},
   } }));
@@ -3069,7 +3035,7 @@ test("approved reader completes the keyless journey with trusted identity and no
 test("pending account can bootstrap only with a setup code and then reach owner-managed access", async () => {
   let owner = false;
   await page.route("**/auth/me", (route) => route.fulfill({ json: {
-    mode: "microsoft", configured: true, needs_owner: !owner,
+    mode: "cloudflare", configured: true, needs_owner: !owner,
     user: { ...signedInUser, enabled: owner, owner },
   } }));
   await page.route("**/auth/bootstrap", async (route) => {
@@ -3100,10 +3066,8 @@ test("pending account can bootstrap only with a setup code and then reach owner-
 test("each sign-in state names what happened and its next action at desktop and mobile without protected reads", async () => {
   const pending = { ...signedInUser, enabled: false, roles: [], permissions: [] };
   const states = [
-    { name: "fresh", me: { configured: true, user: null }, heading: "Sign in", action: ["link", "Continue with Microsoft"] },
+    { name: "fresh", me: { configured: true, user: null }, heading: "Sign in", action: ["button", "Sign in"] },
     { name: "unconfigured", me: { configured: false, user: null }, heading: "Sign-in is not available yet", action: ["button", "Check again"] },
-    { name: "sign-in-failed", me: { configured: true, user: null }, hash: "#/?signin=failed", heading: "Sign-in did not complete", action: ["link", "Continue with Microsoft"] },
-    { name: "sign-in-unreachable", me: { configured: true, user: null }, hash: "#/?signin=unavailable", heading: "Microsoft sign-in is unreachable", action: ["link", "Continue with Microsoft"] },
     { name: "check-failed", status: 503, heading: "Sign-in could not be checked", action: ["button", "Reload sign-in"] },
     { name: "pending", me: { configured: true, user: pending }, heading: "Your account is ready for approval", action: ["button", "Check approval"] },
     { name: "first-owner", me: { configured: true, needs_owner: true, user: pending }, heading: "Set up the first owner", action: ["button", "Set up owner access"] },
@@ -3112,7 +3076,7 @@ test("each sign-in state names what happened and its next action at desktop and 
   let current;
   await page.route("**/auth/me", (route) => current.status
     ? route.fulfill({ status: current.status, json: { detail: "Service unavailable" } })
-    : route.fulfill({ json: { mode: "microsoft", ...current.me } }));
+    : route.fulfill({ json: { mode: "cloudflare", ...current.me } }));
   const protectedRequests = [];
   page.on("request", (request) => {
     if (["/stats", "/work/inbox", "/auth/access", "/jobs"].includes(new URL(request.url()).pathname)) protectedRequests.push(request.url());
@@ -3138,7 +3102,7 @@ test("sign-in recovery works from the keyboard, shows its check and moves focus 
   const held = new Promise((resolve) => { release = resolve; });
   await page.route("**/auth/me", async (route) => {
     if (configured) await held;  // the second check waits until the test has seen it in progress
-    await route.fulfill({ json: { mode: "microsoft", configured, user: null } });
+    await route.fulfill({ json: { mode: "cloudflare", configured, user: null } });
   });
   await page.goto(url);
   await page.getByRole("heading", { level: 1, name: "Sign-in is not available yet", exact: true }).waitFor();
@@ -3155,13 +3119,13 @@ test("sign-in recovery works from the keyboard, shows its check and moves focus 
   await heading.waitFor();
   await page.waitForFunction(() => document.activeElement?.tagName === "H1");
   await page.keyboard.press("Tab");
-  assert.equal(await page.evaluate(() => document.activeElement?.textContent), "Continue with Microsoft");
+  assert.equal(await page.evaluate(() => document.activeElement?.textContent), "Sign in");
 });
 
 test("the first owner can submit the setup code from the keyboard", async () => {
   let owner = false;
   await page.route("**/auth/me", (route) => route.fulfill({ json: {
-    mode: "microsoft", configured: true, needs_owner: !owner, user: { ...signedInUser, enabled: owner, owner },
+    mode: "cloudflare", configured: true, needs_owner: !owner, user: { ...signedInUser, enabled: owner, owner },
   } }));
   await page.route("**/auth/bootstrap", async (route) => { owner = true; await route.fulfill({ json: { ok: true } }); });
   await page.route("**/stats", (route) => route.fulfill({ json: {
@@ -3176,39 +3140,25 @@ test("the first owner can submit the setup code from the keyboard", async () => 
   await page.getByRole("navigation", { name: "Main", exact: true }).waitFor();
 });
 
-test("expired server session exits protected pages and preserves a sign-in recovery path", async () => {
-  let expired = false;
-  await page.route("**/auth/me", (route) => route.fulfill({ json: {
-    mode: "microsoft", configured: true, user: expired ? null : signedInUser,
-  } }));
-  await page.route("**/demo/investigation", (route) => {
-    expired = true;
-    return route.fulfill({ status: 401, json: { detail: "Sign in with Microsoft to continue" } });
-  });
-  await page.goto(`${url}/#/investigate/okan`);
-  await page.getByRole("alert").filter({ hasText: "Your session has ended" }).waitFor();
-  await page.getByRole("heading", { level: 1, name: "Your session has ended", exact: true }).waitFor();
-  await page.waitForFunction(() => document.activeElement?.tagName === "H1");  // focus follows the ended session
-  await page.getByRole("button", { name: "Reload sign-in" }).click();
-  await page.getByRole("link", { name: "Continue with Microsoft" }).waitFor();
-});
-
-// P5.33c (#1453, tour I, I11): the session ended mid-job with no warning and the next action failed silently.
-for (const [size, viewport] of [["phone", { width: 390, height: 844 }], ["desktop", { width: 1440, height: 900 }]]) {
-  test(`P5.33c a session warns before it ends and says so the moment it does (${size})`, async () => {
-    await page.setViewportSize(viewport);
-    const ends = new Date(Date.now() + 4_000).toISOString();
-    let gone = false;
+// Cloudflare Access ends the sign-in: Fuzer's API answers 401, or Access itself answers a read with a redirect to its
+// login. Either way the page says the sign-in ended (not "no signal") and signing in again goes back through Access.
+for (const [how, ended] of [
+  ["a 401", (route) => route.fulfill({ status: 401, json: { detail: "Open Fuzer through Cloudflare Access to sign in" } })],
+  ["Access's redirect to its login", (route) => route.fulfill({ status: 302, headers: { location: "https://team.cloudflareaccess.com/cdn-cgi/access/login/fuzer" } })],
+]) {
+  test(`an ended sign-in (${how}) exits protected pages and signs in again through Access`, async () => {
+    let expired = false;
     await page.route("**/auth/me", (route) => route.fulfill({ json: {
-      mode: "microsoft", configured: true, user: gone ? null : { ...signedInUser, session_ends: ends } } }));
-    await page.goto(`${url}/#/`);
-    await page.getByRole("alert").filter({ hasText: /^Your session ends .*sign in\s+again; your saved work is kept\.$/ }).waitFor();
-    // at its end the page asks the server, which says it ended: the ended page, before any action fails
-    gone = true;
-    await page.getByRole("heading", { level: 1, name: "Your session has ended", exact: true }).waitFor();
-    await page.getByRole("button", { name: "Reload sign-in" }).click();
-    await page.getByRole("link", { name: "Continue with Microsoft" }).waitFor();
-    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+      mode: "cloudflare", configured: true, user: expired ? null : signedInUser,
+    } }));
+    await page.route("**/demo/investigation", (route) => { expired = true; return ended(route); });
+    await page.goto(`${url}/#/investigate/okan`);
+    await page.getByRole("alert").filter({ hasText: "Your sign-in has ended" }).waitFor();
+    await page.getByRole("heading", { level: 1, name: "Your sign-in has ended", exact: true }).waitFor();
+    await page.waitForFunction(() => document.activeElement?.tagName === "H1");  // focus follows the ended session
+    await page.getByRole("button", { name: "Sign in again" }).click();  // the page loads again, through Access
+    await page.getByRole("heading", { level: 1, name: "Sign in", exact: true }).waitFor();
+    assert.equal(await page.evaluate(() => location.hash), "#/investigate/okan");
   });
 }
 
@@ -3399,7 +3349,7 @@ test("Demo workflow uses loaded shared tasks, confirms changes and exposes ambig
 });
 
 test("Demo reader can inspect capabilities and task evidence without paid or workflow controls", async () => {
-  await page.route("**/auth/me", route => route.fulfill({ json: { mode: "microsoft", configured: true, user: signedInUser } }));
+  await page.route("**/auth/me", route => route.fulfill({ json: { mode: "cloudflare", configured: true, user: signedInUser } }));
   await page.route("**/work/tasks/42", route => route.fulfill({ json: demoTask }));
   await page.route("**/work/items/7", route => route.fulfill({ json: demoCase() }));
   const writes = [];
@@ -4257,7 +4207,7 @@ test("Home with no records says how to load data over the map, and readers see n
 
   const reader = await browser.newContext();
   const readerPage = await reader.newPage();
-  const fixtures = { ...homePopulated, "/auth/me": { mode: "microsoft", configured: true, user: signedInUser }, "/demo/config": { enabled: true },
+  const fixtures = { ...homePopulated, "/auth/me": { mode: "cloudflare", configured: true, user: signedInUser }, "/demo/config": { enabled: true },
     "/attention": { places: [], open: 0, unplaced: 0, data_work: 0, truncated: false },
     "/map": { type: "FeatureCollection", features: [], truncated: false } };
   const administrative = [];
@@ -6004,7 +5954,7 @@ test("a person chooses Slack with quiet hours on My work (#606)", async () => {
 });
 
 test("Ontology header buttons stay on one line and All views explains its hidden link names (#399)", async () => {
-  await page.route("**/auth/me", (route) => route.fulfill({ json: { mode: "microsoft", configured: true,
+  await page.route("**/auth/me", (route) => route.fulfill({ json: { mode: "cloudflare", configured: true,
     user: { ...signedInUser, roles: ["administrator"], permissions: ["read", "configure"] } } }));
   await page.route("**/ontology", (route) => route.fulfill({ json: {
     kinds: [{ kind: "tag", label: "Tag", count: 40 }, { kind: "well", label: "Well", count: 12 }],
@@ -6024,7 +5974,7 @@ test("Ontology header buttons stay on one line and All views explains its hidden
 });
 
 test("an asset's kind links to it in the ontology, which sits beside Sources and opens on that kind", async () => {
-  const me = (permissions) => page.route("**/auth/me", (route) => route.fulfill({ json: { mode: "microsoft", configured: true,
+  const me = (permissions) => page.route("**/auth/me", (route) => route.fulfill({ json: { mode: "cloudflare", configured: true,
     user: { ...signedInUser, roles: ["administrator"], permissions } } }));
   await me(["read", "configure"]);
   await page.route("**/entities/fz-log-kind/map", (route) => route.fulfill({ json: { features: [], focus: null } }));
@@ -6057,7 +6007,7 @@ test("an asset's kind links to it in the ontology, which sits beside Sources and
 });
 
 test("sidebar and Jobs agree when the scheduler isn't running, and Jobs says how to start it (#325)", async () => {
-  await page.route("**/auth/me", (route) => route.fulfill({ json: { mode: "microsoft", configured: true,
+  await page.route("**/auth/me", (route) => route.fulfill({ json: { mode: "cloudflare", configured: true,
     user: { ...signedInUser, roles: ["administrator"], permissions: ["read", "configure"] } } }));
   await page.goto(`${url}/#/jobs`);
   await page.locator("#sidebar .health").getByText("Scheduler history unavailable", { exact: true }).waitFor();
@@ -6086,7 +6036,7 @@ test("a big flow network opens on its largest manifold, and can show the whole n
 });
 
 test("on a phone the ontology graph takes the full width, its panel sits below, and the model reads as cards", async () => {
-  await page.route("**/auth/me", (route) => route.fulfill({ json: { mode: "microsoft", configured: true,
+  await page.route("**/auth/me", (route) => route.fulfill({ json: { mode: "cloudflare", configured: true,
     user: { ...signedInUser, roles: ["administrator"], permissions: ["read", "configure"] } } }));
   const kinds = ["tag", "equipment", "well", "manifold"].map((kind, i) => ({ kind, label: kind, count: 10 + i, sources: [], fields: [] }));
   await page.route("**/ontology", (route) => route.fulfill({ json: {
@@ -9557,7 +9507,7 @@ test("R.7 an owner narrows an account to areas of this project, confirmed, and c
   const operator = { id: "op", actor: "user:op", display_name: "North operator", enabled: true, owner: false,
     roles: ["operator"], areas: {} };
   const writes = [];
-  await page.route("**/auth/me", route => route.fulfill({ json: { mode: "microsoft", configured: true, project: "okan",
+  await page.route("**/auth/me", route => route.fulfill({ json: { mode: "cloudflare", configured: true, project: "okan",
     user: { ...signedInUser, owner: true } } }));
   await page.route("**/auth/access", route => route.fulfill({ json: { accounts: [operator], roles: [
     { name: "operator", description: "Review and act", permissions: ["read", "operate"] }], permissions: { read: "Browse evidence", operate: "Operate shared work" } } }));
@@ -9595,7 +9545,7 @@ test("R.5 an owner restricts licensed manuals to a group, confirmed, and puts a 
     roles: ["operator"], areas: {}, groups: {} };
   let restricted = {};
   const writes = [];
-  await page.route("**/auth/me", route => route.fulfill({ json: { mode: "microsoft", configured: true, project: "okan",
+  await page.route("**/auth/me", route => route.fulfill({ json: { mode: "cloudflare", configured: true, project: "okan",
     user: { ...signedInUser, owner: true } } }));
   await page.route("**/auth/access", route => route.fulfill({ json: { accounts: [operator], roles: [
     { name: "operator", description: "Review and act", permissions: ["read", "operate"] }], permissions: { read: "Browse evidence", operate: "Operate shared work" } } }));
@@ -9636,7 +9586,7 @@ test("R.5 an owner restricts licensed manuals to a group, confirmed, and puts a 
 test("R.5b an owner downloads one project's audit record for a window from Settings, and sees what it covers", async () => {
   await usersFixture();
   const asked = [];
-  await page.route("**/auth/me", route => route.fulfill({ json: { mode: "microsoft", configured: true, project: "okan",
+  await page.route("**/auth/me", route => route.fulfill({ json: { mode: "cloudflare", configured: true, project: "okan",
     user: { ...signedInUser, owner: true } } }));
   await page.route("**/auth/access", route => route.fulfill({ json: { accounts: [], roles: [], permissions: {} } }));
   await page.route("**/auth/projects/okan/document-groups", route => route.fulfill({ json: { restricted: {}, classes: [] } }));
@@ -9891,7 +9841,7 @@ test("P5.14a In a browser tab on a desktop the shell is unchanged: no in-app Bac
 });
 
 test("P3.4b a watch proposal on Detection is confirmed, its pattern drafted and the draft published with a reason", async () => {
-  await page.route("**/auth/me", (route) => route.fulfill({ json: { mode: "microsoft", configured: true,
+  await page.route("**/auth/me", (route) => route.fulfill({ json: { mode: "cloudflare", configured: true,
     user: { ...signedInUser, roles: ["administrator"], permissions: ["read", "configure"] } } }));
   await page.route("**/settings?*", (route) => route.fulfill({ json: setupSettings }));
   await page.route("**/settings", (route) => route.fulfill({ json: setupSettings }));
@@ -11299,7 +11249,7 @@ test("Skills lists each skill by area, and a draft reads against the live playbo
   const lines = [...Array.from({ length: 20 }, (_, i) => ({ op: "same", text: `line ${i}` })),
     { op: "remove", text: "Start with `rotating_screen(at)`." }, { op: "add", text: "Check the suction strainer first." },
     ...Array.from({ length: 20 }, (_, i) => ({ op: "same", text: `after ${i}` }))];
-  await page.route("**/auth/me", (route) => route.fulfill({ json: { mode: "microsoft", configured: true, user: {
+  await page.route("**/auth/me", (route) => route.fulfill({ json: { mode: "cloudflare", configured: true, user: {
     id: "u1", actor: "user:u1", display_name: "Olga", enabled: true, owner: false, permissions: ["read", "operate", "ai"], roles: ["engineer"] } } }));
   await page.route("**/work/skills", (route) => route.fulfill({ json: { skills: [row(), row({ skill: "shared/charts", name: "charts", title: "Charts",
     area: "shared", area_label: "Shared by every agent", draft: null, shortfalls: 0, taken: null })], ai: detail.ai } }));
@@ -11365,7 +11315,7 @@ test("Knowledge holds each learned fact for a person, with what it would end, be
     recent: [{ kind: "fact", ref: "2", title: "OK-J12-02's choke trim was replaced.", status: "current", by: "olga", at: "2026-11-22T10:00:00+00:00", note: null }],
     counts: { facts: 2, lessons: 1, skills: 1, total: 4 } };
   const sent = [];
-  await page.route("**/auth/me", (route) => route.fulfill({ json: { mode: "microsoft", configured: true, user: {
+  await page.route("**/auth/me", (route) => route.fulfill({ json: { mode: "cloudflare", configured: true, user: {
     id: "u1", actor: "user:u1", display_name: "Olga", enabled: true, owner: false, permissions: ["read", "operate"], roles: ["engineer"] } } }));
   await page.route("**/knowledge/review", (route) => route.fulfill({ json: queue }));
   await page.route("**/assistant/facts/*/approve", (route) => {
@@ -11415,7 +11365,7 @@ test("Evals shows each skill and kind of output with its latest checks and grade
     must_mention: ["strainer", ["suction", "inlet"]], specialists: ["maintenance-integrity"], charts: [], status: "active",
     edited: false, by: null, at: null, note: null };
   const sent = [];
-  await page.route("**/auth/me", (route) => route.fulfill({ json: { mode: "microsoft", configured: true, user: {
+  await page.route("**/auth/me", (route) => route.fulfill({ json: { mode: "cloudflare", configured: true, user: {
     id: "u1", actor: "user:u1", display_name: "Olga", enabled: true, owner: false, permissions: ["read", "operate"], roles: ["engineer"] } } }));
   await page.route("**/evals", (route) => route.fulfill({ json: { ai: paused, subjects: [
     { subject: "outputs:daily_report", label: "Daily reports", kind: "outputs", group: "What the agents wrote", questions: null,
@@ -13455,10 +13405,10 @@ for (const [size, viewport] of PHONE_DESK) {
     await page.setViewportSize(viewport);
     const user = { ...signedInUser, roles: ["ops_lead"], permissions: ["read", "operate", "ai"] };
     // the kept session opens the page before the check answers (Auth.tsx warm); its token is never kept
-    await page.addInitScript((u) => localStorage.setItem("fuzer.session.kept", JSON.stringify({ mode: "microsoft",
+    await page.addInitScript((u) => localStorage.setItem("fuzer.session.kept", JSON.stringify({ mode: "cloudflare",
       configured: true, user: { ...u, csrf: "" }, kept_at: new Date().toISOString() })), user);
     await page.route("**/auth/me", async (route) => { await new Promise((r) => setTimeout(r, 1200));
-      return route.fulfill({ json: { mode: "microsoft", configured: true, user: { ...user, csrf: "tok-1" } } }); });
+      return route.fulfill({ json: { mode: "cloudflare", configured: true, user: { ...user, csrf: "tok-1" } } }); });
     const win = { key: "7d", at: "2026-11-24", start: "2026-11-18", end: "2026-11-24", days: 7, label: "7 days to 24 Nov 2026",
       previous: { start: "2026-11-11", end: "2026-11-17" } };
     const scope = { id: "fz-f1", label: "OKAN", kind: "facility" };

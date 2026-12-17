@@ -86,11 +86,8 @@ create table if not exists fuzer.access_group_grant (
     grp        text not null,
     primary key (account_id, project, grp)
 );
-create table if not exists fuzer.access_login (
-    token_hash text primary key,
-    flow jsonb not null,
-    expires_at timestamptz not null
-);
+-- Microsoft sign-in's pending logins; Cloudflare Access signs people in now.
+drop table if exists fuzer.access_login;
 create table if not exists fuzer.access_event (
     id bigserial primary key,
     actor text not null,

@@ -58,7 +58,7 @@ it can be split into a web service and a background worker against the same data
 
 ```mermaid
 flowchart LR
-  user(["IOC, field, planners,<br>data stewards"]) -->|"HTTPS, Microsoft sign-in"| web
+  user(["IOC, field, planners,<br>data stewards"]) -->|"HTTPS, Cloudflare Access sign-in"| web
   agent(["AI agents"]) -->|MCP| web
   subgraph svc["Fuzer service (one image)"]
     direction TB

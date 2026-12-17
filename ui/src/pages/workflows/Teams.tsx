@@ -190,11 +190,11 @@ function People({ people, roles, person, reload, inspect, editable, focus }: { p
         <CoverEditor name="" roles={roles} reload={reload} />
       </Disclosure>}
       {editable && <Disclosure label={<>Add a legacy roster identity</>}>
-      <p>Use an existing stable account identity for Microsoft users. A roster entry gives no sign-in or access.</p>
+      <p>Use an existing stable account identity for people who sign in. A roster entry gives no sign-in or access.</p>
       <Line>
         <Input aria-label="Roster identity" placeholder="add a person" value={name} onChange={(e) => setName(e.target.value)} />
         <ConfirmAction label="Add roster identity" disabled={!name.trim() || people.some(p => p.name === name.trim())} busy={!!a.busy}
-          consequence={`Add ${name.trim()} to the workflow roster with no roles? This does not create, enable or impersonate a Microsoft account.`}
+          consequence={`Add ${name.trim()} to the workflow roster with no roles? This does not create, enable or impersonate an account.`}
           onConfirm={() => a.run("add", () => api.setWorkPerson(name.trim(), [], person), () => { setName(""); reload(); })} />
         <ActionStatus busy={a.busy ? "Adding roster identity..." : null} error={a.error} />
       </Line>
@@ -284,7 +284,7 @@ function CoverEditor({ name, roles, covers, coverRoles, reload }: {
   name: string; roles: WorkRoleRow[]; covers?: string[] | null; coverRoles?: string[]; reload: () => void;
 }) {
   const session = useAuth();
-  const fields = (session?.mode === "microsoft" ? session.user?.projects : session?.projects) ?? [];
+  const fields = (session?.mode === "cloudflare" ? session.user?.projects : session?.projects) ?? [];
   const [who, setWho] = useState(name);
   const [picked, setPicked] = useState<string[]>(coverRoles ?? []);
   const [every, setEvery] = useState(!covers?.length);

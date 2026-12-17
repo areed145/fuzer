@@ -1,10 +1,12 @@
-"""Use disposable accounts and a fake identity provider, never real Microsoft credentials."""
+"""Use disposable accounts and tokens signed with a test key standing in for Cloudflare Access's, never real ones."""
 
 import re
+import time
 import uuid
-from datetime import UTC, datetime
 
+import jwt
 import pytest
+from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 
@@ -13,35 +15,59 @@ from fuzer.core import access, db, settings
 from fuzer.workflow import engine as work
 from fuzer.workflow import roles as workflow_roles
 
-TENANT = str(uuid.UUID(int=1))
 SUBJECT = str(uuid.UUID(int=2))
+TEAM = "fuzer-test.cloudflareaccess.com"
+AUD = "test-audience-tag"
+KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+DEMO_CLIENT = "test-demo-client.access"
+
+
+def assertion(claims=None, *, key=KEY, **overrides) -> str:
+    """A token as Cloudflare Access signs one for this deployment's application."""
+    now = int(time.time())
+    body = {"iss": f"https://{TEAM}", "aud": [AUD], "iat": now, "exp": now + 3600, "type": "app",
+            "nonce": uuid.uuid4().hex, **(claims or {}), **overrides}
+    return jwt.encode(body, key, algorithm="RS256")
 
 
 @pytest.fixture
 def runtime(okan_db, monkeypatch):
-    monkeypatch.setenv("FUZER_AUTH_MODE", "microsoft")
+    monkeypatch.setenv("FUZER_AUTH_MODE", "cloudflare")
     monkeypatch.setenv("FUZER_PUBLIC_URL", "https://testserver")
-    monkeypatch.setenv("FUZER_MICROSOFT_CLIENT_ID", "test-client")
-    monkeypatch.setenv("FUZER_MICROSOFT_CLIENT_SECRET", "test-only-not-a-real-secret")
+    monkeypatch.setenv("FUZER_CF_ACCESS_TEAM", TEAM)
+    monkeypatch.setenv("FUZER_CF_ACCESS_AUD", AUD)
     monkeypatch.setenv("FUZER_OWNER_BOOTSTRAP_TOKEN", "test-owner-code-that-is-long-enough-for-setup")
-    monkeypatch.delenv("RENDER", raising=False)
+    monkeypatch.delenv("FUZER_CF_DEMO_CLIENT_ID", raising=False)
+    monkeypatch.setattr(access, "_signing_key", lambda token: KEY.public_key())
     with db.connect() as conn:
-        conn.execute("truncate access_event, access_login, access_session, access_membership, access_account, access_role, "
+        conn.execute("truncate access_event, access_session, access_membership, access_account, access_role, "
                      "access_document_group cascade")
         access.seed(conn)
     with TestClient(app, base_url="https://testserver") as client:
         yield client
 
 
+def account(conn, subject):
+    """An account signed in once, as its first Access token makes it (pending), and that token."""
+    token = assertion(email=f"{subject}@example.com")
+    return access.sign_in(conn, access.verify(token), token), token
+
+
+def use(client, token):
+    """Send this Access token on every request, as Cloudflare does in front of the deployment."""
+    client.headers[security.ASSERTION] = token
+
+
 def signed_in(client, *, owner=False, roles=("reader",), enabled=True, subject=SUBJECT):
+    token = assertion(email=f"{subject}@example.com", sub=subject)
     with db.connect() as conn:
-        person, token = access.sign_in(conn, {"tid": TENANT, "oid": subject, "name": "Test participant"})
+        person = access.sign_in(conn, access.verify(token), token)
         conn.execute("update access_account set enabled = %s, owner = %s where id = %s", (enabled, owner, person.id))
         for role in roles:
             conn.execute("insert into access_membership (account_id, role) values (%s, %s)", (person.id, role))
         conn.commit()
         person = access.principal(conn, person.id, person.csrf)
-    client.cookies.set("__Host-fuzer_session", token, domain="testserver.local", path="/")
+    use(client, token)
     client.headers["X-Fuzer-CSRF"] = person.csrf
     return person, token
 
@@ -75,64 +101,97 @@ def test_every_data_and_execution_route_is_protected_before_validation(runtime):
 
 def test_default_is_fail_closed_and_local_mode_rejects_remote_requests(runtime, monkeypatch):
     monkeypatch.delenv("FUZER_AUTH_MODE")
-    monkeypatch.delenv("FUZER_MICROSOFT_CLIENT_SECRET")
+    monkeypatch.delenv("FUZER_CF_ACCESS_AUD")
     assert runtime.get("/stats").status_code == 503
-    assert runtime.get("/auth/me").json()["configured"] is False
+    assert runtime.get("/auth/me").json() == {"mode": "cloudflare", "configured": False, "user": None}
     monkeypatch.setenv("FUZER_AUTH_MODE", "local")
     with TestClient(app, base_url="http://public.example", client=("203.0.113.1", 50000)) as external:
         assert external.get("/stats").status_code == 403
-    monkeypatch.setenv("RENDER", "true")
-    with pytest.raises(access.AccessError, match="Render"):
+    monkeypatch.setenv("FUZER_AUTH_MODE", "microsoft")  # the earlier sign-in is gone, not a fallback
+    with pytest.raises(access.AccessError, match="cloudflare or local"):
         access.mode()
 
 
-@pytest.mark.parametrize("return_to, destination", [
-    ("#/investigate/okan?step=evidence", "/#/investigate/okan?step=evidence"),
-    ("https://not-fuzer.example", "/"),
-])
-def test_microsoft_exchange_is_browser_bound_single_use_and_creates_pending_account(runtime, monkeypatch, return_to, destination):
-    class Microsoft:
-        def initiate_auth_code_flow(self, scopes, **kwargs):
-            assert scopes == [] and kwargs["response_mode"] == "query"
-            assert kwargs["redirect_uri"] == "https://testserver/auth/callback"
-            return {"auth_uri": "https://login.microsoftonline.com/test", "state": "expected-state", "nonce": "nonce"}
-
-        def acquire_token_by_auth_code_flow(self, flow, response):
-            assert response["state"] == flow["state"]
-            return {"id_token_claims": {"tid": TENANT, "oid": SUBJECT, "name": "Personal or work account"}}
-
-    monkeypatch.setattr(access, "microsoft_client", Microsoft)
-    response = runtime.get("/auth/login", params={"return_to": return_to}, follow_redirects=False)
-    assert response.status_code == 303
-    assert "HttpOnly" in response.headers["set-cookie"] and "Secure" in response.headers["set-cookie"]
-    assert "SameSite=lax" in response.headers["set-cookie"]
-    response = runtime.get("/auth/callback?state=expected-state&code=test-code", follow_redirects=False)
-    assert response.status_code == 303 and response.headers["location"] == destination
+def test_a_first_access_token_makes_a_pending_account_matched_by_email_and_its_session(runtime):
+    token = assertion(email="Ana.Field@Example.com", sub="cf-user-1")
+    use(runtime, token)
     me = runtime.get("/auth/me").json()
-    assert me["user"]["display_name"] == "Personal or work account"
-    assert not me["user"]["enabled"] and not me["user"]["owner"]
-    assert me["needs_owner"]
+    assert me["mode"] == "cloudflare" and me["logout"] == "/cdn-cgi/access/logout"
+    assert me["user"]["display_name"] == "ana.field@example.com"
+    assert not me["user"]["enabled"] and not me["user"]["owner"] and me["needs_owner"]
     assert runtime.get("/stats").status_code == 403
-    replay = runtime.get("/auth/callback?state=expected-state&code=test-code", follow_redirects=False)
-    assert "expired" in replay.headers["location"]
+    use(runtime, assertion(email="ana.field@example.com", sub="cf-user-1"))  # a renewed token: the same account
+    assert runtime.get("/auth/me").json()["user"]["id"] == me["user"]["id"]
+    with db.connect() as conn:
+        accounts = conn.execute("select tenant_id, object_id from access_account").fetchall()
+        assert accounts == [{"tenant_id": access.CLOUDFLARE, "object_id": "ana.field@example.com"}]
+        sessions = conn.execute("select expires_at from access_session").fetchall()
+        assert len(sessions) == 2 and all(s["expires_at"].timestamp() > time.time() + 3000 for s in sessions)
+        assert conn.execute("select count(*) as n from access_event where action = 'signed_in'").fetchone()["n"] == 2
 
 
-def test_failed_identity_validation_never_creates_a_session(runtime, monkeypatch):
-    class Microsoft:
-        def initiate_auth_code_flow(self, **kwargs):
-            return {"auth_uri": "https://login.microsoftonline.com/test", "state": "expected"}
-
-        def acquire_token_by_auth_code_flow(self, flow, response):
-            raise ValueError("state or nonce mismatch")
-
-    monkeypatch.setattr(access, "microsoft_client", Microsoft)
-    runtime.get("/auth/login", follow_redirects=False)
-    response = runtime.get("/auth/callback?state=wrong&code=untrusted", follow_redirects=False)
-    assert "failed" in response.headers["location"]
+@pytest.mark.parametrize("forged", [
+    "not-a-token",
+    assertion(email="eve@example.com", key=rsa.generate_private_key(public_exponent=65537, key_size=2048)),
+    assertion(email="eve@example.com", aud=["another-application"]),
+    assertion(email="eve@example.com", iss="https://another-team.cloudflareaccess.com"),
+    assertion(email="eve@example.com", exp=int(time.time()) - 600),
+    assertion(common_name="someone-elses-service-token"),
+])
+def test_a_token_cloudflare_did_not_sign_for_this_application_never_creates_an_account(runtime, forged):
+    use(runtime, forged)
+    assert runtime.get("/stats").status_code == 401
     assert runtime.get("/auth/me").json()["user"] is None
     with db.connect() as conn:
         assert conn.execute("select count(*) as n from access_account").fetchone()["n"] == 0
         assert conn.execute("select count(*) as n from access_session").fetchone()["n"] == 0
+
+
+def test_without_cloudflare_in_front_nothing_is_signed_in(runtime):
+    assert runtime.get("/stats").status_code == 401
+    assert runtime.get("/stats").json()["detail"] == "Open Fuzer through Cloudflare Access to sign in"
+    for gone in ("/auth/login", "/auth/callback"):
+        assert runtime.get(gone).status_code in (401, 404, 405)
+    for gone in ("/auth/demo", "/auth/password"):
+        assert runtime.post(gone, json={}).status_code in (401, 404, 405)
+
+
+def test_cloudflare_keys_that_cannot_be_fetched_say_so_rather_than_sign_out(runtime, monkeypatch):
+    def unreachable(token):
+        raise jwt.PyJWKClientConnectionError("no route")
+
+    monkeypatch.setattr(access, "_signing_key", unreachable)
+    use(runtime, assertion(email="ana@example.com"))
+    assert runtime.get("/stats").status_code == 503
+    assert runtime.get("/auth/me").status_code == 503
+
+
+def test_the_owner_setup_code_carries_the_microsoft_owner_over_to_their_cloudflare_identity(runtime):
+    """Accounts made by the earlier Microsoft sign-in can no longer sign in. The setup code moves the former owner's
+    account, with its roles and assignments under the same actor, to the Cloudflare identity that enters it."""
+    with db.connect() as conn:
+        conn.execute("insert into access_account (id, tenant_id, object_id, display_name, enabled, owner) values "
+                     "('adam', %s, %s, 'Adam Reeder', true, true)", (str(uuid.UUID(int=1)), str(uuid.UUID(int=9))))
+        conn.execute("insert into work_person (name, roles) values ('user:adam', '{ops_lead}') on conflict do nothing")
+        conn.commit()
+    person, _ = signed_in(runtime, enabled=False, roles=())
+    assert runtime.get("/auth/me").json()["needs_owner"]  # the Microsoft owner can't sign in
+    code = "test-owner-code-that-is-long-enough-for-setup"
+    assert runtime.post("/auth/bootstrap", json={"token": code}).status_code == 200
+    me = runtime.get("/auth/me").json()
+    assert me["user"]["id"] == "adam" and me["user"]["owner"] and me["user"]["display_name"] == "Adam Reeder"
+    assert not me["needs_owner"]
+    with db.connect() as conn:
+        assert conn.execute("select tenant_id, object_id from access_account where id = 'adam'").fetchone() == {
+            "tenant_id": access.CLOUDFLARE, "object_id": f"{SUBJECT}@example.com"}
+        assert conn.execute("select 1 from access_account where id = %s", (person.id,)).fetchone() is None
+        assert conn.execute("select 1 from work_person where name = %s", (person.actor,)).fetchone() is None
+        assert conn.execute("select roles from work_person where name = 'user:adam'").fetchone()["roles"] == ["ops_lead"]
+    assert runtime.post("/auth/bootstrap", json={"token": code}).status_code == 403
+    conn_cleanup = db.connect()
+    with conn_cleanup as conn:
+        conn.execute("delete from work_person where name = 'user:adam'")
+        conn.commit()
 
 
 def test_owner_bootstrap_requires_session_csrf_secret_and_cannot_be_reused(runtime):
@@ -299,19 +358,17 @@ def test_owner_can_extend_app_roles_revoke_access_and_cannot_remove_last_owner(r
         assert other.get("/stats").status_code == 200
         assert other.put("/auth/roles/escalation", json={"description": "No", "permissions": ["configure"]}).status_code == 403
         assert runtime.put(f"/auth/accounts/{other_person.id}", json={"enabled": False, "roles": []}).status_code == 200
-        assert other.get("/stats").status_code == 401
+        assert other.get("/stats").status_code == 403  # disabled: Access still signs them in, Fuzer lets them do nothing
     assert runtime.put("/auth/roles/invalid", json={"description": "No", "permissions": ["all_permissions"]}).status_code == 400
 
 
-def test_session_expiry_and_logout_revoke_server_tokens(runtime):
+def test_session_ends_with_its_access_token_and_logout_hands_over_to_cloudflare(runtime):
     _, token = signed_in(runtime)
-    assert runtime.post("/auth/logout").status_code == 200
-    runtime.cookies.set("__Host-fuzer_session", token, domain="testserver.local", path="/")
-    assert runtime.get("/stats").status_code == 401
-    _, token = signed_in(runtime, subject=str(uuid.UUID(int=4)))
+    out = runtime.post("/auth/logout")
+    assert out.status_code == 200 and out.json()["logout"] == "/cdn-cgi/access/logout"
     with db.connect() as conn:
-        conn.execute("update access_session set expires_at=now()-interval '1 second' where token_hash=%s", (access.digest(token),))
-        conn.commit()
+        assert conn.execute("select 1 from access_session where token_hash = %s", (access.digest(token),)).fetchone() is None
+    use(runtime, assertion(email="late@example.com", exp=int(time.time()) - 60))  # Access's own lifetime is over
     assert runtime.get("/stats").status_code == 401
 
 
@@ -319,7 +376,7 @@ def test_users_keeps_saved_assignments_distinct_from_effective_access_and_owner_
     owner, _ = signed_in(runtime, owner=True)
     accounts = runtime.get("/auth/access").json()["accounts"]
     own = next(a for a in accounts if a["id"] == owner.id)
-    assert own["tenant_id"] == TENANT and own["object_id"] == SUBJECT
+    assert own["tenant_id"] == access.CLOUDFLARE and own["object_id"] == f"{SUBJECT}@example.com"
     with TestClient(app, base_url="https://testserver") as admin, TestClient(app, base_url="https://testserver") as pending:
         administrator, _ = signed_in(admin, roles=("administrator",), subject=str(uuid.UUID(int=20)))
         person, _ = signed_in(pending, enabled=False, roles=(), subject=str(uuid.UUID(int=21)))
@@ -346,7 +403,7 @@ def test_users_keeps_saved_assignments_distinct_from_effective_access_and_owner_
         assert pending.get("/auth/me").json()["user"]["permissions"] == ["read"]
         assert pending.put(f"/work/people/{person.actor}", json={"roles": ["workflow_admin"], "by": "system"}).status_code == 403
         assert runtime.put(f"/auth/accounts/{person.id}", json={"enabled": False, "roles": ["reader"]}).status_code == 200
-        assert pending.get("/stats").status_code == 401
+        assert pending.get("/stats").status_code == 403
         row = next(p for p in admin.get("/work/people").json() if p["name"] == person.actor)
         assert row["assigned_roles"] == ["engineer"] and row["roles"] == []
     assert runtime.put(f"/auth/accounts/{owner.id}", json={"enabled": False, "owner": True, "roles": []}).status_code == 400
@@ -461,7 +518,7 @@ def test_entity_names_are_read_access_and_bounded(runtime):
     assert runtime.get("/entities/names").json() == {}
     assert runtime.get("/entities/names", params={"id": ["fz-a"] * 201}).status_code == 422
     assert runtime.get(f"/entities/{id}").status_code == 200, "the fixed route doesn't shadow an entity"
-    runtime.cookies.clear()
+    runtime.headers.pop(security.ASSERTION, None)
     assert runtime.get("/entities/names", params={"id": [id]}).status_code == 401
 
 
@@ -490,7 +547,7 @@ def test_roles_are_per_project_and_owners_span_every_project(runtime, second_pro
         there = access.principal(conn, reader.id, project=second_project)
         assert here.allows("operate") and not there.allows("read")  # a role here is not a role there
         assert second_project not in access.projects_for(conn, here)
-        boss, _ = access.sign_in(conn, {"tid": TENANT, "oid": str(uuid.UUID(int=9)), "name": "Owner"})
+        boss, _ = account(conn, str(uuid.UUID(int=9)))
         conn.execute("update access_account set enabled = true, owner = true where id = %s", (boss.id,))
         conn.commit()
         boss = access.principal(conn, boss.id)
@@ -601,7 +658,7 @@ def test_the_demo_account_sees_no_other_sites_queues_and_only_its_acting_roles_o
     (a roster or an overarching cover); what is assigned to the demo account by name stays, in the roles it acts as."""
     from fuzer.core import projects
 
-    monkeypatch.setenv("FUZER_DEMO_TOKEN", DEMO_TOKEN)
+    monkeypatch.setenv("FUZER_CF_DEMO_CLIENT_ID", DEMO_CLIENT)
     demo_signed_in(runtime)
     with db.connect() as conn, projects.use(conn, second_project), db.connect() as ridge:
         walk = work.create_item(ridge, "check", "Ridge separator walkdown", "test", role="operator")
@@ -633,7 +690,7 @@ def test_audit_record_is_owner_only_and_per_project(runtime, second_project):
     assert r.status_code == 200, r.text
     with db.connect() as conn:
         # A pending account, granted nowhere: its sign-in is in the first project's record only.
-        loner, _ = access.sign_in(conn, {"tid": TENANT, "oid": str(uuid.UUID(int=23)), "name": "Okan only"})
+        loner, _ = account(conn, str(uuid.UUID(int=23)))
 
     def actions(project):
         r = client.get("/auth/audit", params={"project": project})
@@ -686,7 +743,7 @@ def test_area_grants_narrow_what_a_person_acts_on_never_what_they_read(runtime):
     person, person_token = signed_in(client, roles=("operator",), subject=str(uuid.UUID(int=31)))
 
     def be(who, token):
-        client.cookies.set("__Host-fuzer_session", token, domain="testserver.local", path="/")
+        use(client, token)
         client.headers["X-Fuzer-CSRF"] = who.csrf
 
     with db.connect() as conn:
@@ -769,7 +826,7 @@ def test_restricted_documents_are_hidden_everywhere_from_people_outside_their_gr
     person, person_token = signed_in(client, roles=("reader",), subject=str(uuid.UUID(int=41)))
 
     def be(who, token):
-        client.cookies.set("__Host-fuzer_session", token, domain="testserver.local", path="/")
+        use(client, token)
         client.headers["X-Fuzer-CSRF"] = who.csrf
 
     with db.connect() as conn:
@@ -843,36 +900,30 @@ def test_restricted_documents_are_hidden_everywhere_from_people_outside_their_gr
     assert [(e["action"], e["project"]) for e in events] == [("document_groups_set", project), ("groups_set", project)]
 
 
-DEMO_TOKEN = "test-demo-token-that-is-long-enough-to-enable-it"
-
-
 def demo_signed_in(client):
-    response = client.post("/auth/demo", json={"token": DEMO_TOKEN})
-    assert response.status_code == 200, response.text
-    client.cookies.set("__Host-fuzer_session", response.cookies["__Host-fuzer_session"],
-                       domain="testserver.local", path="/")
-    client.headers["X-Fuzer-CSRF"] = response.json()["csrf"]
-    return response.json()
+    """Through Cloudflare Access with the demo service token: a token naming it, and no email."""
+    use(client, assertion(common_name=DEMO_CLIENT, sub=""))
+    me = client.get("/auth/me")
+    assert me.status_code == 200 and me.json()["user"], me.text
+    client.headers["X-Fuzer-CSRF"] = me.json()["user"]["csrf"]
+    return me.json()["user"]
 
 
-def test_demo_sign_in_is_off_unless_a_long_token_is_deployed(runtime, monkeypatch):
-    monkeypatch.delenv("FUZER_DEMO_TOKEN", raising=False)
-    assert runtime.post("/auth/demo", json={"token": DEMO_TOKEN}).status_code == 404
-    monkeypatch.setenv("FUZER_DEMO_TOKEN", "too-short")
-    assert runtime.post("/auth/demo", json={"token": "too-short"}).status_code == 404
-    monkeypatch.setenv("FUZER_DEMO_TOKEN", DEMO_TOKEN)
-    assert runtime.post("/auth/demo", json={"token": DEMO_TOKEN[:-1] + "x"}).status_code == 403
-    assert runtime.post("/auth/demo", json={}).status_code == 422
+def test_demo_sign_in_is_off_unless_its_service_token_is_named(runtime, monkeypatch):
+    use(runtime, assertion(common_name=DEMO_CLIENT, sub=""))
+    assert runtime.get("/stats").status_code == 401
+    monkeypatch.setenv("FUZER_CF_DEMO_CLIENT_ID", DEMO_CLIENT)
+    use(runtime, assertion(common_name="another-client.access", sub=""))
+    assert runtime.get("/stats").status_code == 401
     with db.connect() as conn:
         assert conn.execute("select count(*) as n from access_account").fetchone()["n"] == 0
         assert conn.execute("select count(*) as n from access_session").fetchone()["n"] == 0
 
 
 def test_demo_account_operates_asks_and_audits_as_demo_but_cannot_configure(runtime, monkeypatch):
-    monkeypatch.setenv("FUZER_DEMO_TOKEN", DEMO_TOKEN)
-    signed = demo_signed_in(runtime)
-    assert signed["actor"] == "user:demo" and DEMO_TOKEN not in str(signed)
-    me = runtime.get("/auth/me").json()["user"]
+    monkeypatch.setenv("FUZER_CF_DEMO_CLIENT_ID", DEMO_CLIENT)
+    me = demo_signed_in(runtime)
+    assert me["actor"] == "user:demo"
     assert me["display_name"] == "Demo account" and not me["owner"]
     # It operates and asks Ops IQ, so a demonstration shows the whole product.
     assert me["roles"] == ["ai_user", "operator"] and me["permissions"] == ["ai", "operate", "read"]
@@ -885,7 +936,7 @@ def test_demo_account_operates_asks_and_audits_as_demo_but_cannot_configure(runt
         ("POST", "/auth/bootstrap", {"token": "test-owner-code-that-is-long-enough-for-setup"}),
     ]:
         assert runtime.request(method, path, json=body).status_code == 403, path
-    # It goes anywhere (#1068): configuration and accounts are readable, with no Microsoft identifiers, never writable.
+    # It goes anywhere (#1068): configuration and accounts are readable, with no sign-in emails, never writable.
     assert me["inspect"] is True
     for path in ("/settings", "/sources", "/ontology", "/jobs/tiers", "/settings/logs"):
         assert runtime.get(path).status_code == 200, path
@@ -898,14 +949,14 @@ def test_demo_account_operates_asks_and_audits_as_demo_but_cannot_configure(runt
         assert conn.execute("select pinned_by from board_pin where key='demo-test'").fetchone()["pinned_by"] == "user:demo"
         events = conn.execute("select actor, action, data::text as data from access_event order by id").fetchall()
         assert [e["action"] for e in events] == ["demo_account_created", "demo_ai_granted", "signed_in"]
-        assert {e["actor"] for e in events} == {"user:demo"} and DEMO_TOKEN not in str(events)
+        assert {e["actor"] for e in events} == {"user:demo"} and DEMO_CLIENT not in str(events)
         assert not conn.execute("select owner from access_account where id = 'demo'").fetchone()["owner"]
         conn.execute("delete from board_pin where key = 'demo-test'")
         conn.commit()
 
 
 def test_a_demo_account_made_before_it_could_ask_gets_ai_once(runtime, monkeypatch):
-    monkeypatch.setenv("FUZER_DEMO_TOKEN", DEMO_TOKEN)
+    monkeypatch.setenv("FUZER_CF_DEMO_CLIENT_ID", DEMO_CLIENT)
     demo_signed_in(runtime)
     with db.connect() as conn:  # as an account created before demos could ask
         conn.execute("delete from access_membership where account_id = 'demo' and role = 'ai_user'")
@@ -923,7 +974,7 @@ def test_a_demo_account_made_before_it_could_ask_gets_ai_once(runtime, monkeypat
 
 
 def test_demo_account_is_every_human_role_until_it_picks_which_to_act_as(runtime, monkeypatch):
-    monkeypatch.setenv("FUZER_DEMO_TOKEN", DEMO_TOKEN)
+    monkeypatch.setenv("FUZER_CF_DEMO_CLIENT_ID", DEMO_CLIENT)
     demo_signed_in(runtime)
     people = {r["name"] for r in runtime.get("/work/roles/catalog").json() if r["kind"] == "person"}
     assert {"operator", "ops_lead", "engineer"} <= people
@@ -939,9 +990,9 @@ def test_demo_account_is_every_human_role_until_it_picks_which_to_act_as(runtime
         assert set(work.roles_of(conn, "user:demo")) == people
         last = conn.execute("select actor, data from work_event where kind = 'roles_set' order by id desc limit 1").fetchone()
         assert last["actor"] == "user:demo" and last["data"]["roles"] == ["operator"]
-    with TestClient(app, base_url="https://testserver") as other:  # a second person demonstrating at the same time
-        demo_signed_in(other)
-        assert set(other.get("/work/inbox", params={"person": "user:demo"}).json()["roles"]) == people
+    with TestClient(app, base_url="https://testserver") as other:  # a second demo session at the same time
+        demo_signed_in(other)  # starts where the last one was, then picks its own
+        assert other.get("/work/inbox", params={"person": "user:demo"}).json()["roles"] == ["operator"]
         assert other.put("/work/me/roles", json={"roles": ["data_steward"]}).status_code == 200
     assert runtime.get("/work/inbox", params={"person": "user:demo"}).json()["roles"] == ["operator"]  # unchanged
     assert runtime.put("/work/me/roles", json={"roles": ["workflow_admin_made_up"]}).status_code == 400
@@ -958,7 +1009,7 @@ def test_demo_account_does_a_data_stewards_fixes_but_not_configuration(runtime, 
     assert not security.steward_action("/sources/datasets/{name}", "PATCH")
     assert not security.steward_action("/sources/systems", "POST")
     assert not security.steward_action("/sources/connections/{cid}", "PATCH")
-    monkeypatch.setenv("FUZER_DEMO_TOKEN", DEMO_TOKEN)
+    monkeypatch.setenv("FUZER_CF_DEMO_CLIENT_ID", DEMO_CLIENT)
     demo_signed_in(runtime)
     refused = runtime.patch("/sources/systems/okan_dcs", json={"description": "demo tries"})
     assert refused.status_code == 403 and "can't change it" in refused.json()["detail"]
@@ -967,7 +1018,7 @@ def test_demo_account_does_a_data_stewards_fixes_but_not_configuration(runtime, 
 
 
 def test_demo_account_never_owns_or_configures_and_an_owner_or_the_deployment_can_switch_it_off(runtime, monkeypatch):
-    monkeypatch.setenv("FUZER_DEMO_TOKEN", DEMO_TOKEN)
+    monkeypatch.setenv("FUZER_CF_DEMO_CLIENT_ID", DEMO_CLIENT)
     demo_signed_in(runtime)
     with db.connect() as conn:  # even a direct grant of owner and configure does not reach the demo account
         conn.execute("update access_account set owner = true where id = 'demo'")
@@ -982,64 +1033,22 @@ def test_demo_account_never_owns_or_configures_and_an_owner_or_the_deployment_ca
     signed_in(runtime, owner=True)
     assert runtime.put("/auth/accounts/demo", json={"enabled": True, "owner": True, "roles": []}).status_code == 400
     assert runtime.put("/auth/accounts/demo", json={"enabled": False, "owner": False, "roles": ["operator"]}).status_code == 200
-    runtime.cookies.clear()
-    assert runtime.post("/auth/demo", json={"token": DEMO_TOKEN}).status_code == 403  # disabled stays signed out
+    use(runtime, assertion(common_name=DEMO_CLIENT, sub=""))
+    assert runtime.get("/stats").status_code == 401  # disabled stays signed out
     with db.connect() as conn:
         conn.execute("update access_account set enabled = true where id = 'demo'")
         conn.commit()
     demo_signed_in(runtime)
     assert runtime.get("/stats").status_code == 200
-    monkeypatch.delenv("FUZER_DEMO_TOKEN")  # taking the token off the deployment ends live demo sessions too
+    monkeypatch.delenv("FUZER_CF_DEMO_CLIENT_ID")  # unnaming the token on the deployment ends live demo sessions too
     assert runtime.get("/stats").status_code == 401
 
 
-def test_demo_account_signs_in_with_username_and_password_only_while_the_demo_is_on(runtime, monkeypatch):
-    monkeypatch.delenv("FUZER_DEMO_TOKEN", raising=False)
-    monkeypatch.delenv("FUZER_DEMO_PASSWORD", raising=False)
-    assert runtime.get("/auth/me").json()["demo_sign_in"] is False
-    assert runtime.post("/auth/password", json={"username": "demo", "password": "demo"}).status_code == 404
-    monkeypatch.setenv("FUZER_DEMO_TOKEN", DEMO_TOKEN)
-    assert runtime.get("/auth/me").json()["demo_sign_in"] is True
-    for username, password in [("demo", "wrong"), ("admin", "demo"), ("", "")]:
-        refused = runtime.post("/auth/password", json={"username": username, "password": password})
-        assert refused.status_code == 403 and refused.json()["detail"] == "Wrong username or password"
-    response = runtime.post("/auth/password", json={"username": " Demo ", "password": "demo"})
-    assert response.status_code == 200, response.text
-    assert response.json()["actor"] == "user:demo"
-    runtime.cookies.set("__Host-fuzer_session", response.cookies["__Host-fuzer_session"],
-                        domain="testserver.local", path="/")
-    me = runtime.get("/auth/me").json()["user"]
-    assert me["actor"] == "user:demo" and not me["owner"] and "configure" not in me["permissions"]
-    assert "ai" in me["permissions"]  # a demonstration can ask Ops IQ
-    assert runtime.get("/stats").status_code == 200
-    monkeypatch.setenv("FUZER_DEMO_PASSWORD", "another-password")
-    assert runtime.post("/auth/password", json={"username": "demo", "password": "demo"}).status_code == 403
-    assert runtime.post("/auth/password", json={"username": "demo", "password": "another-password"}).status_code == 200
-    with db.connect() as conn:
-        methods = [e["data"].get("method") for e in conn.execute(
-            "select data from access_event where action = 'signed_in' order by id").fetchall()]
-    assert methods == ["demo_password", "demo_password"]
-    monkeypatch.delenv("FUZER_DEMO_TOKEN")  # the same switch ends password sessions too
-    assert runtime.get("/stats").status_code == 401
-
-
-def test_a_session_says_when_it_ends_and_a_demo_signing_in_again_keeps_its_acting_roles(runtime, monkeypatch):
-    """Tour I, I11: the session ran out mid-job with no warning, and signing in again put the demo account back on
-    Every role. The session says when it ends (the page warns before), and the demo session that replaces an ended one
-    in the same browser acts as it did."""
-    monkeypatch.setenv("FUZER_DEMO_TOKEN", DEMO_TOKEN)
+def test_a_renewed_demo_token_keeps_the_roles_the_demo_acted_as(runtime, monkeypatch):
+    """Tour I, I11: signing in again put the demo account back on Every role. A tour's service token gets a new Access
+    token when the old one runs out; the session that starts with it acts as the last one did."""
+    monkeypatch.setenv("FUZER_CF_DEMO_CLIENT_ID", DEMO_CLIENT)
     demo_signed_in(runtime)
-    ends = runtime.get("/auth/me").json()["user"]["session_ends"]
-    assert ends and datetime.fromisoformat(ends) > datetime.now(UTC)
     assert runtime.put("/work/me/roles", json={"roles": ["operator"]}).status_code == 200
-    token = runtime.cookies.get("__Host-fuzer_session")
-    with db.connect() as conn:  # its set lifetime runs out
-        conn.execute("update access_session set expires_at = now() - interval '1 minute' where token_hash = %s",
-                     (access.digest(token),))
-        conn.commit()
-    assert runtime.get("/auth/me").json()["user"] is None
     demo_signed_in(runtime)
     assert runtime.get("/auth/me").json()["user"]["acting_here"] == ["operator"]
-    with TestClient(app, base_url="https://testserver") as other:  # a fresh browser starts on every role
-        demo_signed_in(other)
-        assert other.get("/auth/me").json()["user"]["acting_here"] == []
