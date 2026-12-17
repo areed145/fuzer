@@ -1,6 +1,6 @@
 """Metering and balances (P4.2, pack 8) on Kestrel, read from the allocation network and the well tests: the sales
 custody meter H1-FT-8010 has read about 4 % low for the last nine days (the process model's `bias` event), the dry
-gas check meter C1-FT-3005 upstream of it still reads true. On Okan, the oil fiscal meter has no other meter on its
+gas check meter C1-FT-3005 upstream of it still reads true. On Ocant, the oil fiscal meter has no other meter on its
 stream, and its allocation factor sits inside the band."""
 
 from datetime import datetime, timedelta

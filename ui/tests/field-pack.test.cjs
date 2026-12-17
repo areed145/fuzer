@@ -19,15 +19,15 @@ function load() {
 test("over budget the oldest kept answers go, and job lists and the pack are never counted or evicted", () => {
   const { toEvict } = load();
   const all = [
-    ["jobs::okan:fred", { kept_at: "2026-11-14T01:00:00Z" }],
-    ["pack::okan", { ids: ["a"] }],
-    ["ans::okan:/entities/a", { kept_at: "2026-11-14T03:00:00Z", bytes: 40 }],
-    ["ans::okan:/documents/d/file", { kept_at: "2026-11-14T02:00:00Z", bytes: 50 }],
-    ["ans::okan:/entities/a/status", { kept_at: "2026-11-14T04:00:00Z", bytes: 30 }],
+    ["jobs::ocant:fred", { kept_at: "2026-11-14T01:00:00Z" }],
+    ["pack::ocant", { ids: ["a"] }],
+    ["ans::ocant:/entities/a", { kept_at: "2026-11-14T03:00:00Z", bytes: 40 }],
+    ["ans::ocant:/documents/d/file", { kept_at: "2026-11-14T02:00:00Z", bytes: 50 }],
+    ["ans::ocant:/entities/a/status", { kept_at: "2026-11-14T04:00:00Z", bytes: 30 }],
   ];
   assert.deepEqual([...toEvict(all, 200)], []);
-  assert.deepEqual([...toEvict(all, 80)], ["ans::okan:/documents/d/file"]);
-  assert.deepEqual([...toEvict(all, 30)], ["ans::okan:/documents/d/file", "ans::okan:/entities/a"]);
+  assert.deepEqual([...toEvict(all, 80)], ["ans::ocant:/documents/d/file"]);
+  assert.deepEqual([...toEvict(all, 30)], ["ans::ocant:/documents/d/file", "ans::ocant:/entities/a"]);
 });
 
 test("a read is in the pack when its path or a query value names a record in it", () => {
@@ -35,7 +35,7 @@ test("a read is in the pack when its path or a query value names a record in it"
   const pack = new Set(["fz-equipment-p101", "fz-doc 1"]);
   assert.equal(inPack("/entities/fz-equipment-p101/status", pack), true);
   assert.equal(inPack("/exceptions?state=open&subject=fz-equipment-p101", pack), true);
-  assert.equal(inPack("/documents/fz-doc%201/image?project=okan", pack), true);
+  assert.equal(inPack("/documents/fz-doc%201/image?project=ocant", pack), true);
   assert.equal(inPack("/entities/fz-equipment-p102", pack), false);
   assert.equal(inPack("/stats", pack), false);
 });

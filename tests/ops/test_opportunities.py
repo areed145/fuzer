@@ -11,12 +11,12 @@ from fuzer.core.pack import load_pack
 from fuzer.ops import board, opportunities
 from fuzer.workflow import engine
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 
 
 @pytest.fixture(scope="module")
-def conn(okan_db):
-    c = okan_db.conn
+def conn(ocant_db):
+    c = ocant_db.conn
     engine.load_defaults(c)
     yield c
 
@@ -69,7 +69,7 @@ def test_scan_board_and_rejection(conn):
     assert proj["project"] and board.refresh(conn, PACK)["by_kind"].get("project")
 
 
-def test_two_board_refreshes_at_once_take_turns(conn, okan_db):
+def test_two_board_refreshes_at_once_take_turns(conn, ocant_db):
     """The 5-minute detect refreshed the board while another refresh was mid-way: both emptied board_card, then both
     inserted the same cards, and one failed on its key (#1152). The second now waits for the first to commit."""
     import threading
@@ -78,12 +78,12 @@ def test_two_board_refreshes_at_once_take_turns(conn, okan_db):
 
     done = []
     conn.commit()
-    with db.connect(url=okan_db.url) as first:
+    with db.connect(url=ocant_db.url) as first:
         first.execute("select pg_advisory_xact_lock(hashtext('board_refresh'))")  # a refresh mid-way
         first.execute("delete from board_card")
 
         def second():
-            with db.connect(url=okan_db.url) as c:
+            with db.connect(url=ocant_db.url) as c:
                 done.append(board.refresh(c, PACK))
 
         t = threading.Thread(target=second)

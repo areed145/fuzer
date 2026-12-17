@@ -61,8 +61,8 @@ def _run(conn, piped: str, lone: str) -> None:
         conn.rollback()
 
 
-def test_a_new_item_is_placed_on_okan(okan_db):
-    _run(okan_db.conn, "20-K-2200B", "20-V-2002")
+def test_a_new_item_is_placed_on_ocant(ocant_db):
+    _run(ocant_db.conn, "20-K-2200B", "20-V-2002")
 
 
 def test_a_new_item_is_placed_on_kestrel(request):
@@ -87,20 +87,20 @@ def _drawing(conn, label: str) -> None:
         conn.rollback()
 
 
-def test_a_drawing_is_suggested_on_okan(okan_db):
-    _drawing(okan_db.conn, "10-V-2002")
+def test_a_drawing_is_suggested_on_ocant(ocant_db):
+    _drawing(ocant_db.conn, "10-V-2002")
 
 
 def test_a_drawing_is_suggested_on_kestrel(request):
     _drawing(request.getfixturevalue("kestrel"), "B1-K-2001")
 
 
-def test_the_asset_panel_carries_suggestions_and_takes_answers(okan_db):
+def test_the_asset_panel_carries_suggestions_and_takes_answers(ocant_db):
     from fastapi.testclient import TestClient
 
     from fuzer import api
 
-    conn = okan_db.conn
+    conn = ocant_db.conn
     k = _fid(conn, "20-K-2200B")
     with TestClient(api.app) as client:
         r = client.get(f"/entities/{k}/context")

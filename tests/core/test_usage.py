@@ -34,8 +34,8 @@ class FakeAnthropic:
 
 
 @pytest.fixture
-def meter(okan_db):
-    conn = okan_db.conn
+def meter(ocant_db):
+    conn = ocant_db.conn
     conn.execute("delete from fuzer.llm_usage")
     conn.commit()
     usage._spend.clear()

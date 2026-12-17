@@ -569,7 +569,7 @@ records.
 *A template draft; the reporter agent rewrites it when the agent worker runs.*
 
 Readers: the Reports page (`#/reports`: days, versions, checks, what changed), MCP
-`get_daily_ops_report(day)`, `GET /reports/daily/{day}`, and `fuzer report --day [--claude]`. On Okan, the
+`get_daily_ops_report(day)`, `GET /reports/daily/{day}`, and `fuzer report --day [--claude]`. On Ocant, the
 day of train C's trip (5 November 2024) leads with "Biggest loss: Process trip, 146 Sm3 oil, back at
 10:30" and the trip's downtime record.
 
@@ -629,14 +629,14 @@ its published processes and forms) can be exported as one versioned package fold
 `fuzer operating-model apply <folder|standard>` makes this project run it and records the version and its digest;
 `fuzer operating-model deviations <folder|standard>` lists every place this project differs from it, one row per
 difference (changed, added or missing). `standard` is the built-in standard, version 1: the shipped processes and
-forms, the built-in roles and no settings changed. Okan has no deviations from it.
+forms, the built-in roles and no settings changed. Ocant has no deviations from it.
 
 Where a project differs from its model on purpose, the difference is named: why, and who owns it
 (`fuzer operating-model name --part --key --reason --owner`). A bundle names its facility's deviations under
 `operating_model.deviations` in `bundle.yaml`, and a settings deviation there carries its value;
 `fuzer operating-model adopt` applies the model the bundle follows, sets those values and names them, and
 `fuzer operating-model conformance` reports the model, whether it was applied as it is, and the deviations named and
-unnamed. Okan adopts standard v1 with no deviations; Kestrel adopts it with one, its crews' 07:00 and 19:00 handover
+unnamed. Ocant adopts standard v1 with no deviations; Kestrel adopts it with one, its crews' 07:00 and 19:00 handover
 (`handover.shift_times`, owned by ops_lead). `fuzer init` doesn't adopt by itself: applying resets a project's
 operating settings, so it is a step someone takes. Adopting loads the shipped processes and forms first, as the
 API's start does, so a project stood up from its bundle a moment ago adopts without anyone publishing them by hand.
@@ -666,8 +666,8 @@ last rolled out to it, and "current" means the latest published. It is on the CL
 change is made in the process editor first, then proposed from the asset's difference ("Propose as the standard")
 (`tests/evals/test_model_changes.py` takes a process change live on Kestrel and Harrier and rolls Harrier back).
 
-A package moved between databases runs the same: Okan's model, changed away from the standard and exported, applied
-to a second copy of Okan that ran the standard, takes the loop eval the same way step for step
+A package moved between databases runs the same: Ocant's model, changed away from the standard and exported, applied
+to a second copy of Ocant that ran the standard, takes the loop eval the same way step for step
 (`tests/evals/test_loop_operating_model.py`).
 
 A package holds operating settings only (the Work, SRE, Signals, Alarms, Opportunities, Reports and Detection

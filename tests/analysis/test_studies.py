@@ -1,4 +1,4 @@
-"""Correlation studies (#106): lag ranking, cleaning and ordering on made-up series; on Okan, what moved
+"""Correlation studies (#106): lag ranking, cleaning and ordering on made-up series; on Ocant, what moved
 before a well's casing pressure fell when train C tripped; the Parquet cache; the MCP tools."""
 
 import os
@@ -13,13 +13,13 @@ from fuzer.agents import mcp_server
 from fuzer.analysis import studies
 from fuzer.core.pack import load_pack
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 TRIP = ("2024-11-04T00:00", "2024-11-07T00:00")  # train C trips at 05:30 on the 5th
 
 
 @pytest.fixture(scope="module")
-def conn(okan_db):
-    c = okan_db.conn
+def conn(ocant_db):
+    c = ocant_db.conn
     mp = pytest.MonkeyPatch()
     mp.setenv("FUZER_CACHE_DIR", tempfile.mkdtemp(prefix="fzcache"))
     yield c
@@ -27,7 +27,7 @@ def conn(okan_db):
 
 
 @pytest.fixture
-def okan_pack(monkeypatch):
+def ocant_pack(monkeypatch):
     monkeypatch.setattr(mcp_server, "PACK", PACK)
 
 
@@ -84,7 +84,7 @@ def test_matrix_is_cached_and_ordered(conn):
         studies.correlation_matrix(conn, PACK, "facility", "2024-01-01T00:00", "2025-01-01T00:00", step=5)
 
 
-def test_tools_return_the_top_only(conn, okan_pack):
+def test_tools_return_the_top_only(conn, ocant_pack):
     got = mcp_server.correlate("OK_J01_01.CASP", "facility", *TRIP, top=5)
     assert "ranking" in got, got
     assert len(got["ranking"]) == 5 and got["leaders"]

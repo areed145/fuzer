@@ -4,11 +4,11 @@ from fuzer.cli import demo_seed
 from fuzer.core import db
 
 
-def _bundle(exports, name="okan"):
-    """A seed bundle for the shipped Okan pack whose exports are the test's folder."""
+def _bundle(exports, name="ocant"):
+    """A seed bundle for the shipped Ocant pack whose exports are the test's folder."""
     folder = exports / "bundle"
     folder.mkdir(exist_ok=True)
-    (folder / "bundle.yaml").write_text(f"bundle: 1\nname: {name}\npack: {demo_seed.BUNDLES / 'okan' / 'pack.yaml'}\n"
+    (folder / "bundle.yaml").write_text(f"bundle: 1\nname: {name}\npack: {demo_seed.BUNDLES / 'ocant' / 'pack.yaml'}\n"
                                         f"project:\n  data: {exports}\n")
     return folder
 
@@ -54,10 +54,10 @@ def test_seed_retries_interrupted_load_and_skips_after_success(tmp_path, monkeyp
         assert conn.execute("select complete from fuzer_demo_bootstrap").fetchone()["complete"]
 
 
-def test_seed_loads_okan(tmp_path, monkeypatch):
-    from fakeplant import okan
+def test_seed_loads_ocant(tmp_path, monkeypatch):
+    from fakeplant import ocant
 
-    okan.generate(tmp_path)
+    ocant.generate(tmp_path)
     monkeypatch.setenv("FUZER_DATA_DIR", str(tmp_path))
     with db.connect() as conn:
         conn.execute("drop schema public cascade; create schema public")
@@ -65,7 +65,7 @@ def test_seed_loads_okan(tmp_path, monkeypatch):
         demo_seed.seed(conn, _bundle(tmp_path))
         assert conn.execute("select count(*) as n from source_record").fetchone()["n"] > 0
         assert conn.execute("select count(*) as n from entity").fetchone()["n"] > 0
-        assert demo_seed.projects.active(conn) == "okan"  # the bundle is the database's first project
+        assert demo_seed.projects.active(conn) == "ocant"  # the bundle is the database's first project
         assert conn.execute("select complete from fuzer_demo_bootstrap").fetchone()["complete"]
         counts = conn.execute("select count(*) as n from source_record").fetchone()
         demo_seed.seed(conn, _bundle(tmp_path))
@@ -169,8 +169,8 @@ def test_a_failed_refresh_reports_once_and_startup_carries_on(tmp_path, monkeypa
     assert "Data refresh failed" in capsys.readouterr().out
 
 
-def test_deploy_registers_okan_first_and_adds_each_other_bundle(tmp_path, capsys):
-    """Multi-project phase 4: on deploy, Okan becomes the database's first project and every other seed bundle
+def test_deploy_registers_ocant_first_and_adds_each_other_bundle(tmp_path, capsys):
+    """Multi-project phase 4: on deploy, Ocant becomes the database's first project and every other seed bundle
     (Kestrel) is added beside it in its own schema, with its exports loaded and rebuilt there."""
     import shutil
 
@@ -178,45 +178,45 @@ def test_deploy_registers_okan_first_and_adds_each_other_bundle(tmp_path, capsys
 
     bundles = tmp_path / "bundles"
     shutil.copytree(demo_seed.BUNDLES / "kestrel", bundles / "kestrel")
-    (bundles / "okan").mkdir()
-    (bundles / "okan" / "bundle.yaml").write_text(
-        f"bundle: 1\nname: okan\npack: {demo_seed.BUNDLES / 'okan' / 'pack.yaml'}\nproject:\n  data: {tmp_path / 'okan'}\n")
+    (bundles / "ocant").mkdir()
+    (bundles / "ocant" / "bundle.yaml").write_text(
+        f"bundle: 1\nname: ocant\npack: {demo_seed.BUNDLES / 'ocant' / 'pack.yaml'}\nproject:\n  data: {tmp_path / 'ocant'}\n")
     (bundles / "broken").mkdir()
     (bundles / "broken" / "bundle.yaml").write_text("bundle: 1\nname: broken\n")  # no pack: reported, skipped
     with db.connect() as conn:
         db.reset(conn)
-        demo_seed.bundles.init(conn, bundles / "okan", by="deploy")  # what seed() does first
-        assert demo_seed.register_projects(conn, "okan", bundles) == ["kestrel"]
-        assert projects.active(conn) == "okan" and projects.stored(conn) == ["kestrel", "okan"]
+        demo_seed.bundles.init(conn, bundles / "ocant", by="deploy")  # what seed() does first
+        assert demo_seed.register_projects(conn, "ocant", bundles) == ["kestrel"]
+        assert projects.active(conn) == "ocant" and projects.stored(conn) == ["kestrel", "ocant"]
         assert conn.execute("select count(*) as n from proj_kestrel.entity").fetchone()["n"] >= 34
-        assert conn.execute("select count(*) as n from entity").fetchone()["n"] == 0  # nothing in Okan's
+        assert conn.execute("select count(*) as n from entity").fetchone()["n"] == 0  # nothing in Ocant's
         # Kestrel's open notifications reach its IOC queue at deploy, not at the next scheduled register run.
         assert conn.execute("select count(*) as n from proj_kestrel.exception_record "
                             "where type = 'sap_notification' and state = 'open'").fetchone()["n"] == 4
-        assert demo_seed.register_projects(conn, "okan", bundles) == ["kestrel"]  # a redeploy changes nothing
+        assert demo_seed.register_projects(conn, "ocant", bundles) == ["kestrel"]  # a redeploy changes nothing
     out = capsys.readouterr().out
     assert "Project broken isn't registered" in out and "Project kestrel: unchanged" in out
     with db.connect() as conn:
         db.reset(conn)
-        assert demo_seed.register_projects(conn, "okan", tmp_path / "none") == []  # no first project: none added
+        assert demo_seed.register_projects(conn, "ocant", tmp_path / "none") == []  # no first project: none added
 
 
 def test_deploy_registers_every_shipped_bundle(tmp_path, capsys):
-    """Gate C follow-up (#962): the bundles the image ships, as they are, each register beside Okan at deploy with
+    """Gate C follow-up (#962): the bundles the image ships, as they are, each register beside Ocant at deploy with
     their exports loaded, so a bundle that would fail on the next deploy fails here first."""
     from fuzer.core import projects
 
-    shipped = sorted(p.name for p in demo_seed.BUNDLES.iterdir() if (p / "bundle.yaml").is_file() and p.name != "okan")
+    shipped = sorted(p.name for p in demo_seed.BUNDLES.iterdir() if (p / "bundle.yaml").is_file() and p.name != "ocant")
     assert {"kestrel", "harrier"} <= set(shipped), shipped
-    okan = tmp_path / "okan"  # Okan's own exports are generated at build time; its seed is not what this checks
-    okan.mkdir()
-    (okan / "bundle.yaml").write_text(
-        f"bundle: 1\nname: okan\npack: {demo_seed.BUNDLES / 'okan' / 'pack.yaml'}\nproject:\n  data: {tmp_path / 'data'}\n")
+    ocant = tmp_path / "ocant"  # Ocant's own exports are generated at build time; its seed is not what this checks
+    ocant.mkdir()
+    (ocant / "bundle.yaml").write_text(
+        f"bundle: 1\nname: ocant\npack: {demo_seed.BUNDLES / 'ocant' / 'pack.yaml'}\nproject:\n  data: {tmp_path / 'data'}\n")
     with db.connect() as conn:
         db.reset(conn)
-        demo_seed.bundles.init(conn, okan, by="deploy")
-        assert demo_seed.register_projects(conn, "okan") == shipped, capsys.readouterr().out
-        assert projects.stored(conn) == sorted([*shipped, "okan"])
+        demo_seed.bundles.init(conn, ocant, by="deploy")
+        assert demo_seed.register_projects(conn, "ocant") == shipped, capsys.readouterr().out
+        assert projects.stored(conn) == sorted([*shipped, "ocant"])
         for name in shipped:
             n = conn.execute(f"select count(*) as n from proj_{name}.entity").fetchone()["n"]
             assert n > 0, f"{name} registered with an empty register"

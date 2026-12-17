@@ -16,12 +16,12 @@ from fuzer.ops import sre
 from fuzer.sources import timeseries
 from fuzer.sources.process_model import ProcessModel
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 
 
 @pytest.fixture(scope="module")
-def data(okan_data):
-    return okan_data
+def data(ocant_data):
+    return ocant_data
 
 
 @pytest.fixture(scope="module")
@@ -30,8 +30,8 @@ def spec(data):
 
 
 @pytest.fixture(scope="module")
-def conn(okan_db):
-    c = okan_db.conn
+def conn(ocant_db):
+    c = ocant_db.conn
     yield c
 
 

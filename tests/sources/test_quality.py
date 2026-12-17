@@ -15,13 +15,13 @@ from fuzer.ops import pipeline
 from fuzer.sources import catalog, impact, ingest, quality, rules
 from fuzer.sources.formats import Formats
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 
 
 @pytest.fixture
-def data(okan_data):
+def data(ocant_data):
     d = Path(tempfile.mkdtemp(prefix="fzq"))
-    shutil.copytree(okan_data, d, dirs_exist_ok=True)
+    shutil.copytree(ocant_data, d, dirs_exist_ok=True)
     return d
 
 

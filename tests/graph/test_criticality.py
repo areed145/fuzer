@@ -15,10 +15,10 @@ def _open(conn) -> dict[str, dict]:
         "left join work_item w on w.id = x.item_id where x.type = 'criticality_not_assessed' and x.state = 'open'")}
 
 
-def test_each_asset_without_criticality_is_one_steward_case_until_it_is_rated(okan_db):
-    conn = okan_db.conn
+def test_each_asset_without_criticality_is_one_steward_case_until_it_is_rated(ocant_db):
+    conn = ocant_db.conn
     missing = criticality.missing(conn)
-    assert missing, "some Okan assets have no criticality"
+    assert missing, "some Ocant assets have no criticality"
     rated = conn.execute("select count(*) as n from golden where field = 'criticality'").fetchone()["n"]
     assert rated > len(missing)
     cases = _open(conn)
@@ -38,8 +38,8 @@ def test_each_asset_without_criticality_is_one_steward_case_until_it_is_rated(ok
     conn.rollback()
 
 
-def test_a_register_that_rates_nothing_raises_nothing(okan_db):
-    conn = okan_db.conn
+def test_a_register_that_rates_nothing_raises_nothing(ocant_db):
+    conn = ocant_db.conn
     conn.execute("delete from golden where field = 'criticality'")
     assert criticality.missing(conn) == []
     conn.rollback()

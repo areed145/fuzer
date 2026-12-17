@@ -12,12 +12,12 @@ from fuzer.graph import queries
 from fuzer.ops import pipeline, sre
 from fuzer.plots import general, troubleshooting
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 
 
 @pytest.fixture(scope="module")
-def conn(okan_db):
-    c = okan_db.conn
+def conn(ocant_db):
+    c = ocant_db.conn
     sre.scan(c, PACK, "2024-11-05T00:00", "2024-11-05T12:00")
     pipeline.rebuild(c, PACK)
     yield c

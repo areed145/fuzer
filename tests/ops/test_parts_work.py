@@ -1,4 +1,4 @@
-"""P3.13a (#1180): the materials records bring work. On Okan, the reservations plant a part whose purchase order lands
+"""P3.13a (#1180): the materials records bring work. On Ocant, the reservations plant a part whose purchase order lands
 five days after its job needs it, and a part with none in stock, nothing on order and a planned delivery time longer
 than the time left (the answer key names both). Each is work on its order for the maintenance planner until the part
 is covered."""
@@ -12,7 +12,7 @@ from fuzer.core.pack import load_pack
 from fuzer.ops import materials
 from fuzer.sources import packs
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 
 
 @pytest.mark.unit
@@ -24,9 +24,9 @@ def test_the_sap_pack_brings_the_parts_detector_and_its_work_type():
 
 
 @pytest.mark.integration
-def test_a_job_whose_parts_wont_arrive_is_work_until_covered(okan_db):
-    conn = okan_db.conn
-    key = json.loads((okan_db.data / "answer_keys" / "material_readiness.json").read_text())
+def test_a_job_whose_parts_wont_arrive_is_work_until_covered(ocant_db):
+    conn = ocant_db.conn
+    key = json.loads((ocant_db.data / "answer_keys" / "material_readiness.json").read_text())
     late, short = key["late_order"]["work_order"], key["not_on_order"]["work_order"]
     try:
         out = materials.watch_parts(conn)

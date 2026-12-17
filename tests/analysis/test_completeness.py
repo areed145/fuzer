@@ -16,8 +16,8 @@ def _open(conn) -> dict[str, dict]:
         "left join work_item w on w.id = x.item_id where x.type = 'context_gap' and x.state = 'open'")}
 
 
-def test_okan_assets_are_scored_by_class_and_the_gap_that_holds_back_most_is_a_case(okan_db):
-    conn = okan_db.conn
+def test_ocant_assets_are_scored_by_class_and_the_gap_that_holds_back_most_is_a_case(ocant_db):
+    conn = ocant_db.conn
     rows = completeness.assets(conn)
     assert len(rows) > 100 and all(set(r["has"]) == set(completeness.BY_KEY) for r in rows)
     for r in rows:  # a gap is something the asset's class usually has
@@ -46,10 +46,10 @@ def test_okan_assets_are_scored_by_class_and_the_gap_that_holds_back_most_is_a_c
     conn.commit()
 
 
-def test_the_asset_page_and_master_data_show_completeness(okan_db):
+def test_the_asset_page_and_master_data_show_completeness(ocant_db):
     from fuzer import api
 
-    conn = okan_db.conn
+    conn = ocant_db.conn
     top = next(r for r in completeness.assets(conn) if r["value"] > 0)
     under = conn.execute("select src from edge where rel = 'part_of' and dst = %s limit 1",
                          (top["fuzer_id"],)).fetchone()

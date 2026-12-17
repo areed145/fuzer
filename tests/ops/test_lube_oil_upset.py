@@ -1,4 +1,4 @@
-"""Okan's agent demo upset (#1148): train A's gas turbine lube oil filter, the day before the data's today. The SRE watch
+"""Ocant's agent demo upset (#1148): train A's gas turbine lube oil filter, the day before the data's today. The SRE watch
 raises it as one upset whose first cause is the turbine, apart from the wells' nuisance low alarms that keep coming back
 all day, and a catch-up scan keeps the windows it finished when it is cut short."""
 
@@ -9,14 +9,14 @@ import pytest
 from fuzer.core.pack import load_pack
 from fuzer.ops import sre, sre_handoff
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 
 
 @pytest.mark.parametrize("first", ["2025-12-30T00:00", "2025-12-29T18:00"])  # scan windows from 00:00 or from 23:00
-def test_the_lube_oil_upset_is_raised_on_its_own_with_the_turbine_first(okan_db, first):
+def test_the_lube_oil_upset_is_raised_on_its_own_with_the_turbine_first(ocant_db, first):
     from fuzer.workflow import engine
 
-    c = okan_db.conn
+    c = ocant_db.conn
     c.execute("delete from detection; delete from upset; delete from sre_run")
     c.commit()
     engine.load_defaults(c)
@@ -40,8 +40,8 @@ def test_an_alarm_that_keeps_coming_back_does_not_make_an_upset():
     assert kinds[:2] == ["process", "process"] and set(kinds[2:]) == {"standing"}
 
 
-def test_a_scan_cut_short_carries_on_from_the_windows_it_kept(okan_db):
-    c = okan_db.conn
+def test_a_scan_cut_short_carries_on_from_the_windows_it_kept(ocant_db):
+    c = ocant_db.conn
     run = c.execute("insert into sre_run (since, until, status, reached) values "
                     "('2025-12-20T00:00', '2025-12-27T00:00', 'running', '2025-12-21T06:00') returning id").fetchone()["id"]
     c.commit()
@@ -52,8 +52,8 @@ def test_a_scan_cut_short_carries_on_from_the_windows_it_kept(okan_db):
         c.commit()
 
 
-def test_a_scan_a_restart_cut_short_is_picked_up_again_but_not_forever(okan_db):
-    c = okan_db.conn
+def test_a_scan_a_restart_cut_short_is_picked_up_again_but_not_forever(ocant_db):
+    c = ocant_db.conn
     c.execute("delete from sre_run")
     add = lambda status, ago: c.execute("insert into sre_run (since, until, status, started_at) values "
                                         "('2025-12-20', '2025-12-27', %s, now() - %s::interval)", (status, ago))

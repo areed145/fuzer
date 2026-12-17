@@ -1,7 +1,7 @@
 # Guides by role
 
 Fuzer is built around the people who run an integrated operations centre (IOC) and the people it sends to site.
-Each guide follows one role's real jobs from start to finish on the Okan demo, on the device that role really uses.
+Each guide follows one role's real jobs from start to finish on the Ocant demo, on the device that role really uses.
 
 <div class="grid cards" markdown>
 
@@ -54,7 +54,7 @@ flowchart TB
 
 ## Roles in the demo
 
-The Okan demo has a sample crew working its queue on today's clock, so there is always live work to follow. A
+The Ocant demo has a sample crew working its queue on today's clock, so there is always live work to follow. A
 person can hold several roles, and an owner spans all of them.
 
 | Role | Workflow role | Sample crew | Default SLA |

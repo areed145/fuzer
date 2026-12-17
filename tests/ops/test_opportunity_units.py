@@ -1,5 +1,5 @@
 """The opportunity table on a database built before US oilfield units (#1159). Its own module: it resets the
-database, which a module sharing the Okan plant must not."""
+database, which a module sharing the Ocant plant must not."""
 
 
 def test_a_database_from_before_us_units_keeps_its_decided_opportunities():

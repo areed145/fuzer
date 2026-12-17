@@ -85,11 +85,11 @@ CHEAP = ["quality_drift", "well_tests", "flare_events", "repeat_leaks", "gas_bal
 
 
 @pytest.mark.integration
-def test_the_cheap_detectors_find_okans_injected_events_and_the_detection_page_shows_the_score(okan_db):
+def test_the_cheap_detectors_find_ocants_injected_events_and_the_detection_page_shows_the_score(ocant_db):
     from fuzer.core.pack import load_pack
 
-    conn = okan_db.conn
-    res = sweep.run(conn, load_pack("okan"), BUNDLES / "okan", CHEAP)
+    conn = ocant_db.conn
+    res = sweep.run(conn, load_pack("ocant"), BUNDLES / "ocant", CHEAP)
     for r in res.values():
         assert not sweep.gate(r), r
         assert r["recall"] == 1.0 and r["runs"] > 6, r  # the LDAR detector runs after each quarterly survey
@@ -101,10 +101,10 @@ def test_the_cheap_detectors_find_okans_injected_events_and_the_detection_page_s
 
 
 @pytest.mark.e2e
-def test_every_swept_detector_on_okan_keeps_its_floor(okan_db):
+def test_every_swept_detector_on_ocant_keeps_its_floor(ocant_db):
     from fuzer.core.pack import load_pack
 
-    res = sweep.run(okan_db.conn, load_pack("okan"), BUNDLES / "okan")
+    res = sweep.run(ocant_db.conn, load_pack("ocant"), BUNDLES / "ocant")
     bad = [b for r in res.values() for b in sweep.gate(r)]
     assert not bad, bad
     assert all(r.get("recall") is not None or "not_here" in r for r in res.values()), res

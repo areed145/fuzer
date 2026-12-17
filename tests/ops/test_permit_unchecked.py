@@ -1,5 +1,5 @@
 """Work that needs a permit at a site with no permit system loaded (#742, decided 13 Nov 2026: warn, don't block).
-Okan's permit-to-work records are set aside for the test, as at a site with no permit system. With round findings
+Ocant's permit-to-work records are set aside for the test, as at a site with no permit system. With round findings
 listed as needing a permit, the dispatch card says check permit instead of a plain ready, the phone asks for a permit in hand, and whether the operator confirmed one is kept on
 the case. Nothing is refused, and a work type nobody listed is unchanged."""
 
@@ -21,8 +21,8 @@ def _comments(conn, item_id: int) -> list[str]:
                                             "kind = 'commented' order by id", (item_id,))]
 
 
-def test_a_permit_job_with_no_permit_records_warns_and_keeps_the_confirmation(okan_db):
-    conn = okan_db.conn
+def test_a_permit_job_with_no_permit_records_warns_and_keeps_the_confirmation(ocant_db):
+    conn = ocant_db.conn
     k = _id(conn, "20-K-2200B")
     conn.execute("update entity set kind = 'permit_set_aside' where kind = 'permit'")  # rolled back at the end
     e = raise_exception(conn, "round_finding", "K-2200B seal weeping", "Seal weeping at the drive end", "olga",

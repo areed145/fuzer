@@ -43,9 +43,9 @@ function unnamed(id: string, names?: EntityNames): string {
   return kind && names && id in names ? `${kindWord(kind)} with no name` : id;
 }
 
-/** What people call a thing, when its description says more than its tag: "Crude Cooler" for 10-E-3001, "Okan
- * Production Platform" for OKAN-10 (described "OKA_PP Okan Production Platform"). A leading source code is dropped
- * when it has an underscore or the rest still says which one it is ("OKJ-01 Okan Jacket 01" reads "Okan Jacket 01",
+/** What people call a thing, when its description says more than its tag: "Crude Cooler" for 10-E-3001, "Ocant
+ * Production Platform" for OCANT-10 (described "OKA_PP Ocant Production Platform"). A leading source code is dropped
+ * when it has an underscore or the rest still says which one it is ("OKJ-01 Ocant Jacket 01" reads "Ocant Jacket 01",
  * "OKJ-03 Gas Lift Manifold" stays whole). Null when the description only repeats the tag ("Well OK-J01-05 (GL oil
  * producer)"), is missing, or is too long to sit on a drawing. */
 export function commonName(label: string | null | undefined, description: string | null | undefined): string | null {

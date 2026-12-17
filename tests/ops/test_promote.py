@@ -1,6 +1,6 @@
 """P3.4 (#951): the agentic watch's proposals of one pattern, confirmed real three times, become a deterministic rule
 with its replay score; a person publishes it, it runs as the promoted_rules window detector, and the watch stops asking
-about what it catches. On Okan: 20-K-2300A's discharge temperature climbing before its trips (three in 2024 to fit on,
+about what it catches. On Ocant: 20-K-2300A's discharge temperature climbing before its trips (three in 2024 to fit on,
 one in July 2025 held out to score)."""
 
 import json
@@ -13,7 +13,7 @@ from fuzer.core.pack import load_pack
 from fuzer.evals import watch_eval
 from fuzer.ops import promote, watch
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 FIT = [("2024-06-11T12:00", "2024-06-11T15:00"), ("2024-07-02T11:30", "2024-07-02T14:30"),
        ("2024-07-24T10:45", "2024-07-24T13:45")]
 HELD_OUT = ("2025-07-16T00:00", "2025-07-17T00:00")
@@ -39,8 +39,8 @@ def recorder(shown: list):
 
 
 @pytest.mark.integration
-def test_a_confirmed_pattern_becomes_a_published_rule_and_the_watch_stops_spending_on_it(okan_db, okan_data):
-    conn = okan_db.conn
+def test_a_confirmed_pattern_becomes_a_published_rule_and_the_watch_stops_spending_on_it(ocant_db, ocant_data):
+    conn = ocant_db.conn
     pid = conn.execute("select m.point_id from measurement_role m join entity_label l on l.fuzer_id = m.asset "
                        "where m.role = 'discharge_temperature' and l.label = '20-K-2300A'").fetchone()["point_id"]
     name = conn.execute("select label from entity_label where fuzer_id = %s", (pid,)).fetchone()["label"]
@@ -56,13 +56,13 @@ def test_a_confirmed_pattern_becomes_a_published_rule_and_the_watch_stops_spendi
         assert promote.patterns(conn) == []  # nothing confirmed yet
 
         # on replay the fake plant's events confirm all three, and each reads into one pattern
-        verdicts = watch_eval.judge(conn, okan_data, "2024-06-01T00:00", "2024-08-01T00:00")
+        verdicts = watch_eval.judge(conn, ocant_data, "2024-06-01T00:00", "2024-08-01T00:00")
         assert len(verdicts["confirmed"]) == 3 and not verdicts["rejected"], verdicts
         p = next(x for x in promote.patterns(conn) if x["pattern"] == PATTERN)
         assert p["confirmed"] == 3 and p["ready"] and p["rule"] is None and p["smallest_z"] > 5
 
         # the watch drafts a rule, fitted on the three and scored on the held-out trip
-        rule = promote.draft(conn, PATTERN, scorer=watch_eval.rule_scorer(conn, PACK, okan_data, HELD_OUT))
+        rule = promote.draft(conn, PATTERN, scorer=watch_eval.rule_scorer(conn, PACK, ocant_data, HELD_OUT))
         spec, score = rule["spec"], rule["score"]
         assert (spec["role"], spec["class"], spec["direction"]) == ("discharge_temperature", "CO", "high")
         assert spec["z"] < p["smallest_z"] and spec["minutes"] >= promote.MIN_MINUTES
@@ -106,7 +106,7 @@ def test_a_confirmed_pattern_becomes_a_published_rule_and_the_watch_stops_spendi
 
 
 @pytest.mark.integration
-def test_the_detection_page_confirms_drafts_and_publishes_a_rule(okan_db, okan_data):
+def test_the_detection_page_confirms_drafts_and_publishes_a_rule(ocant_db, ocant_data):
     """P3.4b: the same climb through the Detection page's API. A person confirms the proposals, drafts the pattern's
     rule, the replay scores it from the command line, and a person publishes it with a reason, then retires it."""
     from fastapi import FastAPI
@@ -114,7 +114,7 @@ def test_the_detection_page_confirms_drafts_and_publishes_a_rule(okan_db, okan_d
 
     from fuzer.api import settings as api
 
-    conn = okan_db.conn
+    conn = ocant_db.conn
     app = FastAPI()
     app.include_router(api.router)
     app.dependency_overrides[api.get_conn] = lambda: conn
@@ -149,7 +149,7 @@ def test_the_detection_page_confirms_drafts_and_publishes_a_rule(okan_db, okan_d
 
         rule = web.post(f"/settings/detection/patterns/{PATTERN}/draft", json={"by": "ana"}).json()
         assert rule["status"] == "draft" and rule["score"] is None  # the replay is an eval: unscored on the page
-        scored = watch_eval.score_drafts(conn, PACK, okan_data, HELD_OUT)
+        scored = watch_eval.score_drafts(conn, PACK, ocant_data, HELD_OUT)
         sc = scored[0]["score"]  # a person's verdict names no event kind, so every upset in the window counts
         assert [r["id"] for r in scored] == [rule["id"]] and sc["kinds"] == [] and sc["detected"] >= 1, sc
         assert web.get("/settings/detection/promotions").json()["rules"][0]["score"] == sc

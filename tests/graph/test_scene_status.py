@@ -17,26 +17,26 @@ def _fid(conn, label: str) -> str:
 
 
 @pytest.fixture(scope="module")
-def okan(okan_db):
-    conn = okan_db.conn
+def ocant(ocant_db):
+    conn = ocant_db.conn
     s = scene.scene(conn)
     return conn, s, status_now.status(conn, [i["id"] for i in s["items"]])
 
 
-def test_one_read_gives_open_work_and_alarms_for_the_whole_scene(okan):
-    _conn, s, st = okan
+def test_one_read_gives_open_work_and_alarms_for_the_whole_scene(ocant):
+    _conn, s, st = ocant
     drawn = {i["id"] for i in s["items"]}
-    assert set(st["status"]) <= drawn and st["status"], "only drawn items, and Okan has some with something to say"
+    assert set(st["status"]) <= drawn and st["status"], "only drawn items, and Ocant has some with something to say"
     assert st["totals"]["open_work"] >= 1 and st["totals"]["alarms"] >= 1
     for v in st["status"].values():  # an item is listed only when it has something to say
         assert v["open_work"] or v["alarms"] or v["down"]
 
 
-def test_open_work_carries_its_highest_band_as_homes_hotspots_band_it(okan):
+def test_open_work_carries_its_highest_band_as_homes_hotspots_band_it(ocant):
     """The 3D view colours an item on the same attention scale as Home's map, so it needs the band of its work."""
     from fuzer.ops import attention, exceptions
 
-    conn, _s, st = okan
+    conn, _s, st = ocant
     work = {i: v for i, v in st["status"].items() if v["open_work"]}
     assert work
     rows = exceptions.listing(conn, limit=100_000)
@@ -48,8 +48,8 @@ def test_open_work_carries_its_highest_band_as_homes_hotspots_band_it(okan):
             assert v["work_band"] is None
 
 
-def test_the_counts_match_each_assets_status_card(okan):
-    _conn, s, st = okan
+def test_the_counts_match_each_assets_status_card(ocant):
+    _conn, s, st = ocant
     client = TestClient(app)
     work = [i for i, v in st["status"].items() if v["open_work"]]
     ringing = [i for i, v in st["status"].items() if v["alarms"]][:3]
@@ -61,8 +61,8 @@ def test_the_counts_match_each_assets_status_card(okan):
         assert bool(card["downtime"] and card["downtime"]["open"]) == bool(mine["down"]), i
 
 
-def test_down_now_is_the_newest_downtime_with_no_end_as_the_card_reads_it(okan):
-    conn, _s, _st = okan
+def test_down_now_is_the_newest_downtime_with_no_end_as_the_card_reads_it(ocant):
+    conn, _s, _st = ocant
     k = _fid(conn, "20-K-2200B")
     assert k not in status_now.down(conn, [k])
     newest = queries.status(conn, k)["downtime"]["id"]
@@ -74,8 +74,8 @@ def test_down_now_is_the_newest_downtime_with_no_end_as_the_card_reads_it(okan):
     conn.rollback()  # nothing was written; end the read transaction the savepoint sat in
 
 
-def test_the_api_reads_the_status_of_the_scene_it_names(okan):
-    conn, _s, _st = okan
+def test_the_api_reads_the_status_of_the_scene_it_names(ocant):
+    conn, _s, _st = ocant
     k = _fid(conn, "20-K-2200B")
     client = TestClient(app)
     area = {i["id"] for i in client.get("/scene", params={"at": k}).json()["items"]}
@@ -84,8 +84,8 @@ def test_the_api_reads_the_status_of_the_scene_it_names(okan):
     assert set(got["totals"]) == {"open_work", "alarms", "down"}
 
 
-def test_a_trip_names_what_goes_down_and_the_production_at_risk_as_an_estimate(okan):
-    conn, _s, _st = okan
+def test_a_trip_names_what_goes_down_and_the_production_at_risk_as_an_estimate(ocant):
+    conn, _s, _st = ocant
     k = _fid(conn, "20-K-2200B")
     t = at_risk.trip(conn, k, hours=12)
     assert t["item"]["label"] == "20-K-2200B" and t["hours"] == 12
@@ -103,15 +103,15 @@ def test_a_trip_names_what_goes_down_and_the_production_at_risk_as_an_estimate(o
     assert TestClient(app).get("/scene/trip", params={"item": k, "hours": 0}).status_code == 422
 
 
-def test_a_well_that_trips_takes_only_itself(okan):
-    conn, _s, _st = okan
+def test_a_well_that_trips_takes_only_itself(ocant):
+    conn, _s, _st = ocant
     w = _fid(conn, "OK-J01-05")
     t = at_risk.trip(conn, w)
     assert [x["label"] for x in t["wells"]] == ["OK-J01-05"] and t["behind"] == [] and t["starved"] == []
 
 
-def test_a_case_reads_its_path_as_the_links_were_at_its_time(okan):
-    conn, _s, _st = okan
+def test_a_case_reads_its_path_as_the_links_were_at_its_time(ocant):
+    conn, _s, _st = ocant
     k = _fid(conn, "20-K-2200B")
     now = scene.scene(conn, k)
     gone = now["links"][0]

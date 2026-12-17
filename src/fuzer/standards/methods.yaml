@@ -30,7 +30,7 @@ gas_lift:
   needs: At least four well tests with a lift gas rate.
   thresholds:
     lifting_mostly_water: {value: 70, unit: "%", means: "Water cut at which lift gas is mostly lifting water.", code: "fuzer.graph.operations:MOSTLY_WATER"}
-  vectors: [{worked: "tests/analysis/test_calcs.py::test_checks_flag_the_okan_stories_as_of_then"}]
+  vectors: [{worked: "tests/analysis/test_calcs.py::test_checks_flag_the_ocant_stories_as_of_then"}]
 
 pump_curve:
   title: Pump head against the OEM curve at the same flow
@@ -40,7 +40,7 @@ pump_curve:
   needs: A minimum count of running readings in the recent window.
   thresholds:
     head_loss: {value: 5, unit: "%", means: "Head this far below the OEM curve at the same flow.", code: "fuzer.analysis.calcs:HEAD_LOSS_PCT"}
-  vectors: [{worked: "tests/analysis/test_calcs.py::test_checks_flag_the_okan_stories_as_of_then"}]
+  vectors: [{worked: "tests/analysis/test_calcs.py::test_checks_flag_the_ocant_stories_as_of_then"}]
 
 choke:
   title: Choke effective Cv against its characteristic
@@ -48,7 +48,7 @@ choke:
   inputs: [{name: Choke opening, unit: "%"}, {name: Upstream and downstream pressure, unit: psig}, {name: Well test rates, unit: bbl/d}]
   valid: Production chokes with a characteristic on record.
   needs: Three or more readings since the trim was last replaced, else the latest readings before.
-  vectors: [{worked: "tests/analysis/test_calcs.py::test_checks_flag_the_okan_stories_as_of_then"}]
+  vectors: [{worked: "tests/analysis/test_calcs.py::test_checks_flag_the_ocant_stories_as_of_then"}]
 
 reliability:
   title: Weibull and Crow-AMSAA on the failure history

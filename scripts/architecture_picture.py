@@ -252,7 +252,7 @@ def register(t):
     # Entities and links
     nodes = {
         "eq": (340, 492, "equipment", "K-101"), "area": (440, 438, "area", "Train 2"),
-        "fac": (566, 450, "facility", "Okan field"), "tag": (452, 546, "tag", "PT-1101"),
+        "fac": (566, 450, "facility", "Ocant field"), "tag": (452, 546, "tag", "PT-1101"),
         "doc": (360, 592, "document", "P&ID 102"), "well": (596, 536, "well", "OK-14"),
         "pipe": (548, 594, "pipeline", "Flowline 7"),
     }

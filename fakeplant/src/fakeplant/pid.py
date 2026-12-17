@@ -16,7 +16,7 @@ links dash-circle), control valves with actuators and fail positions (FC / FO), 
 diamonds. Controllers, control valves and relief valves are drawn even when the register doesn't hold them, as on
 a real sheet; the answer key lists them as `unregistered`, so a reader that reports them is right to and a
 reader that links them to the register is wrong. Loose meters and valves sit on a header along the foot of
-the sheet. Off-page connectors (`TO OKAN-20-PID-004` with the tag at the other end) carry lines across sheets.
+the sheet. Off-page connectors (`TO OCANT-20-PID-004` with the tag at the other end) carry lines across sheets.
 Notes, a hold cloud and a revision triangle fill the margins. Given `data`, the sheet's foot carries an
 equipment data table (design pressure, temperature, capacity), an alarm and trip table (LL / L / H / HH per
 instrument, with units) and numbered notes that name items on the sheet, and the title block a date.

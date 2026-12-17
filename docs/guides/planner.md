@@ -70,7 +70,7 @@ stock or an order due in time covers every line.
 
 ## Work a turnaround schedule
 
-Open **Plan > Schedules** and pick one (for example **OK-TAR-2026**, the Okan 2026 turnaround) to open it as a Gantt board. Activities are grouped by work order with
+Open **Plan > Schedules** and pick one (for example **OK-TAR-2026**, the Ocant 2026 turnaround) to open it as a Gantt board. Activities are grouped by work order with
 their logic drawn; switch **Rows** to **Resources** to see the same work by crew, crane or other shared resource.
 
 ![Plan > Schedules: turnarounds, projects and campaigns](../assets/screens/guides/schedules-desktop.png){ loading=lazy }

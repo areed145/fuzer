@@ -186,7 +186,7 @@ A pack is a skill folder whose `pack.yaml` names what its playbook relies on (P4
 - **Measurement roles:** `pressure`, `flow`, `power`, `vibration`, `bearing_temperature`
 - **Charts:** `plot_trend`
 - **Eval:** 2 questions with answer keys across 1 bundles
-- **Not applicable:** kestrel: its lines have no route segments to place a pump station or a line balance on; okan: its lines have no route segments to place a pump station or a line balance on
+- **Not applicable:** kestrel: its lines have no route segments to place a pump station or a line balance on; ocant: its lines have no route segments to place a pump station or a line balance on
 
 ### Outage planning
 
@@ -198,7 +198,7 @@ A pack is a skill folder whose `pack.yaml` names what its playbook relies on (P4
 - **Measurement roles:** `flow`
 - **Charts:** `plot_gantt`
 - **Eval:** 3 questions with answer keys across 1 bundles
-- **Not applicable:** kestrel: it loads no customer and contract register; okan: it loads no customer and contract register
+- **Not applicable:** kestrel: it loads no customer and contract register; ocant: it loads no customer and contract register
 
 ### Pipeline integrity
 
@@ -210,7 +210,7 @@ A pack is a skill folder whose `pack.yaml` names what its playbook relies on (P4
 - **Measurement roles:** `pressure`, `flow`
 - **Charts:** `plot_ili_anomalies`, `plot_trend`
 - **Eval:** 2 questions with answer keys across 1 bundles
-- **Not applicable:** kestrel: its lines have no in-line inspection runs or route segments; okan: its lines have no in-line inspection runs or route segments
+- **Not applicable:** kestrel: its lines have no in-line inspection runs or route segments; ocant: its lines have no in-line inspection runs or route segments
 
 ### Metering and balances
 

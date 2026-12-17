@@ -18,7 +18,7 @@ report's checks flag a number or a citation that is not on the page. Not "insigh
 [reports](reports.md).
 
 **Asset pack.** Asset-specific tag grammar, entity kinds, limits, source priorities and match thresholds that seed
-the source catalog's rules. Okan is the main demo; Kestrel Ridge (a gas plant) and Harrier (a pipeline and
+the source catalog's rules. Ocant is the main demo; Kestrel Ridge (a gas plant) and Harrier (a pipeline and
 terminal) have their own. See [overview](overview.md).
 
 **Assertion.** One source's value for one field of one entity (re-read from its record; a reviewer's choice is

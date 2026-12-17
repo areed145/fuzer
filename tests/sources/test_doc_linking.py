@@ -14,7 +14,7 @@ from fuzer.graph import knowledge, llm_links, queries
 from fuzer.ops import pipeline
 from fuzer.sources import llm_docs
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 
 
 class FakeDocReader:
@@ -36,8 +36,8 @@ class FakeDocReader:
 
 
 @pytest.fixture(scope="module")
-def conn(okan_db):
-    c = okan_db.conn
+def conn(ocant_db):
+    c = ocant_db.conn
     yield c
 
 

@@ -90,8 +90,8 @@ outcomes and failed-run propagation; do not add transport-specific load rules or
   Keep secret values in deployment storage, expose references/presence only, and state application
   timing honestly: next use versus affected-process restart, never an unverified "restart complete".
 
-For the Okan investigation, run `uv run pytest tests/api/test_investigation_api.py` and
+For the Ocant investigation, run `uv run pytest tests/api/test_investigation_api.py` and
 `npm --prefix ui run build` followed by `npm --prefix ui run test:browser`.
 Include `tests/api/test_access_api.py` for permission/session changes and the affected workflow tests.
-The API tests use the shared disposable Okan database and verify access and SQL read-only boundaries.
+The API tests use the shared disposable Ocant database and verify access and SQL read-only boundaries.
 Browser fixtures verify navigation and recovery; they do not prove live Render behavior.

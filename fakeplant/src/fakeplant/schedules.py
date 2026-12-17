@@ -1,20 +1,20 @@
-"""Project schedules for Okan as a Delta Lake table (#227): a source Fuzer has no mapping for, to add through the
+"""Project schedules for Ocant as a Delta Lake table (#227): a source Fuzer has no mapping for, to add through the
 Sources page alone.
 
 One row per project or activity, the way a Primavera P6 / MS Project export looks: activity_id (the key),
 project_id, parent_id, wbs, name, location, start / finish, baseline_start / baseline_finish, actual_start /
-actual_finish, percent_complete, owner, status, work_order, updated_at. Built from the Okan exports, so it links
+actual_finish, percent_complete, owner, status, work_order, updated_at. Built from the Ocant exports, so it links
 to what Fuzer already holds: the 2026 turnaround's activities are the SAP work orders under revision OK-TAR-2026
 (with their order numbers), the gas lift project works on J12's real wells.
 
 Mess on purpose, for profiling and checks to find (listed in the answer key):
-- locations in several styles (20-K-2200B, 20K2200B, OKAN-10-V2001, J12-04, OK J12 07) and one that matches nothing;
+- locations in several styles (20-K-2200B, 20K2200B, OCANT-10-V2001, J12-04, OK J12 07) and one that matches nothing;
 - dates in the export's local format, dd/mm/yyyy (set the system's date_format to %d/%m/%Y);
 - one activity id twice (a duplicate key: the load is held until it's fixed);
 - a percent_complete of 112.
 
-    uv run fakeplant schedules --out fakeplant/data/okan_lake             # Delta version 0, as of 2025-12-30
-    uv run fakeplant schedules --out fakeplant/data/okan_lake --update    # version 1, as of 2026-01-15: progress
+    uv run fakeplant schedules --out fakeplant/data/ocant_lake             # Delta version 0, as of 2025-12-30
+    uv run fakeplant schedules --out fakeplant/data/ocant_lake --update    # version 1, as of 2026-01-15: progress
                                                                           # moves, a finish slips, one row goes
 """
 
@@ -36,8 +36,8 @@ def _d(x: date | None) -> str | None:
 
 
 def _tag_styles(floc: str, i: int) -> str:
-    """A FLOC (OKAN-20-K2200B) written the way different planners write it."""
-    m = re.match(r"OKAN-(\d+)-([A-Z]+)(\d+[A-Z]?)$", floc)
+    """A FLOC (OCANT-20-K2200B) written the way different planners write it."""
+    m = re.match(r"OCANT-(\d+)-([A-Z]+)(\d+[A-Z]?)$", floc)
     if not m:
         return floc
     area, fn, num = m.groups()
@@ -49,7 +49,7 @@ def _well_style(name: str, i: int) -> str:
     return [name, f"{site}-{n}", f"OK {site} {n}", f"OK-{site}-{int(n)}"][i % 4]
 
 
-def rows(okan: Path, version: int = 0, seed: int = 11) -> tuple[list[dict], dict]:
+def rows(ocant: Path, version: int = 0, seed: int = 11) -> tuple[list[dict], dict]:
     """The table's rows at a version, and the answer key."""
     rnd = random.Random(seed)
     as_of = AS_OF[min(version, 1)]
@@ -68,31 +68,31 @@ def rows(okan: Path, version: int = 0, seed: int = 11) -> tuple[list[dict], dict
 
     # 1. the 2026 turnaround: one activity per SAP work order under its revision, plus the work around them
     tar_s, tar_f = date(2026, 4, 6), date(2026, 4, 30)
-    add("OK-TAR-2026", "OK-TAR-2026", None, "1", "Okan 2026 turnaround (GGCP and production platform)", "OKAN",
+    add("OK-TAR-2026", "OK-TAR-2026", None, "1", "Ocant 2026 turnaround (GGCP and production platform)", "OCANT",
         date(2025, 10, 1), tar_f, OWNERS["tar"], pct=6 if version == 0 else 9, actual=(date(2025, 10, 1), None),
-        expect={"kind": "facility", "key": "OKAN"})
-    orders = [r for r in csv.DictReader((okan / "sap_work_orders.csv").open()) if r["revision"] == "OK-TAR-2026"]
+        expect={"kind": "facility", "key": "OCANT"})
+    orders = [r for r in csv.DictReader((ocant / "sap_work_orders.csv").open()) if r["revision"] == "OK-TAR-2026"]
     prep = [("A0010", "Turnaround scope freeze and work pack approval", date(2025, 10, 1), date(2026, 1, 31), 70, 85),
             ("A0020", "Scaffolding and isolation plan, area 20", date(2026, 2, 1), date(2026, 3, 27), 0, 10),
             ("A0030", "Mobilise turnaround crew and rental compressors", date(2026, 3, 16), date(2026, 4, 3), 0, 0)]
     for code, name, s, f, p0, p1 in prep:
         add(f"OK-TAR-2026-{code}", "OK-TAR-2026", "OK-TAR-2026", f"1.{code[2:4].lstrip('0') or '0'}", name,
-            "20" if "area 20" in name else "OKAN", s, f, OWNERS["tar"], pct=p0 if version == 0 else p1,
+            "20" if "area 20" in name else "OCANT", s, f, OWNERS["tar"], pct=p0 if version == 0 else p1,
             actual=(s, None) if (p0 if version == 0 else p1) else (None, None),
-            expect={"kind": "area", "floc": "OKAN-20"} if "area 20" in name else {"kind": "facility", "key": "OKAN"})
+            expect={"kind": "area", "floc": "OCANT-20"} if "area 20" in name else {"kind": "facility", "key": "OCANT"})
     for i, wo in enumerate(orders):
         aid = f"OK-TAR-2026-A{100 + 10 * i:04d}"
         add(aid, "OK-TAR-2026", "OK-TAR-2026", f"1.{4 + i}", wo["text"], _tag_styles(wo["floc"], i), tar_s + timedelta(days=i),
             tar_f - timedelta(days=2 * (len(orders) - i)), OWNERS["maint"], wo=wo["aufnr"],
             expect={"kind": "tag", "floc": wo["floc"]})
-    add("OK-TAR-2026-A0900", "OK-TAR-2026", "OK-TAR-2026", "1.9", "Restart, leak test and handback to operations", "OKAN",
-        tar_f - timedelta(days=2), tar_f, OWNERS["proc"], expect={"kind": "facility", "key": "OKAN"})
+    add("OK-TAR-2026-A0900", "OK-TAR-2026", "OK-TAR-2026", "1.9", "Restart, leak test and handback to operations", "OCANT",
+        tar_f - timedelta(days=2), tar_f, OWNERS["proc"], expect={"kind": "facility", "key": "OCANT"})
 
     # 2. gas lift optimisation on J12: a valve change per well, some done, one slipping
-    gl = [w["name"] for w in json.loads((okan / "wells.json").read_text()) if w["site"] == "J12"]
+    gl = [w["name"] for w in json.loads((ocant / "wells.json").read_text()) if w["site"] == "J12"]
     gl_s = date(2025, 9, 1)
     add("OK-CAP-0142", "OK-CAP-0142", None, "2", "Gas lift optimisation, jacket J12", "J12", gl_s, date(2026, 3, 31),
-        OWNERS["pe"], pct=55 if version == 0 else 68, actual=(gl_s, None), expect={"kind": "area", "floc": "OKAN-72", "note": "jacket J12"})
+        OWNERS["pe"], pct=55 if version == 0 else 68, actual=(gl_s, None), expect={"kind": "area", "floc": "OCANT-72", "note": "jacket J12"})
     for i, well in enumerate(gl):
         s = gl_s + timedelta(days=14 * i)
         f = s + timedelta(days=10)
@@ -106,7 +106,7 @@ def rows(okan: Path, version: int = 0, seed: int = 11) -> tuple[list[dict], dict
             expect={"kind": "well", "key": well})
 
     # 3. train C reliability after the November 2024 trips
-    k = "OKAN-20-K2100C"
+    k = "OCANT-20-K2100C"
     add("OK-CAP-0157", "OK-CAP-0157", None, "3", "Train C 1st stage compressor 20-K-2100C reliability improvements",
         _tag_styles(k, 0), date(2025, 2, 1), date(2026, 6, 30), OWNERS["rel"], pct=40 if version == 0 else 45,
         actual=(date(2025, 2, 1), None), expect={"kind": "tag", "floc": k})
@@ -121,7 +121,7 @@ def rows(okan: Path, version: int = 0, seed: int = 11) -> tuple[list[dict], dict
     # 4. done: oil export pump B upgrade
     add("OK-CAP-0121", "OK-CAP-0121", None, "4", "Oil export pump 10-P-1001B seal plan upgrade", "10-P-1001B",
         date(2025, 3, 3), date(2025, 5, 30), OWNERS["maint"], pct=100, actual=(date(2025, 3, 3), date(2025, 6, 6)),
-        base=(date(2025, 3, 3), date(2025, 5, 30)), expect={"kind": "tag", "floc": "OKAN-10-P1001B"})
+        base=(date(2025, 3, 3), date(2025, 5, 30)), expect={"kind": "tag", "floc": "OCANT-10-P1001B"})
 
     # 5. a location that matches nothing in Fuzer
     add("OK-MOC-0233", "OK-MOC-0233", None, "5", "Replace HP flare tip (MOC 233)", "FLARE-TIP-9", date(2026, 4, 6),
@@ -148,12 +148,12 @@ def rows(okan: Path, version: int = 0, seed: int = 11) -> tuple[list[dict], dict
     return out, truth
 
 
-def export(okan: Path) -> list[dict]:
-    """The planning system's own export for the Okan data folder (`p6_activities.csv`, read by Fuzer's built-in P6
+def export(ocant: Path) -> list[dict]:
+    """The planning system's own export for the Ocant data folder (`p6_activities.csv`, read by Fuzer's built-in P6
     mapping): the same projects and activities as the lake table, as a planner keeps them, so without the mess the
     lake table plants for the add-a-source walk. One row per activity in WBS order, ISO dates, progress to 100."""
     seen: dict[str, dict] = {}
-    for r in sorted(rows(okan)[0], key=lambda r: (r["project_id"], r["parent_id"] or "", r["activity_id"], r["updated_at"])):
+    for r in sorted(rows(ocant)[0], key=lambda r: (r["project_id"], r["parent_id"] or "", r["activity_id"], r["updated_at"])):
         seen.setdefault(r["activity_id"], r)
     out = []
     for r in seen.values():
@@ -164,13 +164,13 @@ def export(okan: Path) -> list[dict]:
     return out
 
 
-def write(okan: Path, out_dir: Path, update: bool = False, fixed: bool = False) -> dict:
+def write(ocant: Path, out_dir: Path, update: bool = False, fixed: bool = False) -> dict:
     """Write the Delta table (version 0, or version 1 over it with --update) and its answer key. `fixed` drops the
     copied row (the planner's fix after the first load is held on the duplicate key), as a new table version."""
     import pyarrow as pa
     from deltalake import write_deltalake
 
-    data, truth = rows(okan, 1 if update else 0)
+    data, truth = rows(ocant, 1 if update else 0)
     if fixed:
         data = list({r["activity_id"]: r for r in reversed(data)}.values())[::-1]  # the first of each id
     schema = pa.schema([*((c, pa.string()) for c in ("activity_id", "project_id", "parent_id", "wbs", "name", "location",

@@ -91,8 +91,8 @@ def test_names_match_the_browser_rules():
     assert trend_spec._distinct(four[3], four) == "Exhaust Thermocouple 4"
 
 
-def test_a_compressor_spec_reads_its_template(okan_db):
-    conn = okan_db.conn
+def test_a_compressor_spec_reads_its_template(ocant_db):
+    conn = ocant_db.conn
     unit = conn.execute(
         """
         select c.src as id from edge c join entity_label l on l.fuzer_id = c.dst
@@ -108,7 +108,7 @@ def test_a_compressor_spec_reads_its_template(okan_db):
     assert len(by) == len(s["series"])
 
 
-def test_a_case_about_a_tag_charts_that_tag_not_what_alarmed_beside_it(okan_db):
+def test_a_case_about_a_tag_charts_that_tag_not_what_alarmed_beside_it(ocant_db):
     """#1384: a field report of corrosion under insulation on 20-TT-2106B, a thrust bearing thermocouple on 20-K-2100B,
     opened its trend on the compressor's suction flow, which alarmed in the same hours. The case's trend opens on the
     reported tag's own point; only a case naming no point opens on what alarmed."""
@@ -118,8 +118,8 @@ def test_a_case_about_a_tag_charts_that_tag_not_what_alarmed_beside_it(okan_db):
     from fuzer.graph import queries
     from fuzer.ops import around
 
-    conn = okan_db.conn
-    tag = queries.resolve_ref(conn, load_pack("okan"), "20-TT-2106B")
+    conn = ocant_db.conn
+    tag = queries.resolve_ref(conn, load_pack("ocant"), "20-TT-2106B")
     point = conn.execute("select dst from edge where src = %s and rel = 'has_timeseries'", (tag,)).fetchone()["dst"]
     try:
         conn.execute("insert into exception_record (type, key, title, source, subjects, evidence, item_id) values "
@@ -142,8 +142,8 @@ def test_a_pages_own_marks_are_drawn_beside_the_trends():
     assert s["marks"][-1] == case and s["marks"][0]["label"] == "12 h before the incident"
 
 
-def test_an_incident_spec_reads_its_units_trend_with_the_lead_in_marked(okan_db):
-    conn = okan_db.conn
+def test_an_incident_spec_reads_its_units_trend_with_the_lead_in_marked(ocant_db):
+    conn = ocant_db.conn
     row = conn.execute(
         "select a.src as id from edge a join entity i on i.fuzer_id = a.src and i.kind = 'incident' "
         "where a.rel = 'about' order by 1 limit 1").fetchone()
@@ -175,8 +175,8 @@ def test_landed_readings_are_a_panel_each_over_their_whole_history():
     assert trend_spec.from_measurements({"id": "x", "series": []})["error"] == "no readings"
 
 
-def test_a_trend_compares_with_last_week_and_the_units_past_incidents_lined_up_on_its_window(okan_db):
-    conn = okan_db.conn
+def test_a_trend_compares_with_last_week_and_the_units_past_incidents_lined_up_on_its_window(ocant_db):
+    conn = ocant_db.conn
     row = conn.execute(
         "select a.dst as unit, count(*) from edge a join entity i on i.fuzer_id = a.src and i.kind = 'incident' "
         "where a.rel = 'about' group by a.dst order by count(*) desc, a.dst limit 1").fetchone()

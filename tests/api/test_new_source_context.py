@@ -89,11 +89,11 @@ def _run(conn, client) -> None:
         assert again["steward"]["unmatched"] == 0 or [u["source_key"] for u in again["unmatched"]] == [a["source_key"]]
 
 
-def test_a_new_source_contextualizes_itself_on_okan(okan_db):
+def test_a_new_source_contextualizes_itself_on_ocant(ocant_db):
     from fuzer import api
 
     with TestClient(api.app) as client:
-        _run(okan_db.conn, client)
+        _run(ocant_db.conn, client)
 
 
 def test_a_new_source_contextualizes_itself_on_kestrel(request):
@@ -125,11 +125,11 @@ def _unlink(conn, client) -> None:
     assert conn.execute(gone, (e["src"], e["rel"], e["dst"])).fetchone()
 
 
-def test_not_this_link_is_remembered_on_okan(okan_db):
+def test_not_this_link_is_remembered_on_ocant(ocant_db):
     from fuzer import api
 
     with TestClient(api.app) as client:
-        _unlink(okan_db.conn, client)
+        _unlink(ocant_db.conn, client)
 
 
 def test_not_this_link_is_remembered_on_kestrel(request):
@@ -180,8 +180,8 @@ def _links_route(conn) -> None:
         conn.commit()
 
 
-def test_a_missing_parent_is_one_steward_case_on_okan(okan_db):
-    _links_route(okan_db.conn)
+def test_a_missing_parent_is_one_steward_case_on_ocant(ocant_db):
+    _links_route(ocant_db.conn)
 
 
 def test_a_missing_parent_is_one_steward_case_on_kestrel(request):

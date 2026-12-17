@@ -138,18 +138,18 @@ def test_no_network_says_so():
     assert "network" in out["warnings"][0]
 
 
-def test_okan_network_gives_the_real_stages_and_agrees_with_the_production_chart(okan_db):
-    facility = okan_db.conn.execute(
+def test_ocant_network_gives_the_real_stages_and_agrees_with_the_production_chart(ocant_db):
+    facility = ocant_db.conn.execute(
         """select e.fuzer_id from entity e join entity_label l using (fuzer_id)
            where e.kind = 'facility' and e.retired_at is null and e.merged_into is null
              and exists (select 1 from edge r where r.dst = e.fuzer_id and r.rel = 'reports_on')""",
     ).fetchone()["fuzer_id"]
-    out = flow_capacity(okan_db.conn, facility)
+    out = flow_capacity(ocant_db.conn, facility)
     labels = [row["label"] for row in out["stages"]]
     for expected in ["Wells", "Gathering manifolds", "Field separators", "HP Production Separator",
                      "LP Production Separator", "Compression"]:
         assert expected in labels
     assert labels.index("Field separators") < labels.index("HP Production Separator") < labels.index("Compression")
-    efficiency = production_efficiency(okan_db.conn, facility)
+    efficiency = production_efficiency(ocant_db.conn, facility)
     assert out["as_of"] == efficiency["end"]
     assert out["system"]["limit_bbld"] == efficiency["points"][-1]["dynamic_max_bbld"]

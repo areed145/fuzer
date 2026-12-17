@@ -1,4 +1,4 @@
-"""Free-text messages to the Okan IOC (P2.8, #1254): what reaches the control room with no system behind it. Mail to
+"""Free-text messages to the Ocant IOC (P2.8, #1254): what reaches the control room with no system behind it. Mail to
 the IOC mailbox, radio calls the CRO typed in, posts in the operations Teams channel and a field operator's note from
 the phone, in the words people use. Some name one asset by its tag or a name people use for it, some could be about
 any of several, some ask for nothing or only say what was done.

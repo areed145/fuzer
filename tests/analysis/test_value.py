@@ -1,6 +1,6 @@
 """The shared value / risk score (#100): each component on its own, missing data shown as unknown, the
 pack's config re-ranking without code changes, calibration against an engineer's ordering, and every kind
-of item on the Okan demo scored with its inputs and sources."""
+of item on the Ocant demo scored with its inputs and sources."""
 
 import asyncio
 import dataclasses
@@ -14,12 +14,12 @@ from fuzer.analysis.value import Item
 from fuzer.core.pack import load_pack
 from fuzer.graph import queries
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 CFG = value.config(PACK)
 
 
 def test_config_merges_pack_over_defaults():
-    assert CFG["prices"] == {"oil_bbl": 75, "gas_mscf": 4.25} and CFG["source"] == "pack okan"
+    assert CFG["prices"] == {"oil_bbl": 75, "gas_mscf": 4.25} and CFG["source"] == "pack ocant"
     bare = value.config(dataclasses.replace(PACK, value={"prices": {"oil_bbl": 600}}))
     assert bare["prices"] == {"oil_bbl": 600, "gas_mscf": 4.25}  # one price changed, the rest default
     assert bare["risk_matrix"] == value.DEFAULTS["risk_matrix"]
@@ -46,7 +46,7 @@ def test_risk_on_the_matrix():
     assert r["consequence_level"] == 4 and r["likelihood_level"] == 4 and r["matrix_cell"] == 16
     assert r["band"] == "extreme"
     assert r["value_usd"] == round(1e7 * 0.01 * 2.0 * 90 / 365.25)
-    assert r["sources"]["matrix"] == "pack okan"
+    assert r["sources"]["matrix"] == "pack ocant"
     low = value.risk(Item("work_order", "x", "x", criticality="C", failures_per_year=0.05), CFG)
     assert (low["consequence_level"], low["likelihood_level"], low["band"]) == (2, 1, "low")
     assert value.risk(Item("work_order", "x", "x", criticality="B", failures_per_year=10), CFG)["likelihood_level"] == 5
@@ -133,11 +133,11 @@ def test_agreement():
     assert value.agreement(["a"], ["a"])["kendall_tau"] is None
 
 
-# --- on the Okan demo --------------------------------------------------------------------------------
+# --- on the Ocant demo --------------------------------------------------------------------------------
 
 @pytest.fixture(scope="module")
-def conn(okan_db):
-    c = okan_db.conn
+def conn(ocant_db):
+    c = ocant_db.conn
     yield c
 
 
@@ -149,9 +149,9 @@ def test_sap_abc_indicator_is_criticality(conn):
     assert crit("61-PT-3002") is None  # jacket instruments were never assessed
 
 
-def test_every_kind_scored_on_okan(conn):
+def test_every_kind_scored_on_ocant(conn):
     r = value.ranked(conn, PACK, limit=1000)
-    assert r["as_of"] == "2025-12-30" and r["config"] == "pack okan"
+    assert r["as_of"] == "2025-12-30" and r["config"] == "pack ocant"
     assert all(r["by_kind"][k] > 0 for k in value.KINDS), r["by_kind"]
     vals = [s["value_usd"] for s in r["items"]]
     assert vals == sorted(vals, reverse=True)

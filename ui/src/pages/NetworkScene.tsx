@@ -134,7 +134,7 @@ export function NetworkScene({ query, set, relDef }: {
   }, [st, lit, theme, s]);
   const places = s?.places ?? [];
   const facilities = places.filter((p) => p.kind === "facility");
-  // Areas in their number's order (OKAN-25 before OKAN-84), not by the words after it (#1075).
+  // Areas in their number's order (OCANT-25 before OCANT-84), not by the words after it (#1075).
   const byLabel = (a: { id: string; label?: string | null }, b: { id: string; label?: string | null }) =>
     (a.label ?? a.id).localeCompare(b.label ?? b.id, undefined, { numeric: true });
   const under = (id: string) => places.filter((p) => p.parent === id).sort(byLabel);

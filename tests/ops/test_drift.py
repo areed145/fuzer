@@ -1,6 +1,6 @@
 """P3.11a (#1020): the slow-drift detector. A point that moved on its own against a long baseline and against its
 peers (the same measurement role on the same class of equipment) is raised as a drift, kept a day at a time so the
-months it reads cost one day's read each day. On Okan, oil export pump 10-P-1001A losing head through 2025 and
+months it reads cost one day's read each day. On Ocant, oil export pump 10-P-1001A losing head through 2025 and
 OK-NWP-G3's choke plugging with scale in August; the watch reads what it raised as evidence."""
 
 from datetime import datetime, timedelta
@@ -69,12 +69,12 @@ def test_a_choke_moved_by_hand_is_seen_but_a_closed_choke_on_a_shut_in_is_not_a_
 
 
 @pytest.mark.integration
-def test_okans_slow_drifts_are_raised_kept_a_day_at_a_time_and_read_by_the_watch(okan_db):
+def test_ocants_slow_drifts_are_raised_kept_a_day_at_a_time_and_read_by_the_watch(ocant_db):
     from fuzer.core import detectors
     from fuzer.core.pack import load_pack
     from fuzer.ops import drift, watch
 
-    conn, pack = okan_db.conn, load_pack("okan")
+    conn, pack = ocant_db.conn, load_pack("ocant")
     out = detectors.run(conn, pack, "peer_drifts", since="2025-08-20T00:00", until="2025-08-20T06:00")
     assert out["days"] == 1 and out["new"] >= 2, repr(out)
     rows = {r["point"]: r for r in conn.execute(
@@ -101,7 +101,7 @@ def test_okans_slow_drifts_are_raised_kept_a_day_at_a_time_and_read_by_the_watch
     assert conn.execute("select count(distinct day) as n from point_daily").fetchone()["n"] == kept + 1
 
     # the watch reads the drift as evidence, with its baseline and its peers, in the area it is in
-    nwp = next(a for a in watch.areas(conn) if a["label"] == "OKAN-50")
+    nwp = next(a for a in watch.areas(conn) if a["label"] == "OCANT-50")
     ev = watch.evidence(conn, nwp, datetime(2025, 8, 20), datetime(2025, 8, 22))
     seen = next(d for d in ev["detections"] if d["detector"] == "peer_drifts" and d["point"] == "OK_NWP_G3.QGAS")
     assert seen["drift"]["change"] < -0.1 and seen["drift"]["role"] == "flow"

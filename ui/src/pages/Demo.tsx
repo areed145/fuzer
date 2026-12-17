@@ -39,21 +39,21 @@ export function DemoPage({ query, stats }: {
       {step.key === "start" && <>
         <p>New to Fuzer? Start with one asset, inspect where its records came from, then compare
           specialist findings and see how work passes between agents and accountable people.</p>
-        <ol><li>Trace an Okan issue through its asset, evidence and cited finding.</li>
+        <ol><li>Trace an Ocant issue through its asset, evidence and cited finding.</li>
           <li>Choose a specialist or a cross-domain question; review and explicitly confirm any paid call in Ask.</li>
           <li>Inspect loaded cases, workflow history and your task queue. Deliberate task actions affect shared work.</li>
           <li>Leave with evidence you can check and a clear next destination.</li></ol>
         <p>The evidence journey and workflow inspection work without an AI provider.</p>
       </>}
       {step.key === "evidence" && <>
-        <Heading level={3}>New to Fuzer? Investigate an Okan issue</Heading>
+        <Heading level={3}>New to Fuzer? Investigate an Ocant issue</Heading>
         <p>Follow train B's compressor trips from the asset to source evidence and a finding.
           Fictional data, rolled forward each day. Read-only, with no setup or AI key needed.</p>
-        {stats?.pack === "okan" && stats.records > 0
-          ? <ButtonLink variant="primary" href={href("/investigate/okan")}>Start guided investigation</ButtonLink>
-          : <EmptyState title="Okan demonstration records are not confirmed loaded">
+        {stats?.pack === "ocant" && stats.records > 0
+          ? <ButtonLink variant="primary" href={href("/investigate/ocant")}>Start guided investigation</ButtonLink>
+          : <EmptyState title="Ocant demonstration records are not confirmed loaded">
             <p>Opening the investigation checks its actual prerequisites; missing records are not a successful demo.</p>
-            <ButtonLink href={href("/investigate/okan")}>Check investigation availability</ButtonLink>
+            <ButtonLink href={href("/investigate/ocant")}>Check investigation availability</ButtonLink>
             {configure && <p><a href={href("/sources")}>Inspect Sources</a> before a deliberate load.</p>}
           </EmptyState>}
         <p>Beyond the walkthrough, <a href={href("/network")}>Network</a> connects assets,
@@ -64,7 +64,7 @@ export function DemoPage({ query, stats }: {
         <p>The catalog below comes from Fuzer's capability registry, not a claim that every required source
           or provider is ready. Ask shows agent/tool activity, citations and reported usage when a question runs.</p>
         {!ai && <p>Paid questions require AI access from an owner. You can still inspect the capability descriptions.</p>}
-        {ai && <ButtonLink variant="iq" href={href("/ask", { demo: "agents", q: "Using the loaded historical Okan records, compare production losses, equipment reliability and work-order readiness. Cite evidence with dates and units, identify missing inputs, and propose questions for human review, not operating instructions." })}>
+        {ai && <ButtonLink variant="iq" href={href("/ask", { demo: "agents", q: "Using the loaded historical Ocant records, compare production losses, equipment reliability and work-order readiness. Cite evidence with dates and units, identify missing inputs, and propose questions for human review, not operating instructions." })}>
           Prepare a cross-domain question
         </ButtonLink>}
         <Status of={catalog} />
@@ -72,7 +72,7 @@ export function DemoPage({ query, stats }: {
           <Heading level={3}>Registered skills</Heading><ul>{agent.skills.map((s) => <li key={s}>{s}</li>)}</ul>
           <Heading level={3}>Limitations and human decisions</Heading>
           <ul>{[...agent.limits, ...agent.human_decisions].map((s) => <li key={s}>{s}</li>)}</ul>
-          {ai && <ButtonLink variant="iq" href={href("/ask", { demo: "agents", q: `Review the loaded historical Okan evidence from the perspective of ${agent.label}. ${agent.description} Cite supporting records, dates and units; state missing prerequisites and leave decisions to accountable people.` })}>
+          {ai && <ButtonLink variant="iq" href={href("/ask", { demo: "agents", q: `Review the loaded historical Ocant evidence from the perspective of ${agent.label}. ${agent.description} Cite supporting records, dates and units; state missing prerequisites and leave decisions to accountable people.` })}>
             Prepare a question for {agent.label}
           </ButtonLink>}
         </Disclosure>) : <EmptyState title="Agent catalog unavailable">

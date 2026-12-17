@@ -1,4 +1,4 @@
-"""Coupled synthetic process values (#91): on the Okan demo, process values come from a small model of
+"""Coupled synthetic process values (#91): on the Ocant demo, process values come from a small model of
 each unit, so they move together as the plant would and causes lead their effects. Values stay
 deterministic and the same from any window, the fake historian serves the same numbers, and points
 outside the model keep the per-point signals."""
@@ -20,12 +20,12 @@ from fuzer.graph import queries
 from fuzer.ops import pipeline
 from fuzer.sources import ingest, process_model, timeseries
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 
 
 @pytest.fixture(scope="module")
-def data(okan_data):
-    return okan_data
+def data(ocant_data):
+    return ocant_data
 
 
 @pytest.fixture(scope="module")

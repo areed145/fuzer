@@ -10,13 +10,13 @@ from fuzer.core import db, projects
 from fuzer.core.pack import load_pack
 from fuzer.ops import pipeline
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 
 
-def test_first_scan_runs_once_and_hands_upsets_to_the_ioc(okan_db):
+def test_first_scan_runs_once_and_hands_upsets_to_the_ioc(ocant_db):
     from fuzer.workflow import engine
 
-    conn = okan_db.conn
+    conn = ocant_db.conn
     engine.load_defaults(conn)
     assert conn.execute("select count(*) as n from sre_run").fetchone()["n"] == 0
     out = pipeline.first_scan(conn, PACK, days=2)  # `fuzer up` scans 7 days in the background; 2 keeps this quick
@@ -29,7 +29,7 @@ def test_first_scan_runs_once_and_hands_upsets_to_the_ioc(okan_db):
     assert pipeline.first_scan(conn, PACK) is None  # a second start leaves it to the scheduled job
 
 
-def test_up_runs_the_first_scan_in_the_background_and_says_what_it_found(okan_db, monkeypatch, capsys):
+def test_up_runs_the_first_scan_in_the_background_and_says_what_it_found(ocant_db, monkeypatch, capsys):
     calls = []
 
     def fake(conn, pack, days):
@@ -55,18 +55,18 @@ def test_up_runs_the_first_scan_in_the_background_and_says_what_it_found(okan_db
     assert up.start_first_scan(PACK) is None  # scanned before: nothing to start
 
 
-def test_up_stores_the_demo_project_so_other_commands_serve_it(okan_db, monkeypatch, capsys):
-    conn = okan_db.conn
+def test_up_stores_the_demo_project_so_other_commands_serve_it(ocant_db, monkeypatch, capsys):
+    conn = ocant_db.conn
     conn.execute("delete from project")  # a database `fuzer up` loaded before it stored its project
     conn.commit()
     assert projects.active(conn) is None
-    monkeypatch.setenv("FUZER_PROJECT", "okan")
+    monkeypatch.setenv("FUZER_PROJECT", "ocant")
     up.remember_project(conn)
-    assert projects.active(conn) == "okan" and projects.config(conn, "okan")["source"] == "database"
+    assert projects.active(conn) == "ocant" and projects.config(conn, "ocant")["source"] == "database"
 
     monkeypatch.delenv("FUZER_PROJECT")  # another shell, with nothing set
-    # the command makes okan this process's project (its scope and variables): put them back after, or later tests
-    # in this worker serve okan whatever database they open
+    # the command makes ocant this process's project (its scope and variables): put them back after, or later tests
+    # in this worker serve ocant whatever database they open
     monkeypatch.setattr(db, "_default", db._default)
     for var in projects.FIELDS.values():
         if var in os.environ:
@@ -76,12 +76,12 @@ def test_up_stores_the_demo_project_so_other_commands_serve_it(okan_db, monkeypa
             monkeypatch.delenv(var)
     cli.main(["projects", "show"])
     shown = json.loads(capsys.readouterr().out)
-    assert shown["name"] == "okan" and shown["pack"] == "okan"
+    assert shown["name"] == "ocant" and shown["pack"] == "ocant"
 
 
-def test_a_stored_project_is_never_replaced(okan_db, monkeypatch):
-    conn = okan_db.conn
-    projects.save(conn, "okan", {"pack": "okan", "note": "from a bundle"}, "tests")
-    monkeypatch.setenv("FUZER_PROJECT", "okan")
+def test_a_stored_project_is_never_replaced(ocant_db, monkeypatch):
+    conn = ocant_db.conn
+    projects.save(conn, "ocant", {"pack": "ocant", "note": "from a bundle"}, "tests")
+    monkeypatch.setenv("FUZER_PROJECT", "ocant")
     up.remember_project(conn)
-    assert projects.config(conn, "okan").get("note") == "from a bundle"
+    assert projects.config(conn, "ocant").get("note") == "from a bundle"

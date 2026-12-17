@@ -1,5 +1,5 @@
-"""Free-text messages become matched work (P2.8, #1254). The recorded Okan messages (fakeplant/messages.py: mail, radio
-calls, Teams posts and field notes) are read against Okan's register and scored: which entity each case is about, that
+"""Free-text messages become matched work (P2.8, #1254). The recorded Ocant messages (fakeplant/messages.py: mail, radio
+calls, Teams posts and field notes) are read against Ocant's register and scored: which entity each case is about, that
 the ones naming nothing for certain reach the data steward instead, and that "thanks" opens nothing. A steward's answer
 makes the case; a field operator's note from the phone goes through the same reader and becomes routed work."""
 
@@ -26,19 +26,19 @@ def _register() -> Register:
     for key in ("20-K-2200B", "10-PT-2001", "20-PT-2001", "20-V-2001"):
         reg.known[("tag", key)] = ""
         reg.by_short.setdefault(key.split("-", 1)[1], []).append(key)
-    reg.known[("area", "OKAN-72")] = ""
+    reg.known[("area", "OCANT-72")] = ""
     return reg
 
 
 def test_the_reader_needs_no_database_and_no_model():
-    pack, reg = load_pack("okan"), _register()
+    pack, reg = load_pack("ocant"), _register()
     assert messages.read("20-K-2200B vibration up", pack, reg).refs == ["tag:20-K-2200B"]
     assert messages.read("K-2200B vibration up", pack, reg).refs == ["tag:20-K-2200B"]  # one area has it
     short = messages.read("PT-2001 erratic", pack, reg)
     assert short.outcome == "steward" and short.candidates == ["tag:10-PT-2001", "tag:20-PT-2001"]
     assert messages.read("inlet separator carrying over", pack, reg).refs == ["tag:20-V-2001"]  # the pack's alias
     assert messages.read("20-P-9999 noisy", pack, reg).why == "“20-P-9999” is not in the register"
-    assert messages.read("crane on J12 down", pack, reg).candidates == ["area:OKAN-72"]  # only a place
+    assert messages.read("crane on J12 down", pack, reg).candidates == ["area:OCANT-72"]  # only a place
     assert messages.read("Thanks, received.", pack, reg).outcome == "handled"
     assert messages.read("noted", pack, reg, subject="Automatic reply: Out of office").outcome == "handled"
     # only says what was done, with nothing wrong or asked in it: a log entry, kept with what it names (#1363)
@@ -52,11 +52,11 @@ def test_the_reader_needs_no_database_and_no_model():
 
 
 @pytest.fixture(scope="module")
-def read(okan_db):
-    conn = okan_db.conn
+def read(ocant_db):
+    conn = ocant_db.conn
     assert conn.execute("select count(*) as n from source_record where source = 'messages'").fetchone()["n"] == len(
-        recorded.MESSAGES)  # the export loaded with Okan's others
-    out = messages.read_new(conn, load_pack("okan"))
+        recorded.MESSAGES)  # the export loaded with Ocant's others
+    out = messages.read_new(conn, load_pack("ocant"))
     conn.commit()
     return conn, out
 
@@ -67,7 +67,7 @@ def _id(conn, ref: str) -> str:
     return ids[0]
 
 
-def test_the_recorded_okan_messages_are_matched_and_scored(read):
+def test_the_recorded_ocant_messages_are_matched_and_scored(read):
     conn, out = read
     got = {r["id"]: r for r in conn.execute("select * from message where id like 'MSG-%'")}
     assert set(got) == set(recorded.ANSWERS)
@@ -113,7 +113,7 @@ def test_a_message_opens_its_own_case_and_never_joins_an_older_one(read):
     """A field note about a machine with a case open on it already (a trip two days ago) is its own case, titled by
     what it says, not a second report under the trip's title (#1363, tour N1)."""
     conn, _ = read
-    pack = load_pack("okan")
+    pack = load_pack("ocant")
     first = messages.receive(conn, pack, "femi", "20-K-2300A tripped on high discharge temp, restarted, running")
     then = messages.receive(conn, pack, "femi", "20-K-2300A lube oil pressure dropping, 28 psig, was 35")
     assert first["outcome"] == then["outcome"] == "case" and first["item_id"] and then["item_id"]
@@ -129,7 +129,7 @@ def test_a_message_case_closes_as_log_only_and_no_other_case_does(read):
     conn, _ = read
     from fuzer.ops import disposition
 
-    pack = load_pack("okan")
+    pack = load_pack("ocant")
     note = messages.receive(conn, pack, "femi", "Put 20-K-2300A on load, running fine")
     assert note["outcome"] == "case"  # nothing in the reader says it is only news: the IOC closes it as log only
     form = disposition.form(conn, pack, note["item_id"])
@@ -150,7 +150,7 @@ def test_noise_opens_nothing_and_reading_again_reads_nothing_new(read):
         m = conn.execute("select * from message where id = %s", (i,)).fetchone()
         assert m["outcome"] == "handled" and m["exception_id"] is None and m["review_item_id"] is None
         assert not conn.execute("select 1 from exception_record where key = %s", (i,)).fetchone()
-    assert messages.read_new(conn, load_pack("okan")) == {"case": 0, "steward": 0, "handled": 0, "refused": 0}
+    assert messages.read_new(conn, load_pack("ocant")) == {"case": 0, "steward": 0, "handled": 0, "refused": 0}
     conn.commit()
 
 
@@ -261,7 +261,7 @@ def test_a_field_operators_note_from_the_phone_becomes_routed_work(read):
     assert ex["subjects"] == [_id(conn, "tag:20-K-2100C")] and ex["item_id"]
     assert ex["evidence"]["message"]["channel_label"] == "Field note"
     # tour E (C8): the steward's question names who sent it, never "Field note from user:demo"
-    demo = messages.receive(conn, load_pack("okan"), "user:demo", "Something dripping by the stairs")
+    demo = messages.receive(conn, load_pack("ocant"), "user:demo", "Something dripping by the stairs")
     asked = conn.execute("select * from exception_record where type = 'message_to_match' and key = %s",
                          (f"message:{demo['id']}",)).fetchone()
     # tour F (C8): its title is what was said; who sent it is on its card, never "Which entity is this about? ..."
@@ -269,17 +269,17 @@ def test_a_field_operators_note_from_the_phone_becomes_routed_work(read):
     conn.rollback()
 
 
-def test_the_reader_eval_scores_what_docs_eval_results_records(read, okan_db):
+def test_the_reader_eval_scores_what_docs_eval_results_records(read, ocant_db):
     """`fuzer eval --messages`: the same reading, scored against the answer key the generator wrote, and the run
     recorded in evals/runs/ (docs/eval-results.md) is what the reader does now."""
     from fuzer.evals import message_eval, runs
 
     conn, _ = read
-    res = message_eval.run(conn, load_pack("okan"), "okan", okan_db.data)
+    res = message_eval.run(conn, load_pack("ocant"), "ocant", ocant_db.data)
     assert res["passes"] and (res["right"], res["cases"], res["precision"]) == (10, 11, 0.909)
     assert res["wrong"] == ["MSG-0023: case tag:20-PT-3003, not case tag:30-PT-3003"]
     assert res["to_steward"] == res["noise_handled"] == 1.0
-    [last] = [r for r in runs.load() if r["kind"] == "messages" and r["bundle"] == "okan"][-1:]
+    [last] = [r for r in runs.load() if r["kind"] == "messages" and r["bundle"] == "ocant"][-1:]
     assert {k: last[k] for k in runs.MESSAGES} == {k: res[k] for k in runs.MESSAGES}
 
 
@@ -337,7 +337,7 @@ def test_the_picker_search_counts_what_it_does_not_show_and_takes_a_trailing_hyp
     conn, _ = read
     from fuzer.graph import queries
 
-    pack = load_pack("okan")
+    pack = load_pack("ocant")
     typed = queries.search(conn, pack, "20-P-", "tag,equipment", 12, total=True)
     bare = queries.search(conn, pack, "20-P", "tag,equipment", 12, total=True)
     assert typed == bare and len(bare["hits"]) == 12 and bare["total"] > 12
@@ -350,7 +350,7 @@ def test_the_picker_lists_each_thing_once(read):
     conn, _ = read
     from fuzer.graph import queries
 
-    pack = load_pack("okan")
+    pack = load_pack("ocant")
     every = queries.search(conn, pack, "suction scrubber", "tag,equipment", 500)
     once = queries.search(conn, pack, "suction scrubber", "work", 500)
     ids = {h["fuzer_id"] for h in once}
@@ -381,7 +381,7 @@ def test_the_picker_lists_a_pump_once_as_its_tag(read):
     conn, _ = read
     from fuzer.graph import queries
 
-    pack = load_pack("okan")
+    pack = load_pack("ocant")
     hits = queries.search(conn, pack, "Oil Export Pump", "work", 12)
     labels = [h["label"] for h in hits]
     assert {"10-P-1001A", "10-P-1001B", "10-P-1001C"} <= set(labels), labels
@@ -398,7 +398,7 @@ def test_no_work_needed_closes_its_case_at_once_and_says_so(read):
     conn, _ = read
     from fuzer import api
 
-    demo = messages.receive(conn, load_pack("okan"), "user:demo", "Something squeaking by the laydown area")
+    demo = messages.receive(conn, load_pack("ocant"), "user:demo", "Something squeaking by the laydown area")
     conn.commit()
     qid = demo["review_item_id"]
     case = conn.execute("select item_id from exception_record where type = 'message_to_match' and key = %s",
@@ -471,7 +471,7 @@ def test_a_safety_report_with_no_tag_reaches_the_ioc_at_once_and_keeps_its_age(r
     conn, _ = read
     from fuzer.ops import worklist
 
-    pack, reg = load_pack("okan"), _register()
+    pack, reg = load_pack("ocant"), _register()
     assert messages.safety("Test separator area smells of gas near the drain") == "smells of gas"
     assert messages.safety("Something rattling near the stairs") is None
     assert messages.safety("Lift gas header pressure dropping on GGCP") is None  # gas the product, not a report
@@ -542,7 +542,7 @@ def test_a_gas_smell_is_due_an_hour_from_its_report_at_every_step_and_escalates_
 
     flow.set_person(conn, "ivy", ["ops_lead"])
     flow.set_person(conn, "femi", ["operator"])
-    pack = load_pack("okan")
+    pack = load_pack("ocant")
     note = messages.receive(conn, pack, "femi", "Strong smell of gas near the glycol regeneration skid, east side")
     eid, item = note["exception_id"], note["item_id"]
     hour = messages.deadline(conn, eid)
@@ -624,7 +624,7 @@ def test_the_picker_reads_a_name_written_either_way(read):
     conn, _ = read
     from fuzer.graph import queries
 
-    pack = load_pack("okan")
+    pack = load_pack("ocant")
     said = lambda h: f"{h['label']} {h.get('description') or ''}".lower()
     first = queries.search(conn, pack, "first stage scrubber", None, 20)
     assert first and all("1st stage" in said(h) or "first stage" in said(h) for h in first), first
@@ -639,7 +639,7 @@ def test_a_safety_report_matched_to_nothing_says_nothing_of_how_and_a_leak_insid
     register" on its case; and machine health on a compressor's leaking cylinder valve read as a safety report, so its
     Options never offered the brief's Keep on watch."""
     conn, _ = read
-    pack = load_pack("okan")
+    pack = load_pack("ocant")
     note = messages.receive(conn, pack, "femi", "Smell of gas by the produced water drain pit on the cellar deck")
     items = conn.execute("select evidence->'finding'->'items' as i from exception_record where id = %s",
                          (note["exception_id"],)).fetchone()["i"]
@@ -657,7 +657,7 @@ def test_a_message_closed_as_a_duplicate_shows_on_the_case_it_duplicates(read):
     from fuzer.ops import disposition, options
     from fuzer.workflow import engine as flow
 
-    pack = load_pack("okan")
+    pack = load_pack("ocant")
     flow.set_person(conn, "riley", ["ops_lead"])
     flow.set_person(conn, "sam", ["operator"])
     first = messages.receive(conn, pack, "femi", "Strong gas smell by the 10-V-2003 drain")
@@ -681,7 +681,7 @@ def test_tour_h_the_steward_sees_a_proposal_the_ioc_case_and_no_change_to_the_sa
     from fuzer import api
     from fuzer.graph import queries
 
-    pack = load_pack("okan")
+    pack = load_pack("ocant")
     with TestClient(api.app) as client:
         note = client.post("/messages", json={"by": "femi", "text": "20-K-2100C seal oil pot level low"}).json()
         same = [_id(conn, "tag:20-K-2100C")]
@@ -717,7 +717,7 @@ def test_tour_i_a_letter_narrows_a_proposal_and_a_note_naming_nothing_is_answere
     from fuzer import api
     from fuzer.graph import queries
 
-    pack = load_pack("okan")
+    pack = load_pack("ocant")
     pump = messages.receive(conn, pack, "femi", "oil export pump C outboard bearing feels hot to the touch")
     q = queries.reviews(conn, kind="message", item=pump["review_item_id"])[0]["payload"]
     labels = [c["label"] for c in q["candidates"]]

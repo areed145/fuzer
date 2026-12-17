@@ -12,17 +12,17 @@ from fuzer.agents import mcp_server, memory
 from fuzer.core.pack import load_pack
 from fuzer.graph import queries
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 pytestmark = pytest.mark.sequence  # a story: later tests read the facts earlier ones learned
 
 
 @pytest.fixture(scope="module")
-def conn(okan_db):
-    yield okan_db.conn
+def conn(ocant_db):
+    yield ocant_db.conn
 
 
 @pytest.fixture
-def okan_pack(monkeypatch):
+def ocant_pack(monkeypatch):
     monkeypatch.setattr(mcp_server, "PACK", PACK)
 
 
@@ -160,7 +160,7 @@ def test_lessons_go_to_the_review_queue(conn):
     assert "- Check alignment" in lesson["draft"] and lesson["stats"]["from_conversation"]
 
 
-def test_recall_tool(conn, okan_pack):
+def test_recall_tool(conn, ocant_pack):
     out = mcp_server.recall("OK-J07-05")
     assert out["facts"] and "ended" not in out
     with_ended = mcp_server.recall("OK-J07-05", include_ended=True)
@@ -169,7 +169,7 @@ def test_recall_tool(conn, okan_pack):
     assert "learned from conversations" in out["note"]
 
 
-def test_a_new_question_gets_the_remembered_facts(conn, okan_pack):
+def test_a_new_question_gets_the_remembered_facts(conn, ocant_pack):
     agents = pytest.importorskip("fuzer.agents")
     fake = PlainClaude()
     team = agents.team(agents.client(anthropic_client=fake))
@@ -183,7 +183,7 @@ def test_a_new_question_gets_the_remembered_facts(conn, okan_pack):
     assert out["recalled"] == []
 
 
-def test_people_stay_in_charge_over_the_api(conn, okan_pack, monkeypatch):
+def test_people_stay_in_charge_over_the_api(conn, ocant_pack, monkeypatch):
     from fastapi.testclient import TestClient
 
     from fuzer.api import app
@@ -278,9 +278,9 @@ class CitingClaude(PlainClaude):
                       "cache_creation_input_tokens": 0}})
 
 
-def test_memory_eval(conn, okan_pack):
+def test_memory_eval(conn, ocant_pack):
     agents = pytest.importorskip("fuzer.agents")
-    from fakeplant import okan
+    from fakeplant import ocant
     from fuzer.evals import evaluate
 
     extractor = FakeExtractor(
@@ -293,7 +293,7 @@ def test_memory_eval(conn, okan_pack):
           "subject": "trip cause", "refs": ["20-K-2200B"], "valid_from": "2024-03-01"}])
     before = conn.execute("select count(*) as n from assistant_fact").fetchone()["n"]
     team = agents.team(agents.client(anthropic_client=CitingClaude()))
-    res = evaluate.memory(conn, PACK, okan.MEMORY_QUESTIONS, team=team, learn_client=extractor)
+    res = evaluate.memory(conn, PACK, ocant.MEMORY_QUESTIONS, team=team, learn_client=extractor)
     valve, train = res["results"]
     assert valve["learned"] == 2 and valve["ended"] >= 1 and valve["recalled"] and valve["used"]
     assert valve["cited_ended"] == [] and train["recalled"] and train["used"]

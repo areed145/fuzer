@@ -1,5 +1,5 @@
-"""The loop acceptance eval (P1.7) on Kestrel, in its own module: Okan's fixture points the synthetic historian at
-Okan's process model for the whole module it is used in, and Kestrel's detectors must read Kestrel's."""
+"""The loop acceptance eval (P1.7) on Kestrel, in its own module: Ocant's fixture points the synthetic historian at
+Ocant's process model for the whole module it is used in, and Kestrel's detectors must read Kestrel's."""
 
 from fuzer.evals import loop
 
@@ -33,4 +33,4 @@ def test_every_type_of_work_on_kestrel_completes_the_loop(kestrel_db, field_jobs
     assert "approved by loop-planner, sent through sap_pm, confirmed" in done["sap_notification"]["steps"]["write_back"]
     assert done["upset"]["steps"]["write_back"] == "no source to write back to"
     assert arrived["routine_due"] == "the routines sync", arrived  # SAP's next due task: a need, a case and its job
-    field_jobs_kept("kestrel", res)  # its field jobs, rendered at 390 px like Okan's
+    field_jobs_kept("kestrel", res)  # its field jobs, rendered at 390 px like Ocant's

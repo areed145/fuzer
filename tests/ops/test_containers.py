@@ -44,7 +44,7 @@ def test_a_container_has_a_parent_and_a_governing_case(conn):
 
 def test_schedules_and_sap_revisions_become_containers_with_their_jobs(conn):
     conn.execute("insert into plan_project (code, title, kind, start_at, created_by, updated_by) values "
-                 "('OK-TAR-2027', 'Okan turnaround 2027', 'turnaround', '2027-03-01', 't', 't')")
+                 "('OK-TAR-2027', 'Ocant turnaround 2027', 'turnaround', '2027-03-01', 't', 't')")
     a = propose(conn, "turnaround", "Open the drum", "t", "2027-03-02T00:00:00+00:00", "2027-03-03T00:00:00+00:00")
     conn.execute("update plan_item set project = 'OK-TAR-2027' where id = %s", (a["id"],))
     b = propose(conn, "turnaround", "Inspect V-101", "sap", "2027-03-04T00:00:00+00:00", "2027-03-05T00:00:00+00:00",

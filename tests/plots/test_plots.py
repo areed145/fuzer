@@ -1,4 +1,4 @@
-"""Charts for the operations assistant (#89): each builder on the Okan stories, the checks on what a
+"""Charts for the operations assistant (#89): each builder on the Ocant stories, the checks on what a
 figure may contain, storage and the figure endpoints, the MCP tools (marker and summary out, never the
 arrays), look_at_figure's image, and images attached to a question."""
 
@@ -15,17 +15,17 @@ from fuzer.core.pack import load_pack
 from fuzer.graph import queries
 from fuzer.plots import general, maintenance, production, troubleshooting
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 
 
 @pytest.fixture(scope="module")
-def conn(okan_db):
-    c = okan_db.conn
+def conn(ocant_db):
+    c = ocant_db.conn
     yield c
 
 
 @pytest.fixture
-def okan_pack(monkeypatch):
+def ocant_pack(monkeypatch):
     monkeypatch.setattr(mcp_server, "PACK", PACK)
 
 
@@ -200,7 +200,7 @@ def test_checks_refuse_what_builders_never_make():
 
 # --- storage, API, MCP, agents ------------------------------------------------------------------
 
-def test_tools_return_a_marker_and_summary_not_arrays(conn, okan_pack):
+def test_tools_return_a_marker_and_summary_not_arrays(conn, ocant_pack):
     out = mcp_server.plot_decline("OK-J07-03")
     assert out["marker"] == f"[[figure:{out['figure']}]]" and "effective_decline_pct_per_year" in out["summary"]
     assert len(json.dumps(out)) < 3000  # what the agent reads stays small
@@ -263,7 +263,7 @@ def test_images_attached_to_a_question_reach_claude(monkeypatch):
     assert kinds == ["text", "data"] and a.message.contents[1].media_type == "image/png"
 
 
-def test_eval_scores_charts_in_answers(conn, okan_pack):
+def test_eval_scores_charts_in_answers(conn, ocant_pack):
     from fuzer.evals import evaluate
 
     out = mcp_server.plot_decline("OK-J07-03")
@@ -280,7 +280,7 @@ def test_eval_scores_charts_in_answers(conn, okan_pack):
     assert s["charted"] == 1.0 and s["charts_per_answer"] == 1 and s["looked_at_charts"] == 1
 
 
-def test_agent_makes_a_chart_looks_at_it_and_answers_with_the_marker(conn, okan_pack, monkeypatch):
+def test_agent_makes_a_chart_looks_at_it_and_answers_with_the_marker(conn, ocant_pack, monkeypatch):
     """The real MAF loop with a scripted Claude: plot, look (the PNG arrives as an image block in the
     tool result), answer with the marker."""
     from test_agents import _message

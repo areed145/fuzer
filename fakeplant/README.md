@@ -5,16 +5,16 @@ source (SAP, JDE, Maximo, PI / AF, Energy Components, operator logs), P&ID
 drawings, manuals and procedures, tables with no mapping yet, and the answer
 keys `fuzer eval` scores against. Fuzer never imports it; its tests do.
 
-All fake output lives in `fakeplant/data/okan` (git-ignored); point Fuzer at it
-with `FUZER_DATA_DIR=fakeplant/data/okan` in `.env`.
+All fake output lives in `fakeplant/data/ocant` (git-ignored); point Fuzer at it
+with `FUZER_DATA_DIR=fakeplant/data/ocant` in `.env`.
 
 ```sh
-uv run fakeplant generate                   # write Okan exports to fakeplant/data/okan
+uv run fakeplant generate                   # write Ocant exports to fakeplant/data/ocant
 uv run fakeplant demo                       # reset the database, generate, ingest, rebuild
 ```
 
-Seed bundles (#376) live in `bundles/`: `bundles/okan` points at the generated
-Okan exports and the packaged Okan pack; `bundles/kestrel` is a second
+Seed bundles (#376) live in `bundles/`: `bundles/ocant` points at the generated
+Ocant exports and the packaged Ocant pack; `bundles/kestrel` is a second
 facility (Kestrel Ridge gas plant, `KRGP`) with its own pack and hand-written
 exports, initialised with `fuzer init --bundle fakeplant/bundles/kestrel`. Kestrel's historian is
 synthetic, driven by the hand-written `exports/process_model.json` (its climate, air coolers, units,
@@ -33,11 +33,11 @@ TEG reboiler's burner fouling (C1-TT-3008 falling, wet sales gas at C1-AT-3011 a
 coalescer loading up with too few elements in stock, and an overdue standby generator load test.
 
 Each bundle's `exports/dcs_alarm_journal.csv` is written from its process model by
-`uv run fakeplant journal fakeplant/bundles/<name>` (the last 100 days, in relative dates); Okan's covers September to
+`uv run fakeplant journal fakeplant/bundles/<name>` (the last 100 days, in relative dates); Ocant's covers September to
 December 2025 and is written by `fakeplant generate`. Rerun the command after changing a bundle's process model or
 alarm export.
 
-Kestrel has the same kinds of sources as Okan, each loaded by the same built-in mapping: SAP floc, equipment,
+Kestrel has the same kinds of sources as Ocant, each loaded by the same built-in mapping: SAP floc, equipment,
 notifications, work orders (with turnaround KR-TAR-2027), maintenance plans, BOM and materials; Maximo; PI points
 and AF; operator logs, EC downtime, well tests and network; DCS alarms, IOW register, inspection and LIMS
 readings; OEM curves; smart P&IDs; GIS facilities, pipelines and wells; and documents. Its dated records are
@@ -46,8 +46,8 @@ model's events, so the demo never goes stale: yesterday's B1-K-2001 trip is on t
 downtime, and in the IOC's queue as an open SAP notification, an IOW breach on the inlet separator and an SRE
 upset. `uv run fakeplant historian --data fakeplant/bundles/kestrel/exports` serves it as PI Web API and ADX.
 
-Okan is generated, not hand-written, so it rolls forward a different way (#1085): `fakeplant generate` writes it as
-if today were `okan.AS_OF` (31 December 2025), and its bundle says so (`rolls_from: "2025-12-31"`). Reading it on a
+Ocant is generated, not hand-written, so it rolls forward a different way (#1085): `fakeplant generate` writes it as
+if today were `ocant.AS_OF` (31 December 2025), and its bundle says so (`rolls_from: "2025-12-31"`). Reading it on a
 later day, ingest, the process model, the instrument faults, the pack's investigation window and the bundle's evals
 move every whole date on by the days since (`fuzer.sources.relative_dates.roll`), so its latest data day is always
 yesterday. Dates inside identifiers (`OKLOG-2024-01-01-00295`) and free text stay as written. The few records that are
@@ -61,7 +61,7 @@ suggested mapping keys it on meter and day and lands the readings on each tag an
 
 | Module | What it makes |
 |---|---|
-| `okan.py` | The Okan field (NMA South Offshore): PP, GGCP trains A/B/C, ST1, ST2, NWP, 24 jackets, gas lift, EGP export, GIS, troubleshooting stories |
+| `ocant.py` | The Ocant field (NMA South Offshore): PP, GGCP trains A/B/C, ST1, ST2, NWP, 24 jackets, gas lift, EGP export, GIS, troubleshooting stories |
 | `registers.py` | Legacy JDE and Maximo copies of SAP equipment, with planted matching cases and `answer_keys/matches.json` |
 | `pid.py` | P&ID drawings (clean exports and scans) and their answer keys |
 | `docs.py` | Manuals, troubleshooting guides and procedures |
@@ -74,7 +74,7 @@ suggested mapping keys it on meter and day and lands the readings on each tag an
 
 ## Design-point calibration
 
-`calibration.report` checks that Okan's hand-set design point hangs together physically (`tests/sources/test_design_point.py`).
+`calibration.report` checks that Ocant's hand-set design point hangs together physically (`tests/sources/test_design_point.py`).
 It found four things, now fixed: the gas producers' wellheads (80 barg) sat below the 88 barg lift gas header they
 flow into, so their reservoir pressure is now 140 barg (100 barg at the wellhead); the inlet gas analysis (relative
 density 0.68) was too light to be the gas leaving a 6.5 barg separator at 35.5 degC, which is about 0.746 (molar mass

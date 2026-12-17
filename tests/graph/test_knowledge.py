@@ -6,12 +6,12 @@ import pytest
 from fuzer.core.pack import load_pack
 from fuzer.graph import knowledge, queries
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 
 
 @pytest.fixture(scope="module")
-def conn(okan_db):
-    c = okan_db.conn
+def conn(ocant_db):
+    c = ocant_db.conn
     yield c
 
 
@@ -24,7 +24,7 @@ def test_scope_reaches_model_class_and_area(conn):
     how = {v[1] for v in sc.values()}
     assert {"this", "installed", "model", "class", "parent"} <= how
     labels = {r["label"] for r in conn.execute("select label from entity_label where fuzer_id = any(%s)", (list(sc),))}
-    assert {"ISO14224:PU.CE", "ISO14224:PU", "ISO14224:rotating", "OKAN-10"} <= labels
+    assert {"ISO14224:PU.CE", "ISO14224:PU", "ISO14224:rotating", "OCANT-10"} <= labels
 
 
 def test_documents_for_a_pump(conn):

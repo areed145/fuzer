@@ -21,20 +21,20 @@ pytestmark = pytest.mark.sequence
 
 
 @pytest.fixture(scope="module")
-def ui(okan_db):
+def ui(ocant_db):
     from fuzer import api
 
     with TestClient(api.app) as client:
-        yield okan_db.conn, client, okan_db.data
+        yield ocant_db.conn, client, ocant_db.data
 
 
 @pytest.fixture
-def fresh(okan_db):
-    """Another copy of the Okan project as built from its exports, without anything added since."""
-    name = "okan_test_source_packs_fresh"
+def fresh(ocant_db):
+    """Another copy of the Ocant project as built from its exports, without anything added since."""
+    name = "ocant_test_source_packs_fresh"
     admin = db.connect(autocommit=True, url=db.database_url())
     admin.execute(f'drop database if exists "{name}" with (force)')
-    admin.execute(f'create database "{name}" template "tpl_okan"')
+    admin.execute(f'create database "{name}" template "tpl_ocant"')
     try:
         with db.connect(url=make_conninfo(db.database_url(), dbname=name)) as c:
             yield c
@@ -66,7 +66,7 @@ def test_an_exported_source_imports_into_a_fresh_database(ui, fresh):
     assert out["load"]["loaded"] == ["project_schedules"]
     ok(client.post("/sources/datasets/project_schedules/checks", json={
         "kind": "range", "column": "percent_complete", "params": {"min": 0, "max": 100}, "by": "ana"}))
-    pipeline.rebuild(conn, load_pack("okan"))
+    pipeline.rebuild(conn, load_pack("ocant"))
     conn.commit()
 
     pack = ok(client.get("/sources/systems/planning/pack"))["yaml"]
@@ -91,7 +91,7 @@ def test_an_exported_source_imports_into_a_fresh_database(ui, fresh):
 
     loaded = ingest.ingest(fresh, data, ["project_schedules"])
     assert loaded["loaded"] == ["project_schedules"]
-    pipeline.rebuild(fresh, load_pack("okan"))
+    pipeline.rebuild(fresh, load_pack("ocant"))
     fresh.commit()
     assert records(fresh) == records(conn)
     assert links(fresh) == links(conn) and links(fresh)[("executes", "work_order")] >= 3

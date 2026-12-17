@@ -6,7 +6,7 @@
     tracked in the checklist on the UI polish umbrella,
     [#290](https://github.com/areed145/fuzer/issues/290). Check the issue for current status.
 
-Notes from walking every page of the web UI on the Okan demo while capturing the screenshots for these
+Notes from walking every page of the web UI on the Ocant demo while capturing the screenshots for these
 docs. The goal is a backlog of concrete improvements, so each note names the page, what was seen, and a
 suggested change.
 
@@ -78,7 +78,7 @@ Severity: **High** gets in the way of the demo story or reads as wrong; **Medium
   type** wraps onto two lines. ([#399](https://github.com/areed145/fuzer/issues/399))
 - **Low · Entity page links section is long.** A well lists all 24 well tests and every log entry
   inline. Collapse each relation over ~5 items with "show all". ([#400](https://github.com/areed145/fuzer/issues/400))
-- **Low · PI AF keys look escaped** on the entity page (`OKAN\20 OK_GGCP\20-K-2300A`). If that's the AF
+- **Low · PI AF keys look escaped** on the entity page (`OCANT\20 OK_GGCP\20-K-2300A`). If that's the AF
   path, show it with separators that read as a path. ([#401](https://github.com/areed145/fuzer/issues/401))
 
 ## Investigate

@@ -10,7 +10,7 @@ import threading
 import time
 from pathlib import Path
 
-from ..core import dagster_storage, db, llm, projects, service_log
+from ..core import bundles, dagster_storage, db, llm, projects, service_log
 from ..core.pack import current_pack
 from ..ops import pipeline, stops
 from ..workflow import engine
@@ -377,6 +377,19 @@ def main(argv: list[str] | None = None) -> None:
         sys.stdout, sys.stderr = sys.__stdout__, sys.__stderr__
 
 
+def bundle_folder(path: str) -> Path:
+    """The seed bundle's folder: `path`, or, when no folder is there, the bundle beside it that was renamed from
+    that folder's name (`renamed_from` in its bundle.yaml), for a host still starting the image with the old one."""
+    folder = Path(path)
+    if folder.exists() or not folder.parent.is_dir():
+        return folder
+    for other in sorted(folder.parent.iterdir()):
+        if (other / "bundle.yaml").is_file() and bundles.read(other).get("renamed_from") == folder.name:
+            print(f"Bundle {folder.name} is now {other.name}; starting from that", flush=True)
+            return other
+    return folder
+
+
 def run(args, log: service_log.Writer | None = None) -> None:
     url = os.environ["FUZER_DATABASE_URL"]
     home = Path(os.environ.get("DAGSTER_HOME", "/var/lib/fuzer/dagster"))  # instance settings only, rewritten here
@@ -386,7 +399,7 @@ def run(args, log: service_log.Writer | None = None) -> None:
     with db.connect(autocommit=True) as lock:
         lock.execute("select pg_advisory_lock(%s)", (SEED_LOCK,))  # released when this connection closes
         with db.connect() as conn:
-            first = seed(conn, Path(args.bundle))["name"]
+            first = seed(conn, bundle_folder(args.bundle))["name"]
             engine.load_defaults(conn)
             added = register_projects(conn, first)
         for name in added:

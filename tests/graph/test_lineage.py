@@ -1,4 +1,4 @@
-"""Where a value came from (#875): on Okan's train B 2nd stage compressor, the systems whose records make it up and how
+"""Where a value came from (#875): on Ocant's train B 2nd stage compressor, the systems whose records make it up and how
 each was matched, which values each supplies and by what rule, a reviewer's choice, a steward's fix, a merge, and the
 work and write-back about it, each read from what the register keeps."""
 
@@ -9,12 +9,12 @@ from fuzer.graph import lineage
 from fuzer.ops import rounds  # noqa: F401  (declares round_finding)
 
 
-def test_the_compressor_says_where_its_values_came_from(okan_db):
-    conn = okan_db.conn
+def test_the_compressor_says_where_its_values_came_from(ocant_db):
+    conn = ocant_db.conn
     fid = conn.execute("select fuzer_id from entity_label where label = '20-K-2200B'").fetchone()["fuzer_id"]
     got = lineage.lineage(conn, fid)
     by = {s["source"]: s for s in got["systems"]}
-    assert by["sap"]["records"][0]["record"] == "sap:floc:OKAN-20-K2200B"
+    assert by["sap"]["records"][0]["record"] == "sap:floc:OCANT-20-K2200B"
     assert by["sap"]["records"][0]["matched_by"] == "same key" and "criticality" in by["sap"]["chosen_fields"]
     assert "pi_af" in by and sum(got["rules"].values()) == conn.execute(
         "select count(*) as n from golden where fuzer_id = %s", (fid,)).fetchone()["n"]

@@ -50,7 +50,7 @@ the registered detectors it brings (`detectors`, switched on when it is installe
 /sources/packs`) does all of it in one step. Every pack must pass the conformance suite: it installs, installs
 again with nothing changed, and its fixture loads through its own mappings with no dataset held or missing.
 `fuzer sources conformance FILE` runs it on the current project (use a scratch database), and
-`tests/sources/test_pack_conformance.py` runs it for every shipped pack on both Okan and Kestrel.
+`tests/sources/test_pack_conformance.py` runs it for every shipped pack on both Ocant and Kestrel.
 The built-in sources are packs too: `src/fuzer/source_packs/<system>.yaml` names each system's datasets, its
 `optional` ones (loaded when a site exports them) and its detectors, and the full pack is assembled from the
 built-in mapping files, so a mapping still lives in one place. `fuzer sources conformance sap` runs one against the
@@ -109,7 +109,7 @@ event stays one case. An alert whose asset matches nothing in the register goes 
 references kept, so it is never dropped. A push-only pack conforms when it installs twice unchanged and its fixture's
 sample alerts (`<provider>.json` or `alerts.json`) all read. `fakeplant/bundles/*/packs/healthwatch.yaml` is a fake
 predictive health service for compressors on both bundles. Its alert joins the machine health case on B1-K-2001
-(Kestrel) and 20-K-2200B (Okan).
+(Kestrel) and 20-K-2200B (Ocant).
 
 Settings → Detection lists each provider beside Fuzer's own detectors, with the same close-out measures: of the cases
 its alerts were on, how many closed as a real problem (confirmed) and how many as a false alarm (P3.8b). A person
@@ -378,7 +378,7 @@ connections, and PI Web API and ADX live connections. Each dataset keeps its fin
 on `source_dataset`, so unchanged datasets are skipped, added columns
 load, removed or retyped columns hold the dataset behind a `schema` review item (or as its drift policy says),
 and watermarked lake tables read only new rows. Nested JSON manifests and the live AF tree have no columns;
-their JSON shape (typed field paths, with tag-keyed maps as one path) gets the same check. The Okan demo loads
+their JSON shape (typed field paths, with tag-keyed maps as one path) gets the same check. The Ocant demo loads
 the same records and eval scores from Parquet as from CSV.
 
 Mappings: every source record type is a YAML mapping (a `mapping_version` row) read by one compiled
@@ -387,7 +387,7 @@ folder or absolute; `book.xlsx#Sheet` for a sheet) and which reader to use (`con
 `<dataset>` in the folder, read by its file type; `extract.py` keeps only named value transforms
 (tag, well, serial, number), resolvers that read kind and key together (FLOC,
 AF path, EC node) and hooks (ISO 14224 codes, sidetracks, EC downtime,
-document applicability, section failure modes, P&ID formats). The Okan demo is
+document applicability, section failure modes, P&ID formats). The Ocant demo is
 the supported fixture for testing extraction.
 
 Suggested mappings (`suggest.py`): profile a sample per column; rules name
@@ -407,7 +407,7 @@ centre, geometry per located entity, rebuilt with the register) serves the map
 and nearby queries without PostGIS (100k features: field-sized box 5 ms, wider
 box 36 ms, entity map 12 ms). `spatial_links` rules in the pack link what GIS
 didn't carry as IDs by distance (wells to pads / jackets, legacy pipeline ends
-to facilities), scored by distance; Okan spatial-link evaluation:
+to facilities), scored by distance; Ocant spatial-link evaluation:
 precision 1.0, recall 1.0. PostGIS waits until polygons or exact geometry
 operations are needed (Azure Database for PostgreSQL supports it).
 
@@ -615,7 +615,7 @@ shows completeness by area and class with the top gaps.
 Claude also says which item each instrument's process connection runs to. When the register has the instrument
 part of a different item (SAP's functional locations), the drawing view lists it: a field change the maintenance
 system never caught, or a wrong drawing, and either way work raised on the instrument goes to the item the
-register names. Okan plants one: train B's 2nd stage suction pressure transmitter, clouded "RELOCATED" on its
+register names. Ocant plants one: train B's 2nd stage suction pressure transmitter, clouded "RELOCATED" on its
 sheet at the compressor, still under the scrubber in SAP.
 
 ## Process flow diagrams
@@ -626,7 +626,7 @@ them one per train, and ends that don't line up are not linked. Streams become `
 stream number and the PFD (a P&ID's line and off-page details win on the same pair). The heat and material
 balance (one column per stream) lands as each stream's design case on the item it leaves: measurements
 `design_case_pressure`, `design_case_temperature` and `design_case_flow`, method `pfd_design`, location
-`stream N`. Okan has two: the oil plant (clean) and the gas plant (an old scan, three trains drawn once).
+`stream N`. Ocant has two: the oil plant (clean) and the gas plant (an old scan, three trains drawn once).
 
 ## Entity linking in text
 Operator logs and P&ID text are scanned for:

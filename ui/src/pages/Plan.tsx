@@ -138,7 +138,7 @@ function PlanTimeline({ query, person, within }: { query: URLSearchParams; perso
     }
     return [...out.entries()].sort(([a], [b]) => (a === "No area" ? 1 : b === "No area" ? -1 : a.localeCompare(b)));
   }, [plan.data]);
-  // An area heading names the area, not only its code: "OKAN-10 · Okan Production Platform" (#1078).
+  // An area heading names the area, not only its code: "OCANT-10 · Ocant Production Platform" (#1078).
   const areaIds = [...new Set((plan.data ?? []).map((i) => i.area_id).filter((x): x is string => !!x))];
   const names = useEntityNames(areaIds);
   const areaTitle = (area: string, list: PlanItem[]) => {

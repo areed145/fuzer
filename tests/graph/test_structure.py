@@ -18,8 +18,8 @@ def _labels(p, fids) -> list:
     return [p.label(f) for f in fids]
 
 
-def test_okan_compression_trains_from_its_line_list(okan_db):
-    conn = okan_db.conn
+def test_ocant_compression_trains_from_its_line_list(ocant_db):
+    conn = ocant_db.conn
     p = structure.load(conn)
     k = _fid(conn, "20-K-2200B")
     t = structure.train(conn, k, p)
@@ -42,9 +42,9 @@ def test_okan_compression_trains_from_its_line_list(okan_db):
     assert p.label(structure.downstream(conn, k, "HE", p)) == "20-E-2250B"
 
 
-def test_names_play_no_part(okan_db):
+def test_names_play_no_part(ocant_db):
     """Renaming every tag (letters dropped and all) changes no train, stage or sibling."""
-    conn = okan_db.conn
+    conn = ocant_db.conn
     before = structure.load(conn)
     k = _fid(conn, "20-K-2300C")
     want = structure.stage(conn, k, before)
@@ -74,8 +74,8 @@ def test_kestrel_compression_train_from_its_pids(request):
     assert structure.stage(conn, a, p)["siblings"] == [b]
 
 
-def test_what_the_data_cant_say_says_why(okan_db):
-    conn = okan_db.conn
+def test_what_the_data_cant_say_says_why(ocant_db):
+    conn = ocant_db.conn
     p = structure.load(conn)
     loose = next(f for f in sorted(p.classes) if f not in p.trains and f not in p.headers and f in p.area
                  and not any(d == f for d in p.drives.values()))

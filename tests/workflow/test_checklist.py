@@ -9,7 +9,7 @@ from fuzer.workflow import engine as work
 
 
 @pytest.fixture
-def conn(okan_db):
+def conn(ocant_db):
     from fuzer.core import db
     with db.connect() as c:
         work.load_defaults(c)
@@ -18,7 +18,7 @@ def conn(okan_db):
 
 def look_ahead(conn, steps=("Confirm WO 50000292 status on 10-E-3001", "Raise orders for PM-30000004",
                             "Check standby cover on 10-P-1001B")):
-    d = work_drafts.create(conn, "Okan PP look-ahead, 23-29 Nov", "maintenance_planner", "The week needs decisions.",
+    d = work_drafts.create(conn, "Ocant PP look-ahead, 23-29 Nov", "maintenance_planner", "The week needs decisions.",
                            ["fz-a"], "ana", ["fz-pump"], [{"text": t, "subjects": ["fz-pump"] if "P-1001" in t else []}
                                                           for t in steps])
     return work_drafts.confirm(conn, d["id"], "ana")["item_id"]
@@ -76,7 +76,7 @@ def test_an_asked_case_closes_as_done_and_says_what_its_checklist_left(conn):
     a, b, _ = checklist.items(conn, item_id)
     checklist.mark(conn, item_id, a["id"], "ana", "done")
     checklist.mark(conn, item_id, b["id"], "ana", "skipped", "not needed this week")
-    pack = load_pack("okan")
+    pack = load_pack("ocant")
     form = disposition.form(conn, pack, item_id)
     assert form["asked"] and form["suggestion"]["disposition"] == "done"
     disposition.record(conn, pack, item_id, "ana", "done")

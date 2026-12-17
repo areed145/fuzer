@@ -1,4 +1,4 @@
-"""Okan's design point against an equation of state (#858, step 6): fakeplant/calibration.py."""
+"""Ocant's design point against an equation of state (#858, step 6): fakeplant/calibration.py."""
 
 import csv
 import json
@@ -13,9 +13,9 @@ OPEN = {"fuzer_efficiency 20-K-2100A"}
 
 
 @pytest.fixture(scope="module")
-def report(okan_data):
-    spec = json.loads((okan_data / "process_model.json").read_text())
-    rd = [float(r["result"]) for r in csv.DictReader((okan_data / "lims_results.csv").open())
+def report(ocant_data):
+    spec = json.loads((ocant_data / "process_model.json").read_text())
+    rd = [float(r["result"]) for r in csv.DictReader((ocant_data / "lims_results.csv").open())
           if r["analyte"] == "relative_density"]
     return calibration.report(spec, sum(rd) / len(rd), "20-V-2001", {k: v[1] for k, v in process.STAGE_DESIGN.items()})
 

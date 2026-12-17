@@ -9,14 +9,14 @@ from fuzer.core.pack import load_pack
 from fuzer.graph import queries
 from fuzer.sources.documents import sections
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 
 
 @pytest.fixture(scope="module")
-def setup(okan_db):
-    c = okan_db.conn
-    data = okan_db.data
-    yield c, okan_db.data, json.loads((data / "documents.json").read_text())
+def setup(ocant_db):
+    c = ocant_db.conn
+    data = ocant_db.data
+    yield c, ocant_db.data, json.loads((data / "documents.json").read_text())
 
 
 def fid(conn, ref):

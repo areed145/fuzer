@@ -1,6 +1,6 @@
 """The Pipelines & Commercial specialist (P4.7, #1259) on Harrier, from its bundle alone: every case raised on the line,
 and a trip of the pump that drives it (P4.7a, #1430), gets this specialist's brief, its tools carry the facts its answer keys expect, what it can't settle is kept for what
-would settle it (P6.6), and Okan and Kestrel are as they were."""
+would settle it (P6.6), and Ocant and Kestrel are as they were."""
 
 import json
 from datetime import datetime, timedelta
@@ -69,7 +69,7 @@ def test_every_case_on_the_line_gets_this_specialists_brief(c):
         fid = c.execute("select fuzer_id from entity_label where label = %s", (tag,)).fetchone()["fuzer_id"]
         assert brief.owner(c, {"type": "machine_trip", "subjects": [fid]})["path"] == HYDRAULICS, tag
     # an outage's windows are a plan change the planner agent works out: no pack briefs a plan change, here or on
-    # Okan and Kestrel, so none of theirs waits on one
+    # Ocant and Kestrel, so none of theirs waits on one
     window = c.execute("select * from work_item where type = 'plan_change' and title like 'Harrier mainline outage%%'"
                        ).fetchone()
     assert window and brief.owner(c, dict(window)) is None and "plan_change" not in brief.briefed_types()
@@ -149,22 +149,22 @@ def test_what_it_cannot_settle_is_kept_for_what_would_settle_it(c):
     c.commit()
 
 
-def test_okan_and_kestrel_are_as_they_were(okan_db, kestrel_db, monkeypatch):
+def test_ocant_and_kestrel_are_as_they_were(ocant_db, kestrel_db, monkeypatch):
     """Neither has a pipeline case or a contract register: no case of theirs goes to this specialist, its packs are
     marked not applicable there with why, and its eval asks them nothing. Asked about contracts there, its tool says
     none are loaded, which the assistant keeps as what it couldn't determine (P6.6)."""
     from fuzer.evals import packs_eval
 
-    for name, conn in (("okan", okan_db.conn), ("kestrel", kestrel_db)):
+    for name, conn in (("ocant", ocant_db.conn), ("kestrel", kestrel_db)):
         for i in conn.execute("select * from work_item").fetchall():
             owner = brief.owner(conn, dict(i))
             assert not owner or owner["owner"] != "pipelines-commercial", (name, i["type"])
-        # a pump at a line's origin station (Okan's export pumps) trips as before: no pack briefs a pump's trip there
+        # a pump at a line's origin station (Ocant's export pumps) trips as before: no pack briefs a pump's trip there
         for r in conn.execute(ORIGIN_PUMPS).fetchall():
             assert brief.owner(conn, {"type": "machine_trip", "subjects": [r["src"]]}) is None, (name, r["src"])
         conn.rollback()
         res = packs_eval.score(name, [INTEGRITY, OUTAGES, HYDRAULICS], ask=lambda cases, say=None: pytest.fail("asked"))
         assert res["asked"] == 0 and set(res["not_applicable"]) == {INTEGRITY, OUTAGES, HYDRAULICS}
-    monkeypatch.setenv("FUZER_DATABASE_URL", okan_db.url)
+    monkeypatch.setenv("FUZER_DATABASE_URL", ocant_db.url)
     assert pipelines.customer_contracts() == pipelines.NO_CONTRACTS
     assert pipelines.outage_impact(90)["note"] == "no customer contracts loaded"

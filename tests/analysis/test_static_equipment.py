@@ -1,7 +1,7 @@
-"""Static equipment and integrity checks (P4.2, pack 4) on Kestrel and Okan. Kestrel's inspection system records each
+"""Static equipment and integrity checks (P4.2, pack 4) on Kestrel and Ocant. Kestrel's inspection system records each
 vessel CML's minimum required thickness: the amine contactor's second CML has lost about a millimetre in four and a half
 years toward a tmin close under it, so its five-yearly internal inspection is longer than its wall supports; the inlet
-separator has decades left. Okan's records hold no tmin, so its vessels' supported interval can't be worked out, and its
+separator has decades left. Ocant's records hold no tmin, so its vessels' supported interval can't be worked out, and its
 carryover separator's internal inspection is overdue."""
 
 import pytest
@@ -38,8 +38,8 @@ def test_the_amine_contactor_plan_outlasts_its_wall(request):
     assert sep["flag"] is None and sep["expected"] == 10.0 and sep["value"] == 5.0
 
 
-def test_without_a_recorded_tmin_the_interval_is_not_checked_and_overdue_is_still_said(okan_db):
-    conn = okan_db.conn
+def test_without_a_recorded_tmin_the_interval_is_not_checked_and_overdue_is_still_said(ocant_db):
+    conn = ocant_db.conn
     out = _run(conn, "inspection_plan", "20-V-2001")
     assert out["flag"] == "inspection_overdue" and out["overdue_days"] > 0 and out["plan"]["last_done"] == "2021-09-30"
     assert out["expected"] is None and "retirement thickness" in out["rate_unchecked"]

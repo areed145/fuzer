@@ -62,15 +62,15 @@ Each pack's answer keys for a bundle (`evals/<pack>.yaml` in it), asked with `fu
 | 2026-11-13 | kestrel | `maintenance-integrity/static-equipment` | 2 | 100% | 100% | 100% | $0.23 | yes |
 | 2026-11-13 | kestrel | `production-surveillance/metering-and-balances` | 2 | 100% | 100% | 100% | $0.24 | yes |
 | 2026-11-13 | kestrel | `wells-subsurface/wells-and-lift` | 3 | 100% | 100% | 100% | $0.19 | yes |
-| 2026-11-13 | okan | `field-operations-facilities/alarms-and-instruments` | 3 | 83% | 100% | 100% | $1.08 | yes |
-| 2026-11-13 | okan | `field-operations-facilities/gas-treating` | 1 | 100% | 100% | 100% | $0.88 | yes |
-| 2026-11-13 | okan | `hse-incident-management/safety-systems` | 2 | 100% | 100% | 100% | $0.92 | yes |
-| 2026-11-13 | okan | `maintenance-integrity/compression` | 2 | 100% | 100% | 100% | $1.85 | yes |
-| 2026-11-13 | okan | `maintenance-integrity/pumps-and-drivers` | 3 | 100% | 100% | 100% | $1.27 | yes |
-| 2026-11-13 | okan | `maintenance-integrity/reliability` | 3 | 72% | 100% | 100% | $0.66 | no: mentions 72% under 80% |
-| 2026-11-13 | okan | `maintenance-integrity/static-equipment` | 2 | 100% | 100% | 100% | $0.47 | yes |
-| 2026-11-13 | okan | `production-surveillance/metering-and-balances` | 2 | 100% | 100% | 100% | $0.55 | yes |
-| 2026-11-13 | okan | `wells-subsurface/wells-and-lift` | 2 | 100% | 100% | 100% | $0.58 | yes |
+| 2026-11-13 | ocant | `field-operations-facilities/alarms-and-instruments` | 3 | 83% | 100% | 100% | $1.08 | yes |
+| 2026-11-13 | ocant | `field-operations-facilities/gas-treating` | 1 | 100% | 100% | 100% | $0.88 | yes |
+| 2026-11-13 | ocant | `hse-incident-management/safety-systems` | 2 | 100% | 100% | 100% | $0.92 | yes |
+| 2026-11-13 | ocant | `maintenance-integrity/compression` | 2 | 100% | 100% | 100% | $1.85 | yes |
+| 2026-11-13 | ocant | `maintenance-integrity/pumps-and-drivers` | 3 | 100% | 100% | 100% | $1.27 | yes |
+| 2026-11-13 | ocant | `maintenance-integrity/reliability` | 3 | 72% | 100% | 100% | $0.66 | no: mentions 72% under 80% |
+| 2026-11-13 | ocant | `maintenance-integrity/static-equipment` | 2 | 100% | 100% | 100% | $0.47 | yes |
+| 2026-11-13 | ocant | `production-surveillance/metering-and-balances` | 2 | 100% | 100% | 100% | $0.55 | yes |
+| 2026-11-13 | ocant | `wells-subsurface/wells-and-lift` | 2 | 100% | 100% | 100% | $0.58 | yes |
 
 ## Agentic watch
 
@@ -78,7 +78,7 @@ The watch (P3.3) reads a window a day at a time and proposes what the rules miss
 
 | Run | Bundle | Window | Model | Upsets (uncaught) | Proposals | On what no rule caught | Precision | Recall | Cost | Passed | No rule caught |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 2026-11-18 | okan | **all 5 windows** |  | 26 (4) | 4 | 4 | 100% | 50% | $1.86 | yes | 10-P-1001A head_loss 2025-01-01 00:00; 20-GT-2000B heat_rate 2025-06-01 00:00; OK-J12-02 choke_wear 2025-01-15 00:00; OK-J12-02 choke_wear 2025-01-15 00:00 |
+| 2026-11-18 | ocant | **all 5 windows** |  | 26 (4) | 4 | 4 | 100% | 50% | $1.86 | yes | 10-P-1001A head_loss 2025-01-01 00:00; 20-GT-2000B heat_rate 2025-06-01 00:00; OK-J12-02 choke_wear 2025-01-15 00:00; OK-J12-02 choke_wear 2025-01-15 00:00 |
 |  |  | 2025-01-13 to 2025-01-15 |  | 4 (1) | 0 | 0 |  | 0% | $0.28 | no | 10-P-1001A head_loss 2025-01-01 00:00 |
 |  |  | 2025-08-20 to 2025-08-22 |  | 4 (2) | 2 | 2 | 100% | 50% | $0.34 | yes | 20-GT-2000B heat_rate 2025-06-01 00:00; OK-J12-02 choke_wear 2025-01-15 00:00 |
 |  |  | 2025-09-08 to 2025-09-10 |  | 6 (1) | 2 | 2 | 100% | 100% | $0.48 | yes | OK-J12-02 choke_wear 2025-01-15 00:00 |
@@ -96,7 +96,7 @@ The watch (P3.3) reads a window a day at a time and proposes what the rules miss
 |  |  | 2026-10-29 to 2026-10-31 |  | 3 (3) | 0 | 0 |  | 0% | $0.08 | no | G1-K-7001 valve_leak 2026-10-30 00:00; A1-F-1007 drift 2026-10-18 00:00; A1-P-1003B head_loss 2026-09-18 00:00 |
 |  |  | 2026-11-06 to 2026-11-08 |  | 6 (4) | 0 | 0 |  | 0% | $0.13 | no | A1-P-1003B head_loss 2026-09-18 00:00; meter:receipt bias 2026-11-07 00:00; E1-T-5001A level 2026-11-07 00:00; E1-T-5001C level 2026-11-08 00:00 |
 |  |  | 2026-11-15 to 2026-11-17 |  | 11 (1) | 2 | 2 | 100% | 100% | $0.17 | yes | meter:receipt bias 2026-11-07 00:00 |
-| 2026-11-16 | okan | **all 5 windows** |  | 26 (4) | 19 | 0 | 5% | 0% | $1.67 | no | 10-P-1001A head_loss 2025-01-01 00:00; 20-GT-2000B heat_rate 2025-06-01 00:00; OK-J12-02 choke_wear 2025-01-15 00:00; OK-J12-02 choke_wear 2025-01-15 00:00 |
+| 2026-11-16 | ocant | **all 5 windows** |  | 26 (4) | 19 | 0 | 5% | 0% | $1.67 | no | 10-P-1001A head_loss 2025-01-01 00:00; 20-GT-2000B heat_rate 2025-06-01 00:00; OK-J12-02 choke_wear 2025-01-15 00:00; OK-J12-02 choke_wear 2025-01-15 00:00 |
 |  |  | 2025-01-13 to 2025-01-15 |  | 4 (1) | 5 | 0 | 0% | 0% | $0.36 | no | 10-P-1001A head_loss 2025-01-01 00:00 |
 |  |  | 2025-08-20 to 2025-08-22 |  | 4 (2) | 3 | 0 | 0% | 0% | $0.34 | no | 20-GT-2000B heat_rate 2025-06-01 00:00; OK-J12-02 choke_wear 2025-01-15 00:00 |
 |  |  | 2025-09-08 to 2025-09-10 |  | 6 (1) | 4 | 0 | 0% | 0% | $0.34 | no | OK-J12-02 choke_wear 2025-01-15 00:00 |
@@ -114,9 +114,9 @@ The watch (P3.3) reads a window a day at a time and proposes what the rules miss
 |  |  | 2026-10-28 to 2026-10-30 |  | 3 (3) | 4 | 2 | 50% | 67% | $0.15 | yes | G1-K-7001 valve_leak 2026-10-29 00:00; A1-F-1007 drift 2026-10-17 00:00; A1-P-1003B head_loss 2026-09-17 00:00 |
 |  |  | 2026-11-05 to 2026-11-07 |  | 6 (4) | 4 | 0 | 50% | 0% | $0.12 | no | A1-P-1003B head_loss 2026-09-17 00:00; meter:receipt bias 2026-11-06 00:00; E1-T-5001A level 2026-11-06 00:00; E1-T-5001C level 2026-11-07 00:00 |
 |  |  | 2026-11-14 to 2026-11-16 |  | 11 (1) | 2 | 0 | 50% | 0% | $0.04 | no | meter:receipt bias 2026-11-06 00:00 |
-| 2026-11-13 | okan | 2025-08-20 to 2025-08-22 |  | 3 (2) | 3 | 1 | 33% | 50% | $0.45 | no | OK-J12-02 choke_wear 2025-01-15 00:00; OK-NWP-G3 choke_wear 2025-08-01 00:00 |
-| 2026-11-13 | okan | 2025-08-20 to 2025-08-22 |  | 3 (2) | 4 | 0 | 0% | 0% | $0.22 | no | OK-J12-02 choke_wear 2025-01-15 00:00; OK-NWP-G3 choke_wear 2025-08-01 00:00 |
-| 2026-11-13 | okan | 2025-01-13 to 2025-01-15 |  | 4 (1) | 4 | 0 | 0% | 0% | $0.26 | no | 10-P-1001A head_loss 2025-01-01 00:00 |
+| 2026-11-13 | ocant | 2025-08-20 to 2025-08-22 |  | 3 (2) | 3 | 1 | 33% | 50% | $0.45 | no | OK-J12-02 choke_wear 2025-01-15 00:00; OK-NWP-G3 choke_wear 2025-08-01 00:00 |
+| 2026-11-13 | ocant | 2025-08-20 to 2025-08-22 |  | 3 (2) | 4 | 0 | 0% | 0% | $0.22 | no | OK-J12-02 choke_wear 2025-01-15 00:00; OK-NWP-G3 choke_wear 2025-08-01 00:00 |
+| 2026-11-13 | ocant | 2025-01-13 to 2025-01-15 |  | 4 (1) | 4 | 0 | 0% | 0% | $0.26 | no | 10-P-1001A head_loss 2025-01-01 00:00 |
 
 ## Slow-drift detector
 
@@ -126,7 +126,7 @@ The `peer_drifts` detector (P3.11a) replayed a day at a time over each bundle's 
 |---|---|---|---|---|---|---|---|---|---|---|
 | 2026-11-16 | harrier | 2026-09-06 to 2026-11-15 | 2 of 7 | 29% | 5 | 100% | 0.0 | yes | E1-PT-5003 2026-11-14 02:45; H1-FT-8005 2026-11-14 02:45; A1-F-1007 2026-10-16 00:00; G1-E-7003 2026-11-14 01:00; A1-P-1003B 2026-09-16 00:00 |  |
 | 2026-11-16 | kestrel | 2026-09-16 to 2026-11-15 | 1 of 9 | 11% | 1 | 100% | 0.0 | yes | meter:sales 2026-11-03 00:00; H1-FT-8003 2026-11-14 03:10; D1-V-4001 2026-11-14 06:45; D1-AT-4002 2026-11-14 06:45; C1-H-3008 2026-09-30 00:00; C1-AT-3011 2026-09-29 00:00; B1-K-2001 2026-11-09 00:00; B1-K-2001 2026-10-25 00:00 |  |
-| 2026-11-16 | okan | 2024-12-31 to 2025-10-01 | 4 of 7 | 57% | 95 | 30% | 1.6 | yes | OK-J12-02 2025-01-15 00:00; 20-GT-2000C 2025-10-01 00:00; OK-J10-01 2025-10-01 00:00 | OK_GGCP:20-PIC-3003.OP peer_drift_down 2025-01-13 00:00; 40FT3001.PV peer_drift_up 2025-01-14 00:00; OKA_PP.10FT3001.PV peer_drift_up 2025-01-14 00:00; 30FT3001.PV peer_drift_up 2025-01-14 00:00; 40FT3002.PV peer_drift_up 2025-01-14 00:00 |
+| 2026-11-16 | ocant | 2024-12-31 to 2025-10-01 | 4 of 7 | 57% | 95 | 30% | 1.6 | yes | OK-J12-02 2025-01-15 00:00; 20-GT-2000C 2025-10-01 00:00; OK-J10-01 2025-10-01 00:00 | OK_GGCP:20-PIC-3003.OP peer_drift_down 2025-01-13 00:00; 40FT3001.PV peer_drift_up 2025-01-14 00:00; OKA_PP.10FT3001.PV peer_drift_up 2025-01-14 00:00; 30FT3001.PV peer_drift_up 2025-01-14 00:00; 40FT3002.PV peer_drift_up 2025-01-14 00:00 |
 
 ## Message reader
 
@@ -134,7 +134,7 @@ Free-text messages to the IOC (P2.8: mail, radio calls, Teams posts, field notes
 
 | Run | Bundle | Messages | Cases right | Precision | Recall | To steward | Noise handled | Passed | Wrong |
 |---|---|---|---|---|---|---|---|---|---|
-| 2026-11-25 | okan | 23 | 10 of 11 | 91% | 91% | 100% | 100% | yes | MSG-0023: case tag:20-PT-3003, not case tag:30-PT-3003 |
+| 2026-11-25 | ocant | 23 | 10 of 11 | 91% | 91% | 100% | 100% | yes | MSG-0023: case tag:20-PT-3003, not case tag:30-PT-3003 |
 
 ## Operations loop
 

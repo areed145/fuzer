@@ -1,5 +1,5 @@
 """Kestrel ships a business plan export beside its SAP exports (relative dates, never stale), loaded by the same
-built-in source as Okan's: after the register build its Plan against actual report reads plan, actual and variance
+built-in source as Ocant's: after the register build its Plan against actual report reads plan, actual and variance
 for the quarter to date, the actual cost from what SAP records on the orders."""
 
 from fuzer.core import pack as packs

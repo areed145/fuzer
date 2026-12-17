@@ -8,7 +8,7 @@ from fuzer.cli import up
 from fuzer.core import db
 from fuzer.core.pack import load_pack
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 
 
 def test_up_makes_data_loads_and_skips_unchanged(monkeypatch, capsys):
@@ -48,9 +48,9 @@ def test_demo_picks_pack_and_folder(monkeypatch):
     for k in ("FUZER_PROJECT", "FUZER_DATA_DIR"):  # set first, so the values use_demo writes are undone afterwards
         monkeypatch.setenv(k, "")
         monkeypatch.delenv(k)
-    pack = up.use_demo("okan")
-    assert pack.facility == "OKAN" and os.environ["FUZER_PROJECT"] == "okan"
-    assert os.environ["FUZER_DATA_DIR"].endswith("fakeplant/data/okan")
+    pack = up.use_demo("ocant")
+    assert pack.facility == "OCANT" and os.environ["FUZER_PROJECT"] == "ocant"
+    assert os.environ["FUZER_DATA_DIR"].endswith("fakeplant/data/ocant")
 
 
 def test_refuses_to_mix_assets():
@@ -59,7 +59,7 @@ def test_refuses_to_mix_assets():
         conn.execute("insert into source_record (source, record_type, source_key, payload) "
                      "values ('sap', 'floc', 'OTHER', '{\"parent\": \"\"}')")
         conn.commit()
-        assert up.other_asset(conn, load_pack("okan")) == "OTHER"
+        assert up.other_asset(conn, load_pack("ocant")) == "OTHER"
 
 
 def test_fresh_keeps_claude_readings(monkeypatch):
@@ -78,7 +78,7 @@ def test_fresh_keeps_claude_readings(monkeypatch):
         assert conn.execute("select count(*) as n from entity").fetchone()["n"] > 100
 
 
-def test_nothing_configured_means_the_okan_demo(monkeypatch):
+def test_nothing_configured_means_the_ocant_demo(monkeypatch):
     monkeypatch.delenv("FUZER_DATA_DIR", raising=False)
     monkeypatch.delenv("FUZER_PROJECT", raising=False)
     seen = []
@@ -92,7 +92,7 @@ def test_nothing_configured_means_the_okan_demo(monkeypatch):
         up.up(PACK)
     except SystemExit:
         pass
-    assert seen == ["okan"]
+    assert seen == ["ocant"]
 
 
 def test_rebuilds_when_readings_are_newer_than_the_register(monkeypatch, capsys):
@@ -157,13 +157,13 @@ def test_up_starts_the_agent_worker(monkeypatch, tmp_path, capsys):
     monkeypatch.setattr(up.subprocess, "Popen", lambda cmd, **kw: started.append(cmd) or object())
 
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
-    assert up.start_worker(load_pack("okan")) is None and not started  # steps wait rather than fail to a person
+    assert up.start_worker(load_pack("ocant")) is None and not started  # steps wait rather than fail to a person
     assert "Agent worker not started" in capsys.readouterr().out
 
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")
-    assert up.start_worker(load_pack("okan")) is not None
+    assert up.start_worker(load_pack("ocant")) is not None
     assert started[0][-2:] == ["work", "worker"] and "--pack" not in started[0]  # it inherits FUZER_PROJECT
     assert (tmp_path / ".fuzer" / "worker.log").exists()
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     with settings.Overrides({"agents.provider": "ollama"}):
-        assert up.start_worker(load_pack("okan")) is not None
+        assert up.start_worker(load_pack("ocant")) is not None

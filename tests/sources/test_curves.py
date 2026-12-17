@@ -15,22 +15,22 @@ from fuzer.graph import queries
 from fuzer.plots import maintenance, production
 from fuzer.sources import curves, llm_curves
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 
 
 @pytest.fixture(scope="module")
-def data(okan_data):
-    return okan_data
+def data(ocant_data):
+    return ocant_data
 
 
 @pytest.fixture(scope="module")
-def conn(okan_db):
-    c = okan_db.conn
+def conn(ocant_db):
+    c = ocant_db.conn
     yield c
 
 
 @pytest.fixture
-def okan_pack(monkeypatch):
+def ocant_pack(monkeypatch):
     monkeypatch.setattr(mcp_server, "PACK", PACK)
 
 
@@ -94,7 +94,7 @@ def test_eroded_choke_on_j12_02(conn):
     plots.check(fig) or plots.png(fig.spec)
 
 
-def test_scanned_datasheet_read_reviewed_and_used(conn, data, okan_pack, monkeypatch):
+def test_scanned_datasheet_read_reviewed_and_used(conn, data, ocant_pack, monkeypatch):
     g3 = fid(conn, "OK-NWP-G3")
     with pytest.raises(plots.ChartError, match="MCV-40.*not read yet"):
         production.choke(conn, g3)

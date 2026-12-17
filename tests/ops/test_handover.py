@@ -42,8 +42,8 @@ def test_a_handover_says_where_it_stands_in_words():
     assert handover.status(row("acknowledged", now - timedelta(hours=6)), now) == "acknowledged"
 
 
-def test_the_handover_lists_what_changed_this_shift_not_every_open_line(okan_db):
-    conn = okan_db.conn
+def test_the_handover_lists_what_changed_this_shift_not_every_open_line(ocant_db):
+    conn = ocant_db.conn
     conn.rollback()
     start = conn.execute("select now() as t").fetchone()["t"]  # this transaction's: the plant's own rows came before
     try:
@@ -74,10 +74,10 @@ def test_the_handover_lists_what_changed_this_shift_not_every_open_line(okan_db)
         conn.rollback()
 
 
-def test_a_shift_of_repeats_is_a_few_lines_with_links_to_the_rest(okan_db):
+def test_a_shift_of_repeats_is_a_few_lines_with_links_to_the_rest(ocant_db):
     """P5.26i, #1371: the handover ran to nine phone screens. The same work done again is one line, and a section the
     List can show links there, so the page lists a few lines and links the rest."""
-    conn = okan_db.conn
+    conn = ocant_db.conn
     conn.rollback()
     start = conn.execute("select now() as t").fetchone()["t"]
     try:
@@ -94,10 +94,10 @@ def test_a_shift_of_repeats_is_a_few_lines_with_links_to_the_rest(okan_db):
         conn.rollback()
 
 
-def test_a_line_names_its_case_in_a_few_words(okan_db):
+def test_a_line_names_its_case_in_a_few_words(ocant_db):
     """Tour F, A17: a case titled with a message's whole text made every line four phone lines and the handover 7.6
     screens. A line names its case in a few words; the case it links has the whole of it."""
-    conn = okan_db.conn
+    conn = ocant_db.conn
     conn.rollback()
     start = conn.execute("select now() as t").fetchone()["t"]
     long = ("The flare meter has read zero since 05:00. Please get the 25-FT-4003 transmitter checked, we need it "
@@ -113,8 +113,8 @@ def test_a_line_names_its_case_in_a_few_words(okan_db):
         conn.rollback()
 
 
-def test_saving_notes_mid_shift_leaves_the_shift_in_progress(okan_db):
-    conn = okan_db.conn
+def test_saving_notes_mid_shift_leaves_the_shift_in_progress(ocant_db):
+    conn = ocant_db.conn
     try:
         running = handover.draft(conn, "lead-out", force=True, current=True)
         assert running["status"] == "in progress" and running["item_id"] is None
@@ -131,11 +131,11 @@ def test_saving_notes_mid_shift_leaves_the_shift_in_progress(okan_db):
         conn.rollback()
 
 
-def test_the_running_shift_says_where_acknowledging_happens_and_a_replaced_one_says_so(okan_db):
+def test_the_running_shift_says_where_acknowledging_happens_and_a_replaced_one_says_so(ocant_db):
     """Tour I: nothing could be acknowledged on any device. The running shift takes none (it goes to the incoming lead
     at its end) and older shifts were replaced, yet no page said which handover is acknowledged, or that it already was.
     The running shift names the one it took over and where it stands; the list says replaced, not "not acknowledged"."""
-    conn = okan_db.conn
+    conn = ocant_db.conn
     try:
         running = handover.draft(conn, "lead-out", force=True, current=True)
         start = running["shift_start"]

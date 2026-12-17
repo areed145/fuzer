@@ -9,13 +9,13 @@ import pytest
 from fuzer.core.pack import load_pack
 from fuzer.evals import replay
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 SINCE, UNTIL = "2024-11-03T00:00", "2024-11-13T00:00"  # train C trips, a bad level instrument, level upsets
 
 
 @pytest.fixture(scope="module")
-def data(okan_data):
-    return okan_data
+def data(ocant_data):
+    return ocant_data
 
 
 @pytest.fixture(scope="module")
@@ -24,8 +24,8 @@ def spec(data):
 
 
 @pytest.fixture(scope="module")
-def conn(okan_db):
-    c = okan_db.conn
+def conn(ocant_db):
+    c = ocant_db.conn
     yield c
 
 

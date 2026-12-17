@@ -1,5 +1,5 @@
 """P4.2b-2 (#354): a control loop cycling is told from noise by the regularity of its autocorrelation, with its
-period and amplitude; on Okan the test separator's level limit-cycles while its level valve sticks."""
+period and amplitude; on Ocant the test separator's level limit-cycles while its level valve sticks."""
 
 import numpy as np
 import pytest
@@ -8,7 +8,7 @@ from fuzer.analysis import calcs, loops
 from fuzer.core.pack import load_pack
 from fuzer.graph import queries
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 N = 864  # three days of 5-minute readings
 T = np.arange(N)
 
@@ -34,8 +34,8 @@ def test_a_regular_cycle_is_found_with_its_period_and_noise_is_not():
 
 
 @pytest.fixture(scope="module")
-def conn(okan_db):
-    return okan_db.conn
+def conn(ocant_db):
+    return ocant_db.conn
 
 
 def test_the_test_separator_level_cycles_while_its_valve_sticks(conn):

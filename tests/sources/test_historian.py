@@ -17,12 +17,12 @@ from fuzer.graph import queries
 from fuzer.ops import jobs, pipeline
 from fuzer.sources import adx, connectors, ingest, pi_web_api, timeseries
 
-PACK = load_pack("okan")
+PACK = load_pack("ocant")
 
 
 @pytest.fixture(scope="module")
-def data(okan_data):
-    return str(okan_data)
+def data(ocant_data):
+    return str(ocant_data)
 
 
 @pytest.fixture(scope="module")
@@ -37,7 +37,7 @@ def pi(server):
 
 @pytest.fixture
 def kusto(server):
-    return adx.Client("http://testserver", "OKAN", http=server)
+    return adx.Client("http://testserver", "OCANT", http=server)
 
 
 @pytest.fixture
@@ -45,7 +45,7 @@ def live(monkeypatch, server):
     """Configure both live systems, talking to the fake historian."""
     monkeypatch.setenv("FUZER_PI_WEB_API_URL", "http://testserver/piwebapi")
     monkeypatch.setenv("FUZER_ADX_URL", "http://testserver")
-    monkeypatch.setenv("FUZER_ADX_DATABASE", "OKAN")
+    monkeypatch.setenv("FUZER_ADX_DATABASE", "OCANT")
     real_pi, real_adx = pi_web_api.Client, adx.Client
     monkeypatch.setattr(pi_web_api, "Client", lambda *a, **k: real_pi(*a, **(k | {"http": server})))
     monkeypatch.setattr(adx, "Client", lambda *a, **k: real_adx(*a, **(k | {"http": server})))

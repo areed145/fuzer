@@ -1,4 +1,4 @@
-"""The SRE's auto-close gate (P5.10) on Okan's 5 November 2024 scan, in a database of its own: it calls a pattern a
+"""The SRE's auto-close gate (P5.10) on Ocant's 5 November 2024 scan, in a database of its own: it calls a pattern a
 false alarm eighteen times and closes the case that pattern's upsets share, which the hand-off tests beside it
 (test_sre_handoff.py) triage themselves."""
 
