@@ -1,0 +1,286 @@
+# Fuzer's profile of the Databricks oil & gas data model: which of its tables (products) Fuzer's register fills, from
+# which entity kind, and how. The model is Databricks Industry Data Models, oil_gas v1 MVM (Minimum Viable Model):
+# https://github.com/databricks-industry-solutions/lakehouse-industry-data-models/tree/main/data-models/oil_gas
+# This file names the model's tables and columns so the register can be exported into them; none of the model's own
+# files (DDL, descriptions, samples) are copied here. `scripts/check_databricks_profile.py <checkout>` checks every
+# name below against a checkout of the model.
+#
+# product:    a table of the model.
+#   domain:    the model's domain for it.
+#   width:     how many columns the model gives it (for coverage).
+#   kind:      the Fuzer kind (or kinds) whose entities become its rows. Every row's <product>_id is the Fuzer ID.
+#   fit:       exact (the same thing), partial (overlaps; the note says how they differ).
+#   key:       the column that takes the entity's label (tag number, work order number, ...).
+#   columns:   model column: Fuzer golden field.
+#   constants: model column: a fixed value for every row (the model wants a code where Fuzer's kind already says it).
+#   refs:      model foreign key column: the path of link types from the entity to the row it points at. `~rel` walks
+#              a link backwards. The first entity reached whose kind feeds the target table is used.
+# unmapped:   Fuzer kinds the model has no table for, and why.
+# missing:    model tables in the operations domains Fuzer has no kind for, and why.
+
+model:
+  name: Databricks Industry Data Models, oil_gas
+  version: v1_mvm
+  url: https://github.com/databricks-industry-solutions/lakehouse-industry-data-models/tree/main/data-models/oil_gas/v1/mvm
+
+products:
+  production_facility:
+    domain: production
+    width: 48
+    kind: facility
+    fit: exact
+    key: facility_code
+    columns: {facility_name: description, facility_type: facility_type, latitude: latitude, longitude: longitude,
+              water_depth_ft: water_depth_ft}
+
+  asset:
+    domain: asset
+    width: 38
+    kind: [facility, area, tag, well, pipeline, pipeline_segment]
+    fit: partial
+    note: >-
+      The model's asset is one generic node with a parent; Fuzer keeps a kind per level. Every physical entity is an
+      asset row with its kind as asset_type, so the model's hierarchy is Fuzer's part_of tree.
+    key: tag
+    columns: {asset_description: description, latitude: latitude, longitude: longitude, category_code: iso14224_level}
+    refs:
+      parent_asset_id: [part_of]
+
+  asset_facility:
+    domain: asset
+    width: 51
+    kind: area
+    fit: partial
+    note: >-
+      A Fuzer area (a jacket, module or train) is the model's asset facility; the model has no link from it to its
+      production facility other than through asset.
+    key: facility_code
+    columns: {facility_name: description, facility_type: facility_type, latitude: latitude, longitude: longitude}
+    refs:
+      asset_id: []
+
+  production_well:
+    domain: production
+    width: 61
+    kind: well
+    fit: exact
+    key: well_name
+    columns: {artificial_lift_type: lift_type, wellbore_type: well_type, surface_latitude: latitude,
+              surface_longitude: longitude}
+
+  well_asset:
+    domain: asset
+    width: 57
+    kind: well
+    fit: exact
+    key: well_name
+    columns: {artificial_lift_type: lift_type, well_type: well_type, surface_latitude: latitude,
+              surface_longitude: longitude}
+    refs:
+      asset_id: []
+      asset_facility_id: [located_at]
+
+  pipeline_segment:
+    domain: asset
+    width: 53
+    kind: [pipeline, pipeline_segment]
+    fit: partial
+    note: >-
+      The model has segments only; a Fuzer pipeline with no segments is exported as its own single segment.
+    key: pipeline_name
+    columns: {nominal_diameter_inches: diameter_in, segment_length_miles: length_mi,
+              maximum_operating_pressure_psi: mop_psig, fluid_service_type: service, operational_status: status,
+              installation_year: install_year}
+    refs:
+      asset_id: []
+
+  equipment:
+    domain: asset
+    width: 52
+    kind: equipment
+    fit: partial
+    note: >-
+      The model files equipment under one tag column and its class and model as text; Fuzer keeps the tag, the
+      dated installation, the ISO 14224 class and the manufacturer's model as their own entities. Swaps are lost.
+    key: serial_number
+    columns: {equipment_name: description, model_number: model, motor_rating_hp: motor_rated_hp}
+    refs:
+      asset_id: [installed_at]
+
+  work_order:
+    domain: asset
+    width: 57
+    kind: work_order
+    fit: exact
+    key: work_order_number
+    columns: {work_order_description: description, work_order_status: status, work_type: order_type,
+              priority: priority, scheduled_start_date: start, scheduled_finish_date: finish,
+              estimated_labor_hours: planned_hours, completion_notes: text}
+    refs:
+      equipment_id: [concerns]
+      asset_id: [concerns]
+
+  failure_report:
+    domain: asset
+    width: 51
+    kind: notification
+    fit: partial
+    note: >-
+      A SAP notification is a request for work; only the failures among them (with a failure mode) are failure
+      reports in the model's sense. Every notification is exported; failure_mode is empty on the rest.
+    key: failure_report_number
+    columns: {failure_description: short_text, failure_mode: failure_mode_name, failure_cause: cause_code,
+              failure_status: status, failure_type: notif_type, reported_timestamp: created}
+    refs:
+      equipment_id: [concerns]
+      asset_id: [concerns]
+      work_order_id: [~for_notification]
+
+  preventive_maintenance_plan:
+    domain: asset
+    width: 48
+    kind: maintenance_plan
+    fit: exact
+    key: plan_code
+    columns: {plan_name: task, frequency_value: interval_days, last_completed_date: last_done,
+              next_scheduled_date: next_due, maintenance_strategy_type: kind}
+    constants: {frequency_unit: days}
+    refs:
+      equipment_id: [concerns]
+
+  downtime_event:
+    domain: production
+    width: 56
+    kind: downtime
+    fit: exact
+    key: event_number
+    columns: {start_timestamp: start, end_timestamp: end, duration_hours: duration_h,
+              deferred_oil_volume_bbl: lost_oil_bbl, deferred_gas_volume_mcf: lost_gas_mscf,
+              downtime_category: reason_category, downtime_subcategory: reason, comments: comment}
+    refs:
+      production_well_id: [affects]
+      production_facility_id: [affects]
+      equipment_id: [caused_by, ~installed_at]
+
+  daily_production:
+    domain: production
+    width: 55
+    kind: production_day
+    fit: exact
+    key: run_ticket_number
+    columns: {production_date: report_date, gross_oil_volume_bbl: oil_bbl, gross_gas_volume_mcf: gas_mscf,
+              data_source: description}
+    refs:
+      production_facility_id: [reports_on]
+
+  well_test:
+    domain: reservoir
+    width: 46
+    kind: well_test
+    fit: partial
+    note: >-
+      The model's well test is a pressure-transient test (skin, permeability); Fuzer's is the routine production test
+      the IOC allocates on. Rates and GOR carry over; water cut has no column (the model wants a water rate).
+    key: test_number
+    columns: {test_start_date: test_date, oil_flow_rate_bopd: oil_bbld, gor_scf_stb: gor_scf_bbl}
+    constants: {test_type: production}
+    refs:
+      well_asset_id: [tests]
+
+  permit_to_work:
+    domain: hse
+    width: 53
+    kind: permit
+    fit: exact
+    key: permit_number
+    columns: {permit_type: permit_type, permit_status: state, valid_from_timestamp: valid_from,
+              valid_until_timestamp: valid_to, work_description: description}
+    refs:
+      equipment_id: [covers, ~installed_at]
+
+  process_safety_event:
+    domain: hse
+    width: 55
+    kind: incident
+    fit: partial
+    note: >-
+      A Fuzer incident is an operational upset grouped from downtime, notifications and logged events on one unit;
+      the model's incident is an HSE incident (injuries, recordables) and its process safety event is the nearest
+      fit. Lost oil is the only figure that carries over.
+    key: pse_number
+    columns: {event_timestamp: start, immediate_cause_description: description, production_loss_boe: lost_oil_bbl,
+              equipment_involved: unit}
+    refs:
+      equipment_id: [about, ~installed_at]
+
+  material_master:
+    domain: procurement
+    width: 40
+    kind: material
+    fit: exact
+    key: material_number
+    columns: {material_description: description, manufacturer_name: manufacturer, manufacturer_part_number: mpn,
+              lead_time_days: lead_time_days}
+
+  po_line_item:
+    domain: procurement
+    width: 41
+    kind: purchase_order
+    fit: partial
+    note: A Fuzer purchase order is one line for one material; the model's order header is not made.
+    key: short_text
+    columns: {quantity_ordered: quantity, delivery_date: delivery_date, delivery_status: status}
+    refs:
+      material_master_id: [orders]
+
+  customer_term_contract:
+    domain: customer
+    width: 30
+    kind: contract
+    fit: exact
+    key: contract_number
+    columns: {contracted_volume: volume_bbl_d, contract_type: service, effective_date: start, expiration_date: end}
+    constants: {volume_uom: bbl/d}
+
+unmapped:
+  equipment_class: The model has no class table; equipment carries api_equipment_class as text.
+  equipment_model: The model has no make-and-model table; equipment carries model_number as text.
+  timeseries: The model holds no historian points; daily_production and well_test hold daily figures only.
+  log_entry: The model has no operator log.
+  conversation: The model has no messages.
+  event: The model has no alarm or process event log.
+  document: The model has no document register.
+  document_section: The model has no document register.
+  round_point: The model has no operator rounds.
+  vibration_spectrum: The model has no condition monitoring readings.
+  control_loop: The model has no control system.
+  step_test: The model has no control system.
+  safeguard: The model has no safety instrumented functions; only flags on equipment and events.
+  bypass: The model has no safeguard bypass register.
+  demand: The model has no safeguard demand log.
+  isolation: The model keeps isolations as text on the permit (isolation_requirements).
+  change: The model keeps a management of change only as moc_reference_number on other tables.
+  allocation_node: The model's production_allocation is a volume split, not a network node.
+  work_center: The model has no crew table (work_order.assigned_craft is text).
+  permit_condition: The model's obligation (compliance) is the nearest; not mapped yet.
+  pipeline_feature: The model has inspection events, not in-line inspection features.
+  completion_component: The model's completion_design is a design, not installed components.
+  accounting_volume: Finance and revenue domains; not mapped yet.
+  ledger_entry: Finance and revenue domains; not mapped yet.
+  activity: The model has refinery turnaround schedules only.
+  plan_line: The model's budget is financial; not mapped yet.
+
+missing:
+  separator: Fuzer keeps separators as tags of their ISO 14224 class, not a kind of their own.
+  meter_station: Fuzer keeps meters as tags of their ISO 14224 class, not a kind of their own.
+  field: Fuzer's top level is the facility; a field above it is not modelled.
+  artificial_lift: Fuzer keeps lift type on the well and lift gas on the network, not lift installations.
+  flare_record: Fuzer keeps flared gas per day on production_day, not flare events.
+  injection_record: Water injection loads as measurements, not records.
+  pressure_survey: Pressure surveys load as measurements, not records.
+  inspection_event: Inspection readings load as measurements on the item, not inspection events.
+  integrity_program: Not modelled.
+  incident: HSE incidents (injuries, recordables) are not loaded.
+  hse_corrective_action: Fuzer's corrective actions are cases, not register entities.
+  emission_source: Not modelled; LDAR readings load as measurements.
+  delivery_point: A contract delivers at a tag (a meter or tank); the tag is not exported as a delivery point yet.

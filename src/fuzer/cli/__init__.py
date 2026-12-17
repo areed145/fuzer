@@ -249,6 +249,11 @@ def parser() -> argparse.ArgumentParser:
     pj.add_argument("name", nargs="?")
     pj.add_argument("--by", default=os.environ.get("USER", "cli"))
 
+    lh = sub.add_parser("lakehouse", help="the register in the Databricks oil & gas data model: how much of it the "
+                                          "register fills (check), or its tables as CSV files (export)")
+    lh.add_argument("action", choices=["check", "export"])
+    lh.add_argument("--out", default="lakehouse", help="export: the folder to write one <table>.csv per table to")
+
     return p
 
 
@@ -555,6 +560,13 @@ def main(argv=None):
                 print(daily_report.get(conn, day)["markdown"])
             elif args.cmd == "projects":
                 _projects(conn, args)
+            elif args.cmd == "lakehouse":
+                from ..graph import lakehouse
+
+                if args.action == "check":
+                    _print(lakehouse.check(conn))
+                else:
+                    _print(lakehouse.export(conn, Path(args.out)))
             elif args.cmd == "settings":
                 _settings(conn, args)
             elif args.cmd == "audit":

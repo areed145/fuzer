@@ -19,6 +19,15 @@ def ontology_model(conn=Depends(get_conn)):
     return model.model(conn)
 
 
+@router.get("/ontology/lakehouse")
+def ontology_lakehouse(conn=Depends(get_conn)):
+    """The register against the Databricks oil & gas data model: per table its rows, column coverage, filled values
+    and foreign keys found; each kind's table or why it has none; cases about entities the model holds. Reads only."""
+    from ..graph import lakehouse
+
+    return lakehouse.check(conn)
+
+
 @router.get("/ontology/declared")
 def ontology_declared(conn=Depends(get_conn)):
     """Only the declared model (for pickers): groups, views, kinds, link types."""
