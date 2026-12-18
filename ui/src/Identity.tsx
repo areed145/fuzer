@@ -11,7 +11,7 @@ import { SignOut, useAuth, usePermission } from "./Auth";
 /** Which project this tab works in. Only projects the server says this person may open are offered; the server
  * checks the grant again on every request, so this list is a convenience, not the permission. */
 export function ProjectPicker({ session }: { session: AuthSession | null }) {
-  const options = (session?.mode === "microsoft" ? session.user?.projects : session?.projects) ?? [];
+  const options = (session?.mode === "cloudflare" ? session.user?.projects : session?.projects) ?? [];
   const current = session?.project ?? "";
   const picked = getProject();
   const known = options.includes(picked);
@@ -53,8 +53,8 @@ export function AccountButton() {
     window.addEventListener("hashchange", close);
     return () => { window.removeEventListener("keydown", key); window.removeEventListener("hashchange", close); button.current?.focus(); };
   }, [open]);
-  const name = session?.mode === "microsoft" ? session.user?.display_name ?? "" : person;
-  if (session?.mode === "microsoft" && !session.user) return null;
+  const name = session?.mode === "cloudflare" ? session.user?.display_name ?? "" : person;
+  if (session?.mode === "cloudflare" && !session.user) return null;
   return <>
     <Button ref={button} type="button" variant="ghost" className="account-button" aria-haspopup="dialog" aria-expanded={open}
       aria-label={name ? `Account: ${name}` : "Account"} title={name || "Account"} onClick={() => setOpen(true)}>
@@ -78,7 +78,7 @@ export function AccountButton() {
 export function Identity() {
   const session = useAuth();
   const configure = usePermission("configure");
-  if (session?.mode === "microsoft") {
+  if (session?.mode === "cloudflare") {
     const user = session.user;
     return <><ProjectPicker session={session} /><div className="identity small">
       <strong>{user?.display_name}</strong>

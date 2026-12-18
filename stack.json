@@ -34,8 +34,7 @@
     "fuzer": {
       "fastapi": "The HTTP API. Every data or execution router uses AuthenticatedRoute.",
       "uvicorn": "Serves the API.",
-      "msal": "Microsoft sign-in.",
-      "pyjwt": "Signs Apple MapKit JS tokens.",
+      "pyjwt": "Checks Cloudflare Access sign-in tokens and signs Apple MapKit JS tokens.",
       "psycopg": "Postgres, the only database. No ORM: SQL through the existing stores.",
       "pgserver": "Embedded Postgres for local runs.",
       "pyyaml": "Packs, mappings and settings files.",

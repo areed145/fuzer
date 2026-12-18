@@ -22,7 +22,7 @@ external credential rotation.
 Settings marked **next use** apply to subsequent reads after cache refresh, not already-running
 work. **Restart** settings require the affected API/agent or scheduler process to restart.
 This screen does not track applied runtime generations or offer hosting restart/secret management.
-Public origin, Microsoft app registration, database connectivity and secret values remain deployment
+Public origin, the Cloudflare Access application, database connectivity and secret values remain deployment
 operator responsibilities. Credential presence does not verify login, provider reachability, model
 access or a spending ceiling. Keep provider-side budgets as well as application limits.
 
@@ -37,7 +37,7 @@ Running Fuzer, its configuration and how it performs at size.
 ## Configuration
 
 `.env` holds the database, project, secrets and deployment trust/bootstrap configuration
-(Microsoft application registration and the canonical public URL). Operational tunables are
+(the Cloudflare Access team and audience, and the canonical public URL). Operational tunables are
 settings: change them on the Settings page or with `fuzer settings set <key> <value>`.
 A project's value beats the global one, which beats the default. [Settings](settings.md) lists them all.
 
@@ -192,53 +192,58 @@ start are rebuilt without reading them again. Reader failures are logged, not
 retried automatically; inspect recorded readings before a deliberate retry.
 The API does not wait for these reads. This is fictional test data, not a live facility.
 
-### Microsoft sign-in and first owner
+### Sign-in through Cloudflare Access, and the first owner
 
-The default mode is **fail-closed Microsoft sign-in**. A missing application registration
-leaves the login page available with an explanatory setup message, but blocks data and
-execution APIs. `/health` is public and is not an authentication-readiness check.
+Fuzer has no sign-in of its own. It sits behind **Cloudflare Access**, like the other sites on the same Zero Trust
+team: Access signs people in (with whichever identity providers and policies the team uses) and adds a signed token,
+the `Cf-Access-Jwt-Assertion` header, to every request it lets through. Fuzer checks that token's signature against
+the team's public keys (`https://<team>/cdn-cgi/access/certs`, cached for an hour), its issuer, its audience and its
+lifetime, and refuses everything else. A request that reaches the server around Access, or with a header of its own
+making, is not signed by the team and gets a 401. `/health` and the page shell are public; every data and execution
+API needs the token. With Access unconfigured on the server the page says so and the APIs answer 503 (fail closed).
 
-The deployment owner performs this setup once; visitors need no API key or CLI:
+The deployment owner sets this up once:
 
-1. Register a **Web** application in Microsoft Entra, choosing **Accounts in any organizational
-   directory and personal Microsoft accounts** (`AzureADandPersonalMicrosoftAccount`).
-   Fuzer uses the `common` authority, authorization code flow, PKCE and nonce/state validation
-   through MSAL. It requests sign-in scopes only, not Microsoft Graph access.
-   Registering the app requires access to an Entra tenant; this does not mean users need a
-   corporate Microsoft account. Check Microsoft's current tenant-creation eligibility if
-   you do not already have a tenant.
-2. Set `FUZER_PUBLIC_URL` to the exact HTTPS origin of the existing Render service, with no
-   trailing path. Register that origin plus `/auth/callback` as the Web redirect URI.
-   Set `FUZER_MICROSOFT_CLIENT_ID` to the application ID and
-   `FUZER_MICROSOFT_CLIENT_SECRET` to the secret **value**, in Render's secret settings.
-   Do not enable implicit grants or put credentials in the repository/browser.
-3. Keep `FUZER_AUTH_MODE=microsoft`. The Blueprint generates a random
-   `FUZER_OWNER_BOOTSTRAP_TOKEN`; for an existing dashboard-managed service, configure
-   a cryptographically random secret at least 32 characters long. Never share it in chat.
-4. Sign in with the Microsoft account that should own Fuzer. On the approval page, enter
-   the owner setup code from Render. Only someone who both signs in and possesses that
-   secret can become the initial owner. The transaction refuses bootstrap once any owner
-   exists. Remove the bootstrap secret after setup.
-5. In **Settings -> Users -> Accounts & access**, approve additional accounts after their first sign-in and
-   assign application roles. Add a second trusted owner for recovery. No account is
-   automatically approved based on email, name, domain, or being the first visitor.
-   Microsoft controls password/passkey/Authenticator behavior; Fuzer does not collect
-   passwords or require a particular Microsoft MFA policy.
+1. In Cloudflare Zero Trust, add the site's hostname to an Access **self-hosted application** (a new one, or the one
+   the other sites use) with the policies that say who may reach it. Copy the application's **Audience (AUD) tag**.
+2. On the server, set `FUZER_CF_ACCESS_TEAM` to the team domain (like `acme.cloudflareaccess.com`) and
+   `FUZER_CF_ACCESS_AUD` to that tag (several tags separated by commas, if more than one application covers the
+   site). Set `FUZER_PUBLIC_URL` to the exact HTTPS origin, with no path. `FUZER_AUTH_MODE` defaults to `cloudflare`.
+3. Set `FUZER_OWNER_BOOTSTRAP_TOKEN` to a cryptographically random secret at least 32 characters long. Never share it
+   in chat.
+4. Open the site and sign in through Access as the person who should own Fuzer. On the approval page, enter the owner
+   setup code. Only someone who both gets through Access and holds that secret becomes the owner, and the setup is
+   refused once an owner who signs in through Access exists. Remove the setup secret afterwards.
+5. In **Settings -> Users -> Accounts & access**, approve other accounts after their first sign-in and assign
+   application roles. Add a second trusted owner for recovery. No account is approved for its email, its domain or
+   being the first visitor: getting through Access only makes a pending account.
+
+**Moving from the earlier Microsoft sign-in.** Accounts made by Microsoft sign-in keep their history but can no
+longer sign in, so a deployment whose only owner is such an account shows the owner setup again. When exactly one
+Microsoft owner is left, the person who enters the setup code takes over that account rather than becoming a new one:
+its actor (`user:<id>`), display name, roles, grants, workflow assignments and history stay as they were, and its
+sign-in becomes their Access email. Other Microsoft accounts stay listed on Users and can be disabled there; their
+people sign in through Access as new accounts for an owner to approve.
+
+Fuzer keeps a session per Access token, so it ends when Cloudflare's does (the application's session duration in
+Access). The page then says the sign-in has ended, and **Sign in again** goes back through Access, to the same page.
+**Sign out** ends Fuzer's session and then Access's own, at `/cdn-cgi/access/logout`. Password, passkey and MFA rules
+are Access's and the identity provider's; Fuzer never sees a password.
 
 ### Demo account (optional)
 
 For demonstrations and automated checks of a live deployment (for example a Claude
-session testing the site), Fuzer has one non-Microsoft account, **Demo account**
-(audit actor `user:demo`). It is off unless the deployment holds `FUZER_DEMO_TOKEN`,
-a cryptographically random secret of at least 32 characters, set in Render's secret
-settings and never in the repository or chat. Microsoft stays the sign-in for people.
+session touring the site), Fuzer has one account no person signs in as, **Demo account**
+(audit actor `user:demo`). It signs in with a Cloudflare Access **service token**: create one in Zero Trust, add a
+**Service Auth** policy for it to the site's Access application, and set `FUZER_CF_DEMO_CLIENT_ID` on the server to the
+token's Client ID (that is what Access puts in the token's `common_name`). With it unset the demo account is off, and
+any other service token is refused. Keep the token's Client Secret in the touring session's secret settings, never in
+the repository or chat.
 
-- `POST /auth/demo` with `{"token": "<FUZER_DEMO_TOKEN>"}` returns a normal session
-  cookie and CSRF value; a wrong token is refused and leaves no account or session.
-  `scripts/demo_login.py` does this and saves a Playwright storage state for screenshots.
-- While it is on, the sign-in page also takes the username `demo` and password `demo`
-  (`POST /auth/password`), so the site can be shown and checked without Microsoft. Set
-  `FUZER_DEMO_PASSWORD` to use another password. Both sign-ins open the same account.
+- A client sends `CF-Access-Client-Id` and `CF-Access-Client-Secret` with its requests; Access lets it through as the
+  service token, and Fuzer signs it in as the demo account. `scripts/demo_login.py` does this once and saves a
+  Playwright storage state (the `CF_Authorization` cookie Access sets) for screenshots and tours; a Playwright
+  context can also send the two headers on every request (`extraHTTPHeaders`).
 - The first sign-in creates the account enabled with the `operator` and `ai_user` roles in the
   projects named by `FUZER_DEMO_PROJECTS` (comma-separated; default every project the
   database holds, which on the demo deployment are Ocant, Kestrel and Harrier).
@@ -251,13 +256,13 @@ settings and never in the repository or chat. Microsoft stays the sign-in for pe
   it, add a suggested check, pause or resume it, test a connection, approve, discard or
   roll back a mapping version, rematch and rebuild (`STEWARD_ACTIONS` in
   `api/security.py`), so the data steward's jobs can be shown end to end. The Users page
-  shows it accounts without their Microsoft identifiers. It holds `ai_user` too, so a
+  shows it accounts without their sign-in emails. It holds `ai_user` too, so a
   demonstration can ask IQ (each question is a paid model call); an account made before
   this gets it once on its next sign-in, and an owner can take it away on Users.
 - It can be any role. It holds every human workflow role, so My work shows every
   queue, until someone picks one under **Acting as** in the sidebar (an operator, the
-  ops lead, a data steward). The pick is kept on that sign-in's session, per project, so
-  two people demonstrating at once each keep their own role, queue and Tower
+  ops lead, a data steward). The pick is kept on that sign-in's session, per project, and a session started with a
+  renewed Access token carries on with the last one's pick
   (`PUT /work/me/roles`, demo account only; an empty list is every role again). What is
   its own follows the pick: acting as the ops lead it isn't shown an operator's field job,
   and the pick holds in its other fields' lists too.
@@ -265,18 +270,17 @@ settings and never in the repository or chat. Microsoft stays the sign-in for pe
   has other queues escalate to) that another person holds can be acted on by anyone holding
   that role, so the IOC lead on shift can close out a job that came back from the field
   to another lead. A job in the field stays with whoever is doing it.
-- Every sign-in and action is recorded as `user:demo`. Its sessions last at most
-  12 hours. An owner can disable it on Users; removing `FUZER_DEMO_TOKEN` ends its
-  live sessions as well as further sign-ins.
+- Every sign-in and action is recorded as `user:demo`. An owner can disable it on Users; unsetting
+  `FUZER_CF_DEMO_CLIENT_ID` ends its live sessions as well as further sign-ins.
 
-Accounts are bound to Microsoft's validated tenant ID and object ID, not mutable email
-addresses or display names. An owner has every application permission and all current
+An account is the email Cloudflare Access verified for its sign-in (lowercased), never a
+display name or anything the browser sends. An owner has every application permission and all current
 and future **human** workflow roles, without impersonating an automated agent.
 Application roles (`reader`, `operator`, `administrator`, `ai_user`, plus owner-defined
 roles) are separate from extensible routing roles in **Users -> Workflow assignments & routing**. New application
 roles combine registered permissions; new permission types require an explicit server
 policy and tests. Only owners can grant application access or create owners; the last
-enabled owner cannot be removed. Disabling an account revokes its sessions.
+enabled owner cannot be removed. Disabling an account leaves it signed in through Access but able to do nothing.
 Configuration administrators may manage workflow routing without granting application access.
 Assign human workflow roles directly from the signed-in account using its stable roster identity;
 legacy names remain separate and must not be matched by display name. Disabling an account preserves
@@ -292,27 +296,26 @@ use this demonstrator for sensitive information.
 
 Server checks cover all data/execution routes, including administrative GET previews,
 provider-backed previews, mutations and workflow-role checks. Audit actors come from
-the server session, not a browser-supplied `by`. Sessions use hashed opaque tokens in
-Postgres with absolute expiry, Secure/HttpOnly/SameSite cookies, revocation and CSRF
-confirmation for mutations and paid GET previews. No provider tokens are persisted.
+the server session, not a browser-supplied `by`. Sessions are kept in Postgres under a hash of their Access token,
+end with it, and carry the CSRF confirmation mutations and paid GET previews need. No Access token is stored.
 
 **Bounds:** the single-instance API limits simultaneous authenticated requests and
 32 MB request bodies (the existing four 5 MB images plus base64/JSON overhead).
 HTTP route database connections have a 30-second statement timeout. Settings control API concurrency,
-assistant question concurrency/time limits and session lifetime. Assistant input/output
+assistant question concurrency/time limits. Assistant input/output
 and reader token limits remain in force; scheduled diagnosis retains its existing spend
 caps. AI permission permits charges, not unlimited anonymous access. These controls are
 resource bounds, **not a hard cumulative dollar budget**; use provider-side spend limits
 for an account-wide ceiling, including scheduled/background work.
 
-Remote HTTP MCP is intentionally refused in Microsoft mode: no second unauthenticated
+Remote HTTP MCP is intentionally refused behind Cloudflare Access: no second unauthenticated
 execution surface is published. Trusted in-process agents and local stdio MCP keep working.
 HTTP MCP is restricted to explicit local mode and loopback; supporting remote authenticated
 MCP later requires its own validated authorization design, not an open bind.
 
 For trusted development only, explicitly set `FUZER_AUTH_MODE=local` and bind to loopback.
-That mode retains attribution-only names, rejects non-loopback HTTP requests and is
-refused on Render. It is not a production fallback. Public API documentation endpoints
+That mode retains attribution-only names and rejects non-loopback HTTP requests.
+It is not a production fallback. Public API documentation endpoints
 are disabled; reference documentation is shipped separately.
 
 Repository changes, opening a PR and merging do not themselves verify a live Render

@@ -49,7 +49,7 @@ def test_set_reset_and_history(client):
 
 
 def test_readiness_uses_effective_values_and_exposes_only_secret_references(client, monkeypatch):
-    for variable in ("FUZER_MICROSOFT_CLIENT_ID", "FUZER_MICROSOFT_CLIENT_SECRET", "FUZER_PUBLIC_URL"):
+    for variable in ("FUZER_CF_ACCESS_TEAM", "FUZER_CF_ACCESS_AUD", "FUZER_PUBLIC_URL"):
         monkeypatch.delenv(variable, raising=False)
     monkeypatch.setenv("FUZER_AGENT_MODEL", "environment-model")
     monkeypatch.setenv("READINESS_TEST_KEY", "never-return-this-secret")
@@ -61,7 +61,7 @@ def test_readiness_uses_effective_values_and_exposes_only_secret_references(clie
     model = next(s for s in result["settings"] if s["key"] == "agents.model")
     assert (model["value"], model["from"], model["environment"], model["restart"]) == (
         "environment-model", "environment", "FUZER_AGENT_MODEL", True)
-    assert result["deployment"] == {"mode": "local", "configured": False, "bootstrap_present": True}
+    assert result["deployment"] == {"mode": "local", "configured": False, "team": "", "bootstrap_present": True}
     for key, value in (("agents.model", "stored-model"), ("agents.api_key", "env:READINESS_TEST_KEY")):
         assert client.put(f"/settings/{key}", json={
             "value": value, "project": "ocant", "reason": "readiness verification",

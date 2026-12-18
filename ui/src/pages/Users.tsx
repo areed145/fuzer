@@ -118,9 +118,11 @@ function AccountCard({ account, data, workflow, assigned, groups, reload }: {
     <p>Effective access: <strong>{!account.enabled ? "None: account not enabled" : permissions.map(p => data.permissions[p] ?? p).join(", ") || "No permissions assigned"}</strong>.
       {" "}{account.owner ? "From owner status." : `From saved application roles: ${account.roles.join(", ") || "none"}.`}
       {account.enabled && !permissions.includes("read") && " Read permission is required to enter the application."}</p>
-    <Disclosure label={<>Microsoft sign-in identity</>}>
+    <Disclosure label={<>Sign-in identity</>}>
       <p>Stable account identity: <code>{account.actor}</code>. Display names are not unique and do not link or merge accounts.</p>
-      <p>Tenant: <code>{account.tenant_id ?? "Unavailable"}</code>; object: <code>{account.object_id ?? "Unavailable"}</code>.</p>
+      <p>{account.tenant_id === "cloudflare-access" ? <>Cloudflare Access email: <code>{account.object_id}</code>.</>
+        : account.tenant_id === "fuzer-demo" ? "Signed in by the demo service token."
+        : account.tenant_id ? "From the earlier Microsoft sign-in, which no longer signs anyone in." : "Unavailable"}</p>
     </Disclosure>
     <Disclosure open={!account.enabled} label={<>{account.enabled ? "Change account access" : "Approve or keep disabled"}</>}>
       <fieldset disabled={busy}><legend>Account status</legend>

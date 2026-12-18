@@ -57,7 +57,8 @@ test("Domain API exports share the facade's in-flight reads and transport", asyn
   await Promise.all([exploreApi.entity("asset"), c.api.entity("asset")]);
   await workApi.workDefinitionXml(3);
   assert.equal(c.calls.filter(call => call.url === "/entities/asset").length, 1);
-  assert.equal(c.calls.find(call => call.url === "/work/definitions/3/bpmn").options, undefined);
+  // only that Access's redirect to its login is not followed: an ended sign-in, not a page of HTML
+  assert.deepEqual({ ...c.calls.find(call => call.url === "/work/definitions/3/bpmn").options }, { redirect: "manual" });
 });
 
 test("Requests carry the picked project, and links the browser opens name it in the query", async () => {

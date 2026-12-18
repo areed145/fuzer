@@ -20,7 +20,7 @@ shows nothing is tied to a plant (Gate C).
 
 | Topic | Decision |
 |---|---|
-| Hosting | One container image and one Postgres. The demo runs on Render; the design target is Azure, next to ADX. Sign-in is Microsoft (personal and work or school accounts). |
+| Hosting | One container image and one Postgres. The demo runs on a small server behind Cloudflare; the design target is Azure, next to ADX. Sign-in is Cloudflare Access, in front of the site; Fuzer checks the token it signs. |
 | Work | One routing table for every type of work, whatever raised it. One event is one case. Planned work is one timeline. Nothing goes back to a source system without a named person's approval. |
 | Architecture | Postgres-first modular monolith. Seams left so we can add a lakehouse / graph DB later. |
 | Equipment master | SAP S/4 is the long-term master. JDE and Maximo are legacy sources matched against it. |

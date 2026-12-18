@@ -337,8 +337,6 @@ register(
             "before the nightly run purge deletes them (0: keep every one)", "Schedule", min=0, scopes=(GLOBAL,)),
     Setting("jobs.keep_failed_days", "int", 45, "Days the scheduler keeps a failed or canceled run and its event log "
             "before the nightly run purge deletes them (0: keep every one)", "Schedule", min=0, scopes=(GLOBAL,)),
-    Setting("access.session_hours", "int", 8, "Absolute signed-in session lifetime in hours", "Access",
-            min=1, max=24, scopes=(GLOBAL,)),
     Setting("audit.retention_days", "int", 0, "Days access events (sign-ins, permission changes, audit exports) are "
             "kept for the audit record; the work's own history stays with the work (0: keep every one)", "Access",
             min=0, scopes=(GLOBAL,)),

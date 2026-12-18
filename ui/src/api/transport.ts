@@ -3,14 +3,19 @@ import { scheduleRequest } from "../requestQueue";
 import { lost, reached } from "../signal";
 import { inPack, keepAnswer, keptAnswer } from "../fieldPack";
 
+/** Cloudflare Access answers a request whose sign-in has run out with a redirect to its login page. The API never
+ * redirects, so a redirect is that: a 401, which the page shows as an ended session, not as a lost signal. */
+const SIGNED_OUT = () => new Response(JSON.stringify({ detail: "Your sign-in has ended. Reload to sign in again." }),
+  { status: 401, headers: { "content-type": "application/json" } });
+
 /** A fetch that tells the signal (P5.17b) whether the server was reached. */
 async function reach(input: string, init?: RequestInit, deadline?: number): Promise<Response> {
   const abort = deadline && typeof AbortController !== "undefined" ? new AbortController() : null;
   const timer = abort ? setTimeout(() => abort.abort(), deadline) : null;
   try {
-    const res = await fetch(input, abort ? { ...init, signal: abort.signal } : init);
+    const res = await fetch(input, { ...init, redirect: "manual", ...(abort ? { signal: abort.signal } : {}) });
     reached();
-    return res;
+    return res.type === "opaqueredirect" ? SIGNED_OUT() : res;
   } catch (e) {
     // No answer in time on a connection that says it is up (P5.17h): treated as never reaching the server.
     const unanswered = abort?.signal.aborted ? new TypeError("No answer from the server in time.") : e;

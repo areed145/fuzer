@@ -1,5 +1,6 @@
 """Accounts, revocable sessions and application permissions; workflow roles remain routing data."""
 
+import functools
 import hashlib
 import hmac
 import os
@@ -11,8 +12,6 @@ from dataclasses import dataclass, field, replace
 from urllib.parse import urlsplit
 
 from psycopg.types.json import Jsonb
-
-from . import settings
 
 PERMISSIONS = {
     "read": "Browse the shared facility and evidence",
@@ -27,19 +26,18 @@ BUILTINS = {
     "ai_user": ("Use configured AI services", ["read", "ai"]),
 }
 ACTOR_PREFIX = "user:"
-# The demo account (D.1): a fixed, non-Microsoft account for demonstrations and automated checks of a deployment.
-# It exists only while FUZER_DEMO_TOKEN is set, can never own or change configuration, and audits as `user:demo`.
-# It can go anywhere (#1068): it reads every configuration page (`inspect`) and holds every human workflow role, or
-# the ones it picks to act as (workflow.definitions.roles_of).
+# People sign in through Cloudflare Access: an account is the email Access verified, under this tenant. Accounts made
+# by the earlier Microsoft sign-in keep their Microsoft tenant and can no longer sign in; the owner setup code carries
+# a former owner's account over to its Cloudflare identity (bootstrap).
+CLOUDFLARE = "cloudflare-access"
+# The demo account (D.1): a fixed account for demonstrations and automated checks of a deployment, signed in by a
+# Cloudflare Access service token. It exists only while FUZER_CF_DEMO_CLIENT_ID names that token, can never own or
+# change configuration, and audits as `user:demo`. It can go anywhere (#1068): it reads every configuration page
+# (`inspect`) and holds every human workflow role, or the ones it picks to act as (workflow.definitions.roles_of).
 DEMO_ID = "demo"
-DEMO_TENANT = "fuzer-demo"  # never a UUID, so no Microsoft identity can collide with it
+DEMO_TENANT = "fuzer-demo"
 DEMO_NAME = "Demo account"
 DEMO_DENIED = frozenset({"configure"})
-DEMO_SESSION_HOURS = 12
-# The demo account also signs in with a username and password on the sign-in page, so a deployment can be shown and
-# checked without Microsoft. Same switch as the token: off while FUZER_DEMO_TOKEN is unset. The password is "demo"
-# unless FUZER_DEMO_PASSWORD names another.
-DEMO_USERNAME = "demo"
 # It operates and asks IQ (paid AI calls), so a demonstration shows the whole product.
 DEMO_ROLES = ("operator", "ai_user")
 
@@ -77,11 +75,9 @@ class Principal:
 
 
 def mode() -> str:
-    value = os.environ.get("FUZER_AUTH_MODE", "microsoft")
-    if value not in ("microsoft", "local"):
-        raise AccessError("FUZER_AUTH_MODE must be microsoft or local")
-    if value == "local" and os.environ.get("RENDER"):
-        raise AccessError("Local attribution mode cannot be used on Render")
+    value = os.environ.get("FUZER_AUTH_MODE", "cloudflare")
+    if value not in ("cloudflare", "local"):
+        raise AccessError("FUZER_AUTH_MODE must be cloudflare or local")
     return value
 
 
@@ -92,34 +88,68 @@ def public_url() -> str:
             or parts.fragment or parts.username or parts.password):
         raise AccessError("Set FUZER_PUBLIC_URL to the application's public origin, without a path")
     if parts.scheme != "https" and parts.hostname not in ("localhost", "127.0.0.1", "::1"):
-        raise AccessError("Microsoft sign-in requires HTTPS outside localhost")
+        raise AccessError("Sign-in requires HTTPS outside localhost")
     return value
 
 
+def team() -> str:
+    """The Cloudflare Zero Trust team domain that signs this deployment's Access tokens, e.g. `acme.cloudflareaccess.com`."""
+    value = os.environ.get("FUZER_CF_ACCESS_TEAM", "").strip().removeprefix("https://").rstrip("/")
+    if value and ("/" in value or not re.fullmatch(r"[A-Za-z0-9.-]+", value)):
+        raise AccessError("Set FUZER_CF_ACCESS_TEAM to the team domain only, like acme.cloudflareaccess.com")
+    return value
+
+
+def audiences() -> list[str]:
+    """The Access application audience (AUD) tags a token may be for: one, or several separated by commas."""
+    return [a.strip() for a in os.environ.get("FUZER_CF_ACCESS_AUD", "").split(",") if a.strip()]
+
+
 def configured() -> bool:
-    return bool(os.environ.get("FUZER_MICROSOFT_CLIENT_ID") and os.environ.get("FUZER_MICROSOFT_CLIENT_SECRET")
-                and os.environ.get("FUZER_PUBLIC_URL"))
+    return bool(team() and audiences() and os.environ.get("FUZER_PUBLIC_URL"))
 
 
 def readiness() -> dict:
-    """Deployment references only; presence is not proof of an identity-provider exchange."""
-    return {"mode": mode(), "configured": configured(),
+    """Deployment references only; presence is not proof that Cloudflare Access sits in front of the site."""
+    return {"mode": mode(), "configured": configured(), "team": team(),
             "bootstrap_present": bool(os.environ.get("FUZER_OWNER_BOOTSTRAP_TOKEN"))}
 
 
-def microsoft_client():
-    import msal
+@functools.lru_cache(maxsize=4)
+def _certificates(domain: str):
+    import jwt
+
+    return jwt.PyJWKClient(f"https://{domain}/cdn-cgi/access/certs", cache_keys=True, lifespan=3600, timeout=10)
+
+
+def _signing_key(assertion: str):
+    """The team's public key that signed this token (Cloudflare rotates them; the set is cached for an hour)."""
+    return _certificates(team()).get_signing_key_from_jwt(assertion).key
+
+
+class Unreachable(AccessError):
+    """Cloudflare's signing keys could not be fetched: nobody new can be checked until they can."""
+
+
+def verify(assertion: str) -> dict:
+    """The claims of a Cloudflare Access token (the Cf-Access-Jwt-Assertion header Access adds to every request it lets
+    through), once its signature, team, audience and lifetime check out. Anything else is refused: a request that
+    reaches Fuzer around Access, or with a header of its own making, is not signed by the team."""
+    import jwt
 
     if not configured():
-        raise AccessError("Microsoft sign-in is not configured. Ask the deployment owner to complete sign-in setup.")
-    public_url()
-    return msal.ConfidentialClientApplication(
-        os.environ["FUZER_MICROSOFT_CLIENT_ID"],
-        authority="https://login.microsoftonline.com/common",
-        client_credential=os.environ["FUZER_MICROSOFT_CLIENT_SECRET"],
-        exclude_scopes=["offline_access"],
-        timeout=10,
-    )
+        raise AccessError("Cloudflare Access is not configured. Ask the deployment owner to finish sign-in setup.")
+    try:
+        key = _signing_key(assertion)
+    except jwt.PyJWKClientConnectionError as e:
+        raise Unreachable("Cloudflare Access could not be reached to check this sign-in") from e
+    except jwt.PyJWTError as e:
+        raise AccessError("Cloudflare Access did not sign this request") from e
+    try:
+        return jwt.decode(assertion, key, algorithms=["RS256"], audience=audiences(), issuer=f"https://{team()}",
+                          options={"require": ["exp", "iat", "aud", "iss"]}, leeway=30)
+    except jwt.PyJWTError as e:
+        raise AccessError("Cloudflare Access did not sign this request") from e
 
 
 def digest(token: str) -> str:
@@ -234,34 +264,53 @@ def set_project_roles(conn, by: Principal, account_id: str, project: str, roles:
     conn.commit()
 
 
-def sign_in(conn, claims: dict) -> tuple[Principal, str]:
-    # These are MSAL-validated claims, never email, display name, or browser-provided identifiers.
-    try:
-        tenant = str(uuid.UUID(claims["tid"]))
-        subject = str(uuid.UUID(claims["oid"]))
-    except (KeyError, ValueError, TypeError, AttributeError) as e:
-        raise AccessError("Microsoft did not return a supported account identity") from e
+def _start(conn, account_id: str, assertion: str, claims: dict, acting: dict | None = None) -> str:
+    """Record a session for one Access token: it lasts as long as the token does, and a second request with the same
+    token finds it. The CSRF token writes carry is the session's own. Returns the CSRF token."""
+    conn.execute(
+        "insert into access_session (token_hash, account_id, csrf, expires_at, acting_roles) "
+        "values (%s, %s, %s, to_timestamp(%s), %s) on conflict (token_hash) do nothing",
+        (digest(assertion), account_id, secrets.token_urlsafe(32), int(claims["exp"]), Jsonb(acting or {})))
+    return conn.execute("select csrf from access_session where token_hash = %s", (digest(assertion),)).fetchone()["csrf"]
+
+
+def sign_in(conn, claims: dict, assertion: str) -> Principal:
+    """The account for verified Access claims, with a session for this token. A person is matched by the email
+    Cloudflare verified; a new one waits for an owner's approval. A service token is the demo account when it is the
+    one FUZER_CF_DEMO_CLIENT_ID names, and refused otherwise."""
+    email = str(claims.get("email") or "").strip().lower()
+    if not email:
+        if demo_enabled() and hmac.compare_digest(str(claims.get("common_name") or "").encode(),
+                                                  os.environ["FUZER_CF_DEMO_CLIENT_ID"].encode()):
+            return _demo_session(conn, claims, assertion)
+        raise AccessError("This Cloudflare Access identity has no email, and is not the demo service token")
     row = conn.execute(
         "insert into access_account (id, tenant_id, object_id, display_name) values (%s, %s, %s, %s) "
-        "on conflict (tenant_id, object_id) do update set display_name = excluded.display_name returning id",
-        (uuid.uuid4().hex, tenant, subject, str(claims.get("name") or "Microsoft account")[:200])).fetchone()
+        "on conflict (tenant_id, object_id) do update set display_name = access_account.display_name returning id",
+        (uuid.uuid4().hex, CLOUDFLARE, email, email[:200])).fetchone()
     account_id = row["id"]
     conn.execute("insert into work_person (name, roles) values (%s, '{}') on conflict do nothing",
                  (ACTOR_PREFIX + account_id,))
-    token, csrf = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
-    hours = settings.get(conn, "access.session_hours")
-    conn.execute("delete from access_session where expires_at <= now()")
-    conn.execute(
-        "insert into access_session (token_hash, account_id, csrf, expires_at) "
-        "values (%s, %s, %s, now() + %s * interval '1 hour')", (digest(token), account_id, csrf, hours))
+    csrf = _start(conn, account_id, assertion, claims)
     event(conn, ACTOR_PREFIX + account_id, "signed_in")
     conn.commit()
-    return principal(conn, account_id, csrf), token
+    return principal(conn, account_id, csrf)
+
+
+def authenticate(conn, assertion: str) -> Principal | None:
+    """Who an Access token is: its session when this token was seen before, else the account its verified claims name,
+    with a new session. None for an account that is not this token's (a demo token after FUZER_CF_DEMO_CLIENT_ID is
+    removed). Raises AccessError for a token Cloudflare did not sign."""
+    known = conn.execute("select 1 from access_session where token_hash = %s and expires_at > now()",
+                         (digest(assertion),)).fetchone()
+    if known is None:
+        sign_in(conn, verify(assertion), assertion)
+    return session(conn, assertion)
 
 
 def demo_enabled() -> bool:
-    """The demo sign-in is on only while the deployment holds a long FUZER_DEMO_TOKEN."""
-    return len(os.environ.get("FUZER_DEMO_TOKEN", "")) >= 32
+    """The demo account signs in only while the deployment names its Cloudflare Access service token."""
+    return bool(os.environ.get("FUZER_CF_DEMO_CLIENT_ID", "").strip())
 
 
 def demo_projects(conn) -> list[str]:
@@ -291,27 +340,7 @@ def _grant_demo(conn, roles) -> list[str]:
     return granted
 
 
-def demo_sign_in(conn, token: str) -> tuple[Principal, str]:
-    """Sign in as the demo account with the deployment's FUZER_DEMO_TOKEN."""
-    expected = os.environ.get("FUZER_DEMO_TOKEN", "")
-    if not demo_enabled() or not hmac.compare_digest(token.encode(), expected.encode()):
-        raise AccessError("Demo sign-in is not available")
-    return _demo_session(conn, "demo_token")
-
-
-def demo_password_sign_in(conn, username: str, password: str) -> tuple[Principal, str]:
-    """Sign in as the demo account with its username and password (DEMO_USERNAME, FUZER_DEMO_PASSWORD or "demo")."""
-    expected = os.environ.get("FUZER_DEMO_PASSWORD") or "demo"
-    right_name = hmac.compare_digest(username.strip().lower().encode(), DEMO_USERNAME.encode())
-    right_password = hmac.compare_digest(password.encode(), expected.encode())
-    if not demo_enabled():
-        raise AccessError("Demo sign-in is not available")
-    if not (right_name and right_password):
-        raise AccessError("Wrong username or password")
-    return _demo_session(conn, "demo_password")
-
-
-def _demo_session(conn, method: str) -> tuple[Principal, str]:
+def _demo_session(conn, claims: dict, assertion: str) -> Principal:
     """Start a demo account session. The account is created enabled with the operator and AI user roles in the demo
     projects (demo_projects), so a demonstration can ask IQ; an owner can disable it or change its roles on Users,
     and a disabled demo account stays signed out. It never owns or changes configuration, and reads all of it (see
@@ -333,15 +362,13 @@ def _demo_session(conn, method: str) -> tuple[Principal, str]:
     if not conn.execute("select enabled from access_account where id = %s", (DEMO_ID,)).fetchone()["enabled"]:
         conn.commit()
         raise AccessError("The demo account is disabled. An owner can enable it on Users.")
-    session_token, csrf = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
-    hours = min(settings.get(conn, "access.session_hours"), DEMO_SESSION_HOURS)
-    conn.execute("delete from access_session where expires_at <= now()")
-    conn.execute(
-        "insert into access_session (token_hash, account_id, csrf, expires_at) "
-        "values (%s, %s, %s, now() + %s * interval '1 hour')", (digest(session_token), DEMO_ID, csrf, hours))
-    event(conn, ACTOR_PREFIX + DEMO_ID, "signed_in", method=method)
+    # the roles the last demo session acted as carry on: a service token's Access token is renewed under a tour
+    last = conn.execute("select acting_roles from access_session where account_id = %s order by expires_at desc "
+                        "limit 1", (DEMO_ID,)).fetchone()
+    csrf = _start(conn, DEMO_ID, assertion, claims, dict(last["acting_roles"] or {}) if last else None)
+    event(conn, ACTOR_PREFIX + DEMO_ID, "signed_in", method="service_token")
     conn.commit()
-    return principal(conn, DEMO_ID, csrf), session_token
+    return principal(conn, DEMO_ID, csrf)
 
 
 # The signed-in session's picked demo roles while a request runs (security sets it); None outside a request.
@@ -352,30 +379,9 @@ def session(conn, token: str) -> Principal | None:
     row = conn.execute("select account_id, csrf, acting_roles from access_session "
                        "where token_hash = %s and expires_at > now()", (digest(token),)).fetchone()
     if row and row["account_id"] == DEMO_ID and not demo_enabled():
-        return None  # removing FUZER_DEMO_TOKEN signs the demo account out everywhere, not just at next sign-in
+        return None  # removing FUZER_CF_DEMO_CLIENT_ID signs the demo account out everywhere, not just at next sign-in
     person = principal(conn, row["account_id"], row["csrf"]) if row else None
     return replace(person, acting=dict(row["acting_roles"] or {})) if person and person.inspect else person
-
-
-def session_ends(conn, token: str):
-    """When a live session ends (its absolute lifetime, access.session_hours), or None."""
-    row = conn.execute("select expires_at from access_session where token_hash = %s and expires_at > now()",
-                       (digest(token),)).fetchone()
-    return row["expires_at"] if row else None
-
-
-def acting_of(conn, token: str) -> dict:
-    """The roles a demo session acted as, per project, whether or not it has ended (an ended one is kept until the
-    next sign-in deletes it)."""
-    row = conn.execute("select acting_roles from access_session where token_hash = %s and account_id = %s",
-                       (digest(token), DEMO_ID)).fetchone()
-    return dict(row["acting_roles"] or {}) if row else {}
-
-
-def keep_acting(conn, token: str, acting: dict) -> None:
-    """A new demo session acts as the roles the one it replaces in this browser did."""
-    conn.execute("update access_session set acting_roles = %s where token_hash = %s and account_id = %s",
-                 (Jsonb(acting), digest(token), DEMO_ID))
 
 
 def set_acting(conn, token: str, project: str | None, roles: list[str]) -> dict:
@@ -393,17 +399,39 @@ def set_acting(conn, token: str, project: str | None, roles: list[str]) -> dict:
     return acting
 
 
+def has_owner(conn) -> bool:
+    """Whether an owner can sign in: an enabled owner with a Cloudflare identity. An owner from the earlier Microsoft
+    sign-in can't, so until one is carried over (bootstrap) the deployment needs an owner."""
+    return bool(conn.execute("select 1 from access_account where owner and enabled and tenant_id = %s",
+                             (CLOUDFLARE,)).fetchone())
+
+
 def bootstrap(conn, person: Principal, token: str):
+    """Make this person the owner with the deployment's setup code, while no owner can sign in. When exactly one owner
+    is left from the earlier Microsoft sign-in, this person takes over that account instead of becoming a new one, so
+    its roles, grants, workflow assignments and history (all under `user:<its id>`) stay theirs."""
     expected = os.environ.get("FUZER_OWNER_BOOTSTRAP_TOKEN", "")
     if len(expected) < 32 or not hmac.compare_digest(token.encode(), expected.encode()):
         raise AccessError("Invalid owner setup code")
     if person.id == DEMO_ID:
         raise AccessError("The demo account cannot become an owner")
     conn.execute("select pg_advisory_xact_lock(hashtext('access:owners'))")
-    if conn.execute("select 1 from access_account where owner").fetchone():
+    if has_owner(conn):
         raise AccessError("An owner already exists; ask that owner to grant access")
-    conn.execute("update access_account set owner = true, enabled = true where id = %s", (person.id,))
-    event(conn, person.actor, "owner_bootstrapped")
+    former = conn.execute("select id from access_account where owner and tenant_id not in (%s, %s) and id <> %s",
+                          (CLOUDFLARE, DEMO_TENANT, person.id)).fetchall()
+    if len(former) == 1:
+        old = former[0]["id"]
+        mine = conn.execute("select tenant_id, object_id from access_account where id = %s", (person.id,)).fetchone()
+        conn.execute("update access_session set account_id = %s where account_id = %s", (old, person.id))
+        conn.execute("delete from work_person where name = %s", (ACTOR_PREFIX + person.id,))
+        conn.execute("delete from access_account where id = %s", (person.id,))
+        conn.execute("update access_account set tenant_id = %s, object_id = %s, enabled = true where id = %s",
+                     (mine["tenant_id"], mine["object_id"], old))
+        event(conn, ACTOR_PREFIX + old, "owner_bootstrapped", carried_over_from=ACTOR_PREFIX + person.id)
+    else:
+        conn.execute("update access_account set owner = true, enabled = true where id = %s", (person.id,))
+        event(conn, person.actor, "owner_bootstrapped")
     conn.commit()
 
 

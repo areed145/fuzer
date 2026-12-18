@@ -200,7 +200,7 @@ export const settingsApi = {
       { by, default: def, by_criticality: byCriticality }),
   settings: (project?: string) =>
     request<{ project: string | null; projects: string[]; settings: SettingRow[];
-      deployment?: { mode: string; configured: boolean; bootstrap_present: boolean } }>("GET", "/settings", { project }),
+      deployment?: { mode: string; configured: boolean; team?: string; bootstrap_present: boolean } }>("GET", "/settings", { project }),
   setSetting: (key: string, value: unknown, scope: SettingScope, project: string | null, by: string, reason: string) =>
     request<unknown>("PUT", `/settings/${encodeURIComponent(key)}`, undefined, { value, scope, project, by, reason }),
   resetSetting: (key: string, scope: SettingScope, project: string | null, by: string, reason: string) =>

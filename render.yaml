@@ -14,16 +14,16 @@ services:
       - key: PYTHONUNBUFFERED
         value: "1"
       - key: FUZER_AUTH_MODE
-        value: microsoft
+        value: cloudflare
       - key: FUZER_PUBLIC_URL
         sync: false
-      - key: FUZER_MICROSOFT_CLIENT_ID
+      - key: FUZER_CF_ACCESS_TEAM  # the Zero Trust team domain, like acme.cloudflareaccess.com
         sync: false
-      - key: FUZER_MICROSOFT_CLIENT_SECRET
+      - key: FUZER_CF_ACCESS_AUD  # the Access application's audience tag
         sync: false
       - key: FUZER_OWNER_BOOTSTRAP_TOKEN
         generateValue: true
-      - key: FUZER_DEMO_TOKEN  # optional demo account for demos and automated checks; unset = off
+      - key: FUZER_CF_DEMO_CLIENT_ID  # optional: the Client ID of the demo account's Access service token; unset = off
         sync: false
       - key: DAGSTER_HOME  # only the dagster.yaml each start writes; Dagster's storage is in fuzer-db
         value: /var/lib/fuzer/dagster

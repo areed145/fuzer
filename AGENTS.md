@@ -66,12 +66,13 @@ outcomes and failed-run propagation; do not add transport-specific load rules or
   Synthetic and historical data must be labeled; a missing prerequisite is not a successful demo.
 - Read-only/keyless journeys must not generate data, rebuild, mutate workflow state or call models.
   Enforce read-only behavior at the server boundary, not just by hiding buttons.
-- Every data/execution HTTP router must use `AuthenticatedRoute`; only the shell, health and explicit
-  sign-in routes are public. Extend its policy and `test_access_api.py` for new execution surfaces,
+- Every data/execution HTTP router must use `AuthenticatedRoute`; only the shell and health are public.
+  Sign-in is Cloudflare Access: identity comes only from its verified `Cf-Access-Jwt-Assertion` token, never
+  from a header, cookie or email the browser could make up. Fuzer has no password or sign-in page of its own. Extend its policy and `test_access_api.py` for new execution surfaces,
   paid GET previews or permission types. Never trust a client-supplied audit actor.
-- Keep Microsoft accounts/application permissions separate from workflow routing roles. New accounts
-  await owner approval; owners span all human roles, not agent identities. Do not introduce first-visitor
-  ownership, email-based ownership, client-only authorization, or an unauthenticated MCP bypass.
+- Keep accounts/application permissions separate from workflow routing roles. An account is matched by the email
+  Access verified, but new accounts await owner approval; owners span all human roles, not agent identities. Do not
+  introduce first-visitor ownership, ownership granted for an email or domain, client-only authorization, or an unauthenticated MCP bypass.
   Bind workflow assignments to stable account actors, not display-name matches. Preserve legacy
   roster identities without auto-linking them. Distinguish saved roster assignments from effective
   roles: disabled accounts have none, owners dynamically span all human roles. Reuse the shared

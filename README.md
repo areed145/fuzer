@@ -84,9 +84,9 @@ uv sync
 FUZER_AUTH_MODE=local uv run fuzer up    # trusted loopback development: http://127.0.0.1:8000
 ```
 
-For a shared deployment, use the default Microsoft sign-in mode and follow
-[application registration and owner setup](docs/deployment.md#microsoft-sign-in-and-first-owner).
-Personal Microsoft and work/school accounts are supported. Owners approve accounts and manage
+For a shared deployment, put the site behind Cloudflare Access (the default sign-in mode) and follow
+[Cloudflare Access sign-in and owner setup](docs/deployment.md#sign-in-through-cloudflare-access-and-the-first-owner).
+Fuzer has no sign-in of its own: it trusts the token Access signs. Owners approve accounts and manage
 extensible application roles; workflow routing roles stay separate. Do not expose local attribution
 mode through a public proxy. Approved visitors can follow **Demo -> Trace an issue -> Start guided investigation**
 without an AI key.

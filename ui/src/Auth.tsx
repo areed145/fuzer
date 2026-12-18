@@ -4,14 +4,10 @@ import type { AuthSession } from "./authState";
 import { getCsrf, getProject, setCsrf } from "./authState";
 import { setTrustedPerson } from "./identityStore";
 import { Logo } from "./brand";
-import { useRoute, errorMessage, useAction } from "./lib";
-import { ActionStatus, Badge, Button, ButtonLink, Card, ErrorText, Field, Input, PageHeader, Line, Notice, Heading } from "./ui";
+import { errorMessage } from "./lib";
+import { ActionStatus, Badge, Button, Card, Field, Input, PageHeader, Line, Notice, Heading } from "./ui";
 import { forgetKept, outboxSession, unreachable } from "./fieldOffline";
-import { when } from "./format";
 import "./styles/auth.css";
-
-/** How long before a session's end the page warns (tour I, I11: it ended mid-job with no warning). */
-const WARN_MS = 10 * 60_000;
 
 /** The last admitted session, kept on the phone (P5.14d) so the installed app still opens with no signal, to the jobs
  * and outbox kept there (P5.3c). It grants nothing: the server checks every request when the signal returns, the CSRF
@@ -39,7 +35,7 @@ function warm(): Kept | null {
   // Picked another project since (the field switcher reloads the page): its access is the server's to say.
   const picked = getProject();
   if (!admits || picked && picked !== (k.project ?? "")) return null;
-  if (k.mode === "microsoft") setTrustedPerson(k.user?.actor ?? "");
+  if (k.mode === "cloudflare") setTrustedPerson(k.user?.actor ?? "");
   outboxSession(k.user?.actor ?? "", false);  // held until the check says the session is live
   return k;
 }
@@ -68,7 +64,6 @@ export function useConfigures() {
 }
 
 export function AuthGate({ children }: { children: ReactNode }) {
-  const { query } = useRoute();
   const [session, setSession] = useState<AuthSession | null>(warm);
   const [error, setError] = useState("");
   const [ended, setEnded] = useState(false);
@@ -88,7 +83,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
     setSession(null);
     setCsrf("");
     setEnded(true);
-    setError("Your session has ended. Reload sign-in to continue. Your saved work is kept.");
+    setError("Your sign-in has ended. Sign in again to continue. Your saved work is kept.");
   };
   const admittedOnce = useRef(false);
   // The first check usually answers in a moment: showing the sign-in card for it, then swapping in the app, moved the
@@ -100,9 +95,9 @@ export function AuthGate({ children }: { children: ReactNode }) {
     api.authSession().then((value) => {
       if (!active) return;
       // signed in a moment ago and now not: the session ended (its time ran out), not a first visit
-      if (admittedOnce.current && value.mode === "microsoft" && !value.user) { expired(); return; }
+      if (admittedOnce.current && value.mode === "cloudflare" && !value.user) { expired(); return; }
       setCsrf(value.user?.csrf ?? "");
-      if (value.mode === "microsoft") setTrustedPerson(value.user?.actor ?? "");
+      if (value.mode === "cloudflare") setTrustedPerson(value.user?.actor ?? "");
       setSession(value); setError(""); setEnded(false); setOffline("");
       const admits = value.mode === "local" || !!value.user?.enabled && (value.user.owner || value.user.permissions.includes("read"));
       admittedOnce.current = admits;
@@ -132,26 +127,12 @@ export function AuthGate({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  // A session has a set lifetime (access.session_hours): warn before it ends, and at its end ask the server, which
-  // says it ended. Not on the phone's kept session with no signal: the field keeps working from what it kept.
-  const ends = offline ? null : session?.user?.session_ends ?? null;
-  const [ending, setEnding] = useState(false);
-  useEffect(() => {
-    setEnding(false);
-    if (!ends) return;
-    const left = Date.parse(ends) - Date.now();
-    const warn = window.setTimeout(() => setEnding(true), Math.max(0, left - WARN_MS));
-    const end = window.setTimeout(reload, Math.max(0, left) + 1_000);
-    return () => { window.clearTimeout(warn); window.clearTimeout(end); };
-  }, [ends]);
-
   const pending = session?.user;
-  const signInResult = query.get("signin");
   const admitted = session?.mode === "local" || !!session?.user?.enabled && (session.user.owner || session.user.permissions.includes("read"));
   // One heading per state, so the page says what happened before it says what to do.
   const state = admitted ? "admitted" : ended ? "ended" : error ? "check-failed" : !session ? "checking"
     : !session.configured ? "unconfigured" : pending ? session.needs_owner ? "first-owner" : pending.enabled ? "no-read" : "pending"
-    : signInResult ? "sign-in-failed" : "sign-in";
+    : "sign-in";
   const shown = useRef<string | null>(null);
   useEffect(() => {  // a changed state moves focus to its heading; finishing the first check keeps the browser's focus
     if (shown.current !== null && shown.current !== "checking" && shown.current !== state && state !== "admitted") {
@@ -164,31 +145,28 @@ export function AuthGate({ children }: { children: ReactNode }) {
     return <AuthContext.Provider value={session}>
       {error && <Notice role="alert">Access could not be refreshed: {error}{" "}
         <Button onClick={reload}>Reload access</Button></Notice>}
-      {ending && ends && <Notice role="alert">Your session ends {when(ends)}. Finish what you are doing, then sign in
-        again; your saved work is kept.</Notice>}
       {offline && <div role="status" className="notice offline-notice">No signal. Showing what this phone kept; reports wait
         in the outbox and send when the signal returns.{" "}<Button onClick={reload} disabled={checking}>{checking ? "Checking..." : "Try again"}</Button></div>}
       {children}
     </AuthContext.Provider>;
   }
   const heading = {
-    ended: "Your session has ended", "check-failed": "Sign-in could not be checked", checking: "Checking your session",
+    ended: "Your sign-in has ended", "check-failed": "Sign-in could not be checked", checking: "Checking your session",
     unconfigured: "Sign-in is not available yet", "first-owner": "Set up the first owner",
     "no-read": "Your account needs application access", pending: "Your account is ready for approval",
-    "sign-in-failed": signInResult === "unavailable" ? "Microsoft sign-in is unreachable" : "Sign-in did not complete",
     "sign-in": "Sign in", admitted: "",
   }[state];
   if (state === "checking" && !slowCheck) return null;
   const check = (label: string) => <Button onClick={reload} disabled={checking}>{checking ? "Checking..." : label}</Button>;
-  const microsoft = <ButtonLink variant={session?.demo_sign_in ? "secondary" : "primary"} className="auth-wide"
-    href={location.hash.startsWith("#/") && !signInResult ? `/auth/login?return_to=${encodeURIComponent(location.hash)}` : "/auth/login"}>
-    <MicrosoftMark />Continue with Microsoft</ButtonLink>;
+  // Cloudflare Access signs people in on the way to the page: loading it again goes through Access's login, and the
+  // page comes back where it was.
+  const signIn = (label: string) => <Button variant="primary" className="auth-wide" onClick={() => location.reload()}>{label}</Button>;
   return (
     <main className="auth-page" id="main-content">
       <Logo />
       <Card>
         <PageHeader record>{heading}</PageHeader>
-        {ended ? <div role="alert"><p>{error}</p>{check("Reload sign-in")}</div>
+        {ended ? <div role="alert"><p>{error}</p>{signIn("Sign in again")}</div>
           : error ? <div role="alert">
             <p>The sign-in service did not answer: {error}. Nothing was changed. Try again; if this continues,
               the deployment owner should check that the service is running.</p>
@@ -196,7 +174,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
           </div>
           : !session ? <p role="status">Checking your session...</p>
           : !session.configured ? <div role="alert">
-            <p>Microsoft sign-in has not been configured by the deployment owner. No API key or command-line setup is needed by visitors.</p>
+            <p>Cloudflare Access sign-in has not been configured by the deployment owner.</p>
             {check("Check again")}
           </div>
           : pending ? <>
@@ -208,7 +186,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
               : "Ask an owner to enable your account and assign application access. A not-enabled account may be awaiting approval or deliberately disabled."}
               {" "}An owner grants access after you sign in.</p>
             <ol aria-label="Access next steps">
-              <li>Microsoft sign-in is complete for this account.</li>
+              <li>Cloudflare Access signed you in as this account.</li>
               <li>{state === "first-owner" ? "The deployment owner enters the setup code below. Anyone else waits for them to finish."
                 : pending.enabled ? "An owner must assign an application role with read permission."
                 : "An owner must review account approval and application roles in Settings → Users."}</li>
@@ -223,7 +201,8 @@ export function AuthGate({ children }: { children: ReactNode }) {
             }}>
               <Heading>Deployment owner setup</Heading>
               <p>Only the deployment owner should use the setup code configured in the hosting provider's secret settings.
-                This binds owner access to this Microsoft account; it is not first-visitor registration.</p>
+                This binds owner access to this account; it is not first-visitor registration. An owner from the
+                earlier Microsoft sign-in carries over to this account with their roles and assignments.</p>
               <Field label="Owner setup code"><Input type="password" autoComplete="off" value={setupCode}
                 onChange={(event) => setSetupCode(event.target.value)} required minLength={32} maxLength={512} /></Field>
               <Button type="submit" disabled={busy || setupCode.length < 32}>{busy ? "Confirming..." : "Set up owner access"}</Button>
@@ -233,15 +212,8 @@ export function AuthGate({ children }: { children: ReactNode }) {
               <SignOut />
             </Line>
           </> : <>
-            {signInResult && <p role="alert">{signInResult === "unavailable"
-              ? "Microsoft sign-in is temporarily unreachable. Try again shortly."
-              : `Sign-in ${signInResult === "expired" ? "expired" : "could not be completed"}. Try again; you can choose a different Microsoft account.`}
-              {" "}If this continues, contact the deployment owner to check the application registration.</p>}
-            {session.demo_sign_in && <>
-              <PasswordSignIn onSignedIn={reload} />
-              <div className="auth-or" aria-hidden="true">or</div>
-            </>}
-            {microsoft}
+            <p>Fuzer signs you in through Cloudflare Access. This page was opened without it.</p>
+            {signIn("Sign in")}
           </>}
         <ActionStatus busy={busy ? "Setting up owner access..." : null} error={actionError} />
       </Card>
@@ -250,40 +222,13 @@ export function AuthGate({ children }: { children: ReactNode }) {
   );
 }
 
-/** The demo account's username and password, the sign-in for showing the deployment and checking it. */
-function PasswordSignIn({ onSignedIn }: { onSignedIn: () => void }) {
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
-  const { busy, error, run } = useAction();
-  return <form className="auth-form" onSubmit={(event) => {
-    event.preventDefault();
-    void run("sign-in", () => api.passwordSignIn(username, password), onSignedIn);
-  }}>
-    <Field label="Username" width="full"><Input name="username" autoComplete="username" autoCapitalize="none"
-      spellCheck={false} value={username} onChange={(event) => setUsername(event.target.value)} required maxLength={128} /></Field>
-    <Field label="Password" width="full"><Input name="password" type="password" autoComplete="current-password"
-      value={password} onChange={(event) => setPassword(event.target.value)} required maxLength={512} /></Field>
-    <ErrorText>{error}</ErrorText>
-    <Button type="submit" variant="primary" className="auth-wide" disabled={!!busy || !username || !password}>
-      {busy ? "Signing in..." : "Sign in"}</Button>
-  </form>;
-}
-
-/** Microsoft's four-square mark, in its own colours as its sign-in buttons show it. */
-function MicrosoftMark() {
-  return <svg className="auth-ms" viewBox="0 0 21 21" aria-hidden="true">
-    <path className="r" d="M0 0h10v10H0z" /><path className="g" d="M11 0h10v10H11z" />
-    <path className="b" d="M0 11h10v10H0z" /><path className="y" d="M11 11h10v10H11z" />
-  </svg>;
-}
-
 export function SignOut() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   return <>
     <Button size="sm" disabled={busy} onClick={async () => {
       setBusy(true); setError("");
-      try { await api.signOut(); keep(null); await forgetKept(); location.reload(); }
+      try { const out = await api.signOut(); keep(null); await forgetKept(); location.assign(out.logout); }
       catch (failure) { setError(errorMessage(failure)); setBusy(false); }
     }}>{busy ? "Signing out..." : "Sign out"}</Button>
     {error && <span role="alert">{error}</span>}

@@ -93,14 +93,6 @@ Restricted documents (R.5, #29): a document class (its doc_type) an owner restri
 | `project` | text |  |
 | `grp` | text |  |
 
-### `access_login`
-
-| Column | Type | Note |
-|---|---|---|
-| `token_hash` | text |  |
-| `flow` | jsonb |  |
-| `expires_at` | timestamptz |  |
-
 ### `access_event`
 
 | Column | Type | Note |

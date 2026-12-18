@@ -1,19 +1,16 @@
-"""Microsoft authorization-code sign-in and owner-managed application access."""
+"""Who Cloudflare Access signed in, and owner-managed application access."""
 
 import logging
-import secrets
 from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request
-from fastapi.responses import JSONResponse, RedirectResponse, Response
-from psycopg.types.json import Jsonb
+from fastapi.responses import Response
 from pydantic import BaseModel, Field
-from requests.exceptions import RequestException
 
-from ..core import access, clock, db, projects, settings
-from .security import cookie_name, csrf_check, identify
+from ..core import access, clock, db, projects
+from .security import assertion, csrf_check, identify
 
 router = APIRouter(prefix="/auth")
 log = logging.getLogger(__name__)
@@ -34,11 +31,6 @@ def _owner_or_inspector(request):
     return _owner(request)
 
 
-def _cookie(response, kind, value, max_age):
-    response.set_cookie(cookie_name(kind), value, max_age=max_age, httponly=True,
-                        secure=access.public_url().startswith("https://"), samesite="lax", path="/")
-
-
 @router.get("/me")
 def me(request: Request):
     if access.mode() == "local":
@@ -47,144 +39,27 @@ def me(request: Request):
             return {"mode": "local", "configured": True, "user": None,
                     "project": projects.current(conn), "projects": projects.stored(conn)}
     if not access.configured():
-        return {"mode": "microsoft", "configured": False, "user": None}
+        return {"mode": "cloudflare", "configured": False, "user": None}
+    token = assertion(request)
     with db.connect() as conn:
-        token = request.cookies.get(cookie_name("session"), "")
-        person = access.session(conn, token)
-        # when the session ends: the page warns before, and says so the moment it does, not at the next action that
-        # fails (tour I, I11)
-        ends = access.session_ends(conn, token) if person else None
-        has_owner = bool(conn.execute("select 1 from access_account where owner").fetchone())
+        try:
+            person = access.authenticate(conn, token) if token else None
+        except access.Unreachable as e:
+            raise HTTPException(503, str(e)) from e
+        except access.AccessError:
+            person = None
         visible = access.projects_for(conn, person) if person else []
         here = projects.current(conn)
-    return {"mode": "microsoft", "configured": True, "project": here,
+        needs_owner = not access.has_owner(conn)
+    return {"mode": "cloudflare", "configured": True, "project": here,
             "user": None if person is None else {
                 **asdict(person), "actor": person.actor, "permissions": sorted(person.permissions),
-                "projects": visible, "acting_here": person.acting.get(db.scope().project or "", []),
-                "session_ends": ends},
-            "needs_owner": not has_owner, "demo_sign_in": access.demo_enabled()}
+                "projects": visible, "acting_here": person.acting.get(db.scope().project or "", [])},
+            "needs_owner": needs_owner, "logout": LOGOUT}
 
 
-@router.get("/login")
-def login(request: Request):
-    if access.mode() != "microsoft":
-        raise HTTPException(400, "Microsoft sign-in is not enabled")
-    try:
-        with db.connect() as conn:
-            conn.execute("delete from access_login where expires_at <= now()")
-            previous = conn.execute("select flow from access_login where token_hash = %s",
-                                    (access.digest(request.cookies.get(cookie_name("login"), "")),)).fetchone()
-            if previous:
-                conn.commit()
-                return RedirectResponse(previous["flow"]["auth_uri"], status_code=303)
-            if conn.execute("select count(*) as n from access_login").fetchone()["n"] >= 200:
-                raise HTTPException(429, "Sign-in is busy. Try again in a few minutes.", headers={"Retry-After": "60"})
-            flow = access.microsoft_client().initiate_auth_code_flow(
-                scopes=[], redirect_uri=access.public_url() + "/auth/callback",
-                response_mode="query", prompt="select_account")
-            return_to = request.query_params.get("return_to", "")
-            if return_to.startswith("#/") and len(return_to) <= 2048:
-                flow["_return_to"] = return_to
-            nonce = secrets.token_urlsafe(32)
-            conn.execute("insert into access_login (token_hash, flow, expires_at) "
-                         "values (%s, %s, now() + interval '10 minutes')", (access.digest(nonce), Jsonb(flow)))
-            conn.commit()
-        response = RedirectResponse(flow["auth_uri"], status_code=303)
-        _cookie(response, "login", nonce, 600)
-        return response
-    except access.AccessError as e:
-        raise HTTPException(503, str(e)) from e
-    except RequestException:
-        log.warning("Microsoft sign-in service unavailable during authorization")
-        return RedirectResponse("/#/?signin=unavailable", status_code=303)
-
-
-@router.get("/callback")
-def callback(request: Request):
-    if access.mode() != "microsoft":
-        raise HTTPException(400, "Microsoft sign-in is not enabled")
-    with db.connect() as conn:
-        row = conn.execute("delete from access_login where token_hash = %s and expires_at > now() returning flow",
-                           (access.digest(request.cookies.get(cookie_name("login"), "")),)).fetchone()
-        conn.commit()  # A browser-bound authorization response can be redeemed exactly once.
-        if row is None:
-            return RedirectResponse("/#/?signin=expired", status_code=303)
-        try:
-            result = access.microsoft_client().acquire_token_by_auth_code_flow(row["flow"], dict(request.query_params))
-            if "error" in result or "id_token_claims" not in result:
-                log.warning("Microsoft sign-in refused: %s", result.get("error", "missing_identity"))
-                return RedirectResponse("/#/?signin=failed", status_code=303)
-            _, token = access.sign_in(conn, result["id_token_claims"])
-        except ValueError:
-            log.warning("Microsoft sign-in response validation failed")
-            return RedirectResponse("/#/?signin=failed", status_code=303)
-        except RequestException:
-            log.warning("Microsoft sign-in service unavailable during code exchange")
-            return RedirectResponse("/#/?signin=unavailable", status_code=303)
-        old = request.cookies.get(cookie_name("session"))
-        if old:
-            conn.execute("delete from access_session where token_hash = %s", (access.digest(old),))
-            conn.commit()
-        hours = settings.get(conn, "access.session_hours")
-    response = RedirectResponse("/" + row["flow"].get("_return_to", ""), status_code=303)
-    _cookie(response, "session", token, hours * 3600)
-    response.delete_cookie(cookie_name("login"), path="/", secure=access.public_url().startswith("https://"),
-                           httponly=True, samesite="lax")
-    return response
-
-
-class DemoSignIn(BaseModel):
-    token: str = Field(max_length=512)
-
-
-def _demo_response(request: Request, sign_in):
-    try:
-        with db.connect() as conn:
-            old = request.cookies.get(cookie_name("session"))
-            # the roles this browser's demo session acted as, kept through signing in again after it ended (tour I,
-            # I11: the session ran out mid-job and the next sign-in was back on Every role)
-            acting = access.acting_of(conn, old) if old else {}
-            person, token = sign_in(conn)
-            if old:
-                conn.execute("delete from access_session where token_hash = %s", (access.digest(old),))
-                conn.commit()
-            if acting:
-                access.keep_acting(conn, token, acting)
-                conn.commit()
-            hours = min(settings.get(conn, "access.session_hours"), access.DEMO_SESSION_HOURS)
-    except access.AccessError as e:
-        log.warning("Demo sign-in refused")
-        raise HTTPException(403, str(e)) from e
-    response = JSONResponse({"ok": True, "actor": person.actor, "display_name": person.display_name,
-                             "csrf": person.csrf, "project": person.project})
-    _cookie(response, "session", token, hours * 3600)
-    return response
-
-
-def _demo_available():
-    if access.mode() != "microsoft" or not access.configured() or not access.demo_enabled():
-        raise HTTPException(404, "Not Found")
-
-
-@router.post("/demo")
-def demo(body: DemoSignIn, request: Request):
-    """Sign in as the demo account with the deployment's FUZER_DEMO_TOKEN (off unless that is set). For
-    demonstrations and automated checks of a live deployment; Microsoft stays the sign-in for people."""
-    _demo_available()
-    return _demo_response(request, lambda conn: access.demo_sign_in(conn, body.token))
-
-
-class PasswordSignIn(BaseModel):
-    username: str = Field(max_length=128)
-    password: str = Field(max_length=512)
-
-
-@router.post("/password")
-def password(body: PasswordSignIn, request: Request):
-    """Sign in as the demo account with its username and password, from the sign-in page. On only while the demo
-    account is (FUZER_DEMO_TOKEN set); there are no other password accounts."""
-    _demo_available()
-    return _demo_response(request, lambda conn: access.demo_password_sign_in(conn, body.username, body.password))
+# Cloudflare Access ends its own session here, on the application's domain; Fuzer keeps none past it.
+LOGOUT = "/cdn-cgi/access/logout"
 
 
 @router.post("/logout")
@@ -193,15 +68,10 @@ def logout(request: Request):
     if person:
         csrf_check(request, person)
         with db.connect() as conn:
-            conn.execute("delete from access_session where token_hash = %s",
-                         (access.digest(request.cookies.get(cookie_name("session"), "")),))
+            conn.execute("delete from access_session where token_hash = %s", (access.digest(assertion(request)),))
             access.event(conn, person.actor, "signed_out")
             conn.commit()
-    response = JSONResponse({"ok": True})
-    if person:
-        response.delete_cookie(cookie_name("session"), path="/", secure=access.public_url().startswith("https://"),
-                               httponly=True, samesite="lax")
-    return response
+    return {"ok": True, "logout": LOGOUT}
 
 
 class Setup(BaseModel):
@@ -212,7 +82,7 @@ class Setup(BaseModel):
 def bootstrap(body: Setup, request: Request):
     person = identify(request)
     if person is None:
-        raise HTTPException(400, "Owner setup requires Microsoft sign-in")
+        raise HTTPException(400, "Owner setup requires Cloudflare Access sign-in")
     csrf_check(request, person)
     try:
         with db.connect() as conn:
@@ -225,7 +95,7 @@ def bootstrap(body: Setup, request: Request):
 @router.get("/access")
 def administration(request: Request):
     """Accounts and application roles, for an owner. An inspector (the demo account) reads the same page with the
-    Microsoft identifiers left out."""
+    sign-in identities (emails) left out."""
     person = identify(request)
     if person is not None and person.enabled and person.inspect and not person.owner:
         with db.connect() as conn:

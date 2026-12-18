@@ -24,7 +24,7 @@ def ridge(ocant_db):
 
 
 def _person(conn, roles=("reader",)):
-    who, _ = access.sign_in(conn, {"tid": str(uuid.UUID(int=1)), "oid": str(uuid.uuid4()), "name": "Asset manager"})
+    who = access.sign_in(conn, {"email": f"{uuid.uuid4().hex}@example.com", "exp": 4102444800}, uuid.uuid4().hex)
     conn.execute("update access_account set enabled = true where id = %s", (who.id,))
     for r in roles:
         conn.execute("insert into access_membership (account_id, role) values (%s, %s)", (who.id, r))
@@ -47,7 +47,7 @@ def test_a_fleet_view_reads_only_granted_projects_and_names_the_rest(ocant_db, r
 
     # once granted, the second field reads in its own register: nothing loaded there, so every KPI is unknown
     with db.connect() as conn:
-        boss, _ = access.sign_in(conn, {"tid": str(uuid.UUID(int=1)), "oid": str(uuid.uuid4()), "name": "Owner"})
+        boss = access.sign_in(conn, {"email": f"{uuid.uuid4().hex}@example.com", "exp": 4102444800}, uuid.uuid4().hex)
         conn.execute("update access_account set enabled = true, owner = true where id = %s", (boss.id,))
         conn.commit()
         access.set_project_roles(conn, access.principal(conn, boss.id), me.id, ridge, ["reader"])

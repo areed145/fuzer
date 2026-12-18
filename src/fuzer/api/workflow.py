@@ -856,7 +856,7 @@ def work_act_as(p: WorkPerson, request: Request, conn=Depends(get_conn)):
     person = security.current.get()
     if person is None or person.id != access.DEMO_ID:
         raise HTTPException(403, "Only the demo account picks its own roles; an administrator sets yours on Users.")
-    return work.act_as(conn, p.roles, person.actor, token=request.cookies.get(security.cookie_name("session"), ""))
+    return work.act_as(conn, p.roles, person.actor, token=security.assertion(request))
 
 
 @router.delete("/work/people/{name}")

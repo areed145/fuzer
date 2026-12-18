@@ -75,7 +75,7 @@ def test_shared_tables_live_in_the_fuzer_schema(url):
     with db.connect(url=url) as c:
         where = {r["tablename"]: r["schemaname"] for r in c.execute(
             "select schemaname, tablename from pg_tables where schemaname in ('public', 'fuzer')")}
-        for t in ("access_account", "access_role", "access_membership", "access_session", "access_login",
+        for t in ("access_account", "access_role", "access_membership", "access_session",
                   "access_event", "setting", "setting_history", "project"):
             assert where[t] == "fuzer", t
         assert where["entity"] == where["source_record"] == where["schema_version"] == "public"
@@ -93,7 +93,7 @@ def test_a_database_from_before_the_split_moves_shared_tables_in_place(url):
         c.execute("insert into project (name, config, updated_by) values ('ocant', '{}', 'ana')")
         c.execute("insert into setting_history (scope, key, new, by) values ('global', 'demo.enabled', 'false', 'ana')")
         # Put them back where an older release kept them.
-        for t in ("access_account", "access_role", "access_membership", "access_session", "access_login",
+        for t in ("access_account", "access_role", "access_membership", "access_session",
                   "access_event", "setting", "setting_history", "project"):
             c.execute(f"alter table fuzer.{t} set schema public")
         c.execute("drop schema fuzer cascade")  # tables added since the split go too, as in an old database
