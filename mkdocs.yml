@@ -52,14 +52,27 @@ validation:
 
 nav:
   - Home: index.md
-  - Start here:
+  - Getting started:
       - getting-started.md
       - tour.md
+      - walkthrough.md
+  - Concepts:
+      - overview.md
       - work-map.md
       - work-sources.md
-      - walkthrough.md
-      - glossary.md
-  - Guides by role:
+      - work-model.md
+      - work-routing.md
+      - system.md
+      - data-model.md
+      - sources.md
+      - identity.md
+      - lakehouse.md
+      - timeseries.md
+      - analyses.md
+      - agents.md
+      - workflow.md
+      - evals.md
+  - Guides:
       - guides/index.md
       - guides/ioc-operator.md
       - guides/field-operator.md
@@ -67,30 +80,10 @@ nav:
       - guides/planner.md
       - guides/data-steward.md
       - guides/configurer.md
-  - Extend:
       - extend.md
-  - Design:
-      - overview.md
-      - system.md
-      - work-routing.md
-      - work-model.md
-      - architecture.md
-      - adapter-boundaries.md
-      - stack.md
-      - ui-style.md
-      - data-model.md
-      - lakehouse.md
-      - sources.md
-      - identity.md
-      - timeseries.md
-      - analyses.md
-      - agents.md
-      - workflow.md
-      - evals.md
-      - deployment.md
-      - ot-security.md
-      - roadmap.md
   - Reference:
+      - glossary.md
+      - architecture.md
       - work-types.md
       - capabilities.md
       - methods.md
@@ -102,3 +95,12 @@ nav:
       - schema.md
       - eval-results.md
       - assistant-eval.md
+  - Operations:
+      - deployment.md
+      - ot-security.md
+  - Project:
+      - roadmap.md
+      - stack.md
+      - adapter-boundaries.md
+      - ui-style.md
+      - page-ownership.md
