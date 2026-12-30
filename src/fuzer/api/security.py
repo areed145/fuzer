@@ -73,12 +73,12 @@ def identify(request: Request) -> access.Principal | None:
             raise HTTPException(403, "Local attribution mode accepts loopback requests only; configure Microsoft sign-in")
         return None
     if not access.configured():
-        raise HTTPException(503, "Microsoft sign-in is not configured. Contact the deployment owner.")
+        raise HTTPException(503, "Sign-in is not configured. Contact the deployment owner.")
     token = request.cookies.get(cookie_name("session"), "")
     with db.connect() as conn:
         person = access.session(conn, token) if token else None
     if person is None:
-        raise HTTPException(401, "Sign in with Microsoft to continue")
+        raise HTTPException(401, "Sign in to continue")
     return person
 
 

@@ -225,6 +225,25 @@ The deployment owner performs this setup once; visitors need no API key or CLI:
    Microsoft controls password/passkey/Authenticator behavior; Fuzer does not collect
    passwords or require a particular Microsoft MFA policy.
 
+### Passkey sign-in through Cloudflare Access
+
+On fuzer.kk6gpv.net, Fuzer signs in the way the other kk6gpv.net sites do: with a passkey (Face ID, Touch ID, or a
+phone's passkey by QR code) through Cloudflare Access and Pocket ID. Fuzer never sees the passkey; Access does the
+login and hands Fuzer a signed token.
+
+1. In Cloudflare Zero Trust, add `fuzer.kk6gpv.net/auth/passkey` as a destination of an Access application (on
+   kk6gpv.net, the **Site sign-in** app). Only that path is guarded; the rest of Fuzer stays behind its own session.
+2. Set `FUZER_ACCESS_TEAM_DOMAIN` (e.g. `kk6gpv.cloudflareaccess.com`) and `FUZER_ACCESS_AUD` (that application's
+   audience tag, which is not a secret). The sign-in page then shows **Sign in with a passkey**, which opens
+   `/auth/passkey`. Fuzer checks the token's signature against the team's published keys, its audience, issuer and
+   expiry, and starts its own session for the account with the email Access verified.
+3. A new email gets a new account that waits for an owner's approval, like a new Microsoft account. To keep an
+   existing Microsoft account (owner status, roles, history), sign in with Microsoft and then choose **Sign in with a
+   passkey from now on** in the account menu: one browser proves both, so the passkey joins that account. A passkey
+   account nobody has approved yet gives way to it. Nothing is ever linked by email or name alone.
+4. Once the owners have linked their passkeys, the Microsoft variables can be removed; the Microsoft button goes with
+   them.
+
 ### Demo account (optional)
 
 For demonstrations and automated checks of a live deployment (for example a Claude

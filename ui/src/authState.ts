@@ -14,6 +14,8 @@ export interface SignedInUser {
   acting_here?: string[];
   /** When this session ends (its set lifetime): the page warns before. */
   session_ends?: string | null;
+  /** Signs in with a passkey (Cloudflare Access) rather than Microsoft. */
+  passkey?: boolean;
 }
 
 export interface AuthSession {
@@ -21,6 +23,9 @@ export interface AuthSession {
   configured: boolean;
   user: SignedInUser | null;
   needs_owner?: boolean;
+  /** The sign-in page offers a passkey (Cloudflare Access) and/or Microsoft. */
+  passkey_sign_in?: boolean;
+  microsoft_sign_in?: boolean;
   /** The sign-in page offers the demo account's username and password. */
   demo_sign_in?: boolean;
   /** The project this session's requests run for, and (local mode) the projects this instance holds. */

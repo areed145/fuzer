@@ -21,10 +21,10 @@ export function ApplicationReadiness({ list }: { list: SettingsLoad }) {
     </Card>
     <Card title="Deployment and sign-in">
       {deployment ? <>
-        <Badge>{deployment.mode === "local" ? "Trusted local development" : deployment.configured ? "Microsoft configuration present" : "Sign-in configuration incomplete"}</Badge>
+        <Badge>{deployment.mode === "local" ? "Trusted local development" : deployment.configured ? "Sign-in configuration present" : "Sign-in configuration incomplete"}</Badge>
         <p>{deployment.mode === "local" ? "Attribution-only mode is limited to loopback development, not shared hosting."
-          : deployment.configured ? "Required sign-in references are present. A real Microsoft sign-in is the test of them."
-          : "Microsoft configuration is incomplete. Ask the deployment owner to configure sign-in in hosting."}</p>
+          : deployment.configured ? "Required sign-in references are present. A real sign-in is the test of them."
+          : "Sign-in configuration is incomplete. Ask the deployment owner to configure sign-in in hosting."}</p>
         {deployment.bootstrap_present && <p role="status">Attention: the owner bootstrap secret is still present.
           After establishing an owner, remove FUZER_OWNER_BOOTSTRAP_TOKEN from hosting and apply the hosting change.</p>}
       </> : !list.loading && !list.error && <p>Deployment readiness is unavailable. Refresh or ask the deployment owner to check the server version.</p>}

@@ -180,9 +180,15 @@ export function AuthGate({ children }: { children: ReactNode }) {
   }[state];
   if (state === "checking" && !slowCheck) return null;
   const check = (label: string) => <Button onClick={reload} disabled={checking}>{checking ? "Checking..." : label}</Button>;
-  const microsoft = <ButtonLink variant={session?.demo_sign_in ? "secondary" : "primary"} className="auth-wide"
-    href={location.hash.startsWith("#/") && !signInResult ? `/auth/login?return_to=${encodeURIComponent(location.hash)}` : "/auth/login"}>
-    <MicrosoftMark />Continue with Microsoft</ButtonLink>;
+  // A passkey through Cloudflare Access, as the other kk6gpv.net sites sign in; Microsoft while it's still set up.
+  const passkey = !!session?.passkey_sign_in;
+  const microsoftOn = session?.microsoft_sign_in ?? !passkey;
+  const back = (path: string) => location.hash.startsWith("#/") && !signInResult
+    ? `${path}?return_to=${encodeURIComponent(location.hash)}` : path;
+  const passkeyButton = passkey && <ButtonLink variant={session?.demo_sign_in ? "secondary" : "primary"}
+    className="auth-wide" href={back("/auth/passkey")}><PasskeyMark />Sign in with a passkey</ButtonLink>;
+  const microsoft = microsoftOn && <ButtonLink variant={session?.demo_sign_in || passkey ? "secondary" : "primary"}
+    className="auth-wide" href={back("/auth/login")}><MicrosoftMark />Continue with Microsoft</ButtonLink>;
   return (
     <main className="auth-page" id="main-content">
       <Logo />
@@ -196,7 +202,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
           </div>
           : !session ? <p role="status">Checking your session...</p>
           : !session.configured ? <div role="alert">
-            <p>Microsoft sign-in has not been configured by the deployment owner. No API key or command-line setup is needed by visitors.</p>
+            <p>Sign-in has not been configured by the deployment owner. No API key or command-line setup is needed by visitors.</p>
             {check("Check again")}
           </div>
           : pending ? <>
@@ -208,7 +214,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
               : "Ask an owner to enable your account and assign application access. A not-enabled account may be awaiting approval or deliberately disabled."}
               {" "}An owner grants access after you sign in.</p>
             <ol aria-label="Access next steps">
-              <li>Microsoft sign-in is complete for this account.</li>
+              <li>Sign-in is complete for this account.</li>
               <li>{state === "first-owner" ? "The deployment owner enters the setup code below. Anyone else waits for them to finish."
                 : pending.enabled ? "An owner must assign an application role with read permission."
                 : "An owner must review account approval and application roles in Settings → Users."}</li>
@@ -223,24 +229,28 @@ export function AuthGate({ children }: { children: ReactNode }) {
             }}>
               <Heading>Deployment owner setup</Heading>
               <p>Only the deployment owner should use the setup code configured in the hosting provider's secret settings.
-                This binds owner access to this Microsoft account; it is not first-visitor registration.</p>
+                This binds owner access to this account; it is not first-visitor registration.</p>
               <Field label="Owner setup code"><Input type="password" autoComplete="off" value={setupCode}
                 onChange={(event) => setSetupCode(event.target.value)} required minLength={32} maxLength={512} /></Field>
               <Button type="submit" disabled={busy || setupCode.length < 32}>{busy ? "Confirming..." : "Set up owner access"}</Button>
             </form>}
+            {pending.passkey && microsoftOn && !session.needs_owner && <p>Already use Fuzer with Microsoft? Continue with
+              Microsoft, then sign in with a passkey once more: the passkey joins that account.</p>}
             <Line>
               {check(pending.enabled ? "Check access" : "Check approval")}
+              {pending.passkey && microsoftOn && !session.needs_owner && microsoft}
               <SignOut />
             </Line>
           </> : <>
             {signInResult && <p role="alert">{signInResult === "unavailable"
               ? "Microsoft sign-in is temporarily unreachable. Try again shortly."
-              : `Sign-in ${signInResult === "expired" ? "expired" : "could not be completed"}. Try again; you can choose a different Microsoft account.`}
+              : `Sign-in ${signInResult === "expired" ? "expired" : "could not be completed"}. Try again${passkey ? "" : "; you can choose a different Microsoft account"}.`}
               {" "}If this continues, contact the deployment owner to check the application registration.</p>}
             {session.demo_sign_in && <>
               <PasswordSignIn onSignedIn={reload} />
               <div className="auth-or" aria-hidden="true">or</div>
             </>}
+            {passkeyButton}
             {microsoft}
           </>}
         <ActionStatus busy={busy ? "Setting up owner access..." : null} error={actionError} />
@@ -267,6 +277,13 @@ function PasswordSignIn({ onSignedIn }: { onSignedIn: () => void }) {
     <Button type="submit" variant="primary" className="auth-wide" disabled={!!busy || !username || !password}>
       {busy ? "Signing in..." : "Sign in"}</Button>
   </form>;
+}
+
+/** A key: the passkey sign-in (Face ID, Touch ID or a phone's passkey through Cloudflare Access). */
+function PasskeyMark() {
+  return <svg className="auth-ms auth-key" viewBox="0 0 24 24" aria-hidden="true">
+    <circle cx="8" cy="15" r="4" /><path d="M10.8 12.2 20 3M16 7l3 3M14 9l2 2" />
+  </svg>;
 }
 
 /** Microsoft's four-square mark, in its own colours as its sign-in buttons show it. */
