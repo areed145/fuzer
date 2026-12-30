@@ -241,8 +241,15 @@ login and hands Fuzer a signed token.
    existing Microsoft account (owner status, roles, history), sign in with Microsoft and then choose **Sign in with a
    passkey from now on** in the account menu: one browser proves both, so the passkey joins that account. A passkey
    account nobody has approved yet gives way to it. Nothing is ever linked by email or name alone.
-4. Once the owners have linked their passkeys, the Microsoft variables can be removed; the Microsoft button goes with
-   them.
+4. Without the Microsoft variables (removed, or `FUZER_MICROSOFT_CLIENT_ID` set empty) the passkey is the only
+   sign-in. Opening Fuzer then goes straight through Access, which lets a browser already signed in to another
+   kk6gpv.net site pass without a prompt. The sign-in page shows only after signing out or when a sign-in fails; the
+   demo account's form is there, at `/#/?signin=out`.
+5. If Microsoft is off before the owner linked their passkey, nothing is lost: open Fuzer with the passkey once (the
+   account waits for approval), then run `fuzer owner-passkey` on the server (on kk6gpv.net,
+   `docker exec web-fuzer-1 fuzer owner-passkey`). It moves the one Microsoft owner's account, with its access and
+   history, to that passkey. It refuses if there is more than one Microsoft owner, or if an owner already uses a
+   passkey; `--email` picks the account when several are waiting.
 
 ### Demo account (optional)
 

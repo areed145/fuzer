@@ -1150,3 +1150,38 @@ def test_an_approved_passkey_account_is_never_taken_over_by_another_session(runt
     assert runtime.get("/auth/me").json()["user"]["id"] == theirs
     with db.connect() as conn:
         assert conn.execute("select tenant_id from access_account where id = %s", (other.id,)).fetchone()["tenant_id"] == TENANT
+
+
+def test_the_servers_command_moves_the_microsoft_owner_to_the_waiting_passkey(runtime, access_team, monkeypatch):
+    owner, _ = signed_in(runtime, owner=True, roles=("operator",))
+    runtime.cookies.clear()
+    monkeypatch.delenv("FUZER_MICROSOFT_CLIENT_ID", raising=False)
+    me = runtime.get("/auth/me").json()
+    assert me["configured"] is True and me["microsoft_sign_in"] is False and me["passkey_sign_in"] is True
+    with db.connect() as conn, pytest.raises(access.AccessError, match="sign in with the passkey first"):
+        access.owner_to_passkey(conn)
+    _passkey(runtime, access_team())
+    _passkey(runtime, access_team("someone@example.com"))
+    with db.connect() as conn, pytest.raises(access.AccessError, match="--email"):
+        access.owner_to_passkey(conn)
+    with db.connect() as conn:
+        assert access.owner_to_passkey(conn, "Adam@example.com")["account"] == owner.actor
+    runtime.cookies.clear()
+    r = _passkey(runtime, access_team())
+    runtime.cookies.set("__Host-fuzer_session", r.cookies["__Host-fuzer_session"], domain="testserver.local", path="/")
+    user = runtime.get("/auth/me").json()["user"]
+    assert user["id"] == owner.id and user["owner"] is True and user["passkey"] is True and "operator" in user["roles"]
+    with db.connect() as conn, pytest.raises(access.AccessError, match="already signs in with a passkey"):
+        access.owner_to_passkey(conn, "someone@example.com")  # never a second time, never someone else
+
+
+def test_the_owner_command_refuses_when_there_is_more_than_one_microsoft_owner(runtime, access_team):
+    signed_in(runtime, owner=True)
+    signed_in(runtime, owner=True, subject="33333333-3333-4333-8333-333333333333")
+    runtime.cookies.clear()
+    _passkey(runtime, access_team())
+    with db.connect() as conn, pytest.raises(access.AccessError, match="found 2"):
+        access.owner_to_passkey(conn)
+    with db.connect() as conn:
+        assert conn.execute("select count(*) as n from access_account where tenant_id = 'cloudflare-access' "
+                            "and owner").fetchone()["n"] == 0

@@ -254,10 +254,14 @@ def parser() -> argparse.ArgumentParser:
     lh.add_argument("action", choices=["check", "export"])
     lh.add_argument("--out", default="lakehouse", help="export: the folder to write one <table>.csv per table to")
 
+    op = sub.add_parser("owner-passkey", help="move the Microsoft owner's account to the passkey account waiting for "
+                                              "approval, keeping its access and history (for when Microsoft sign-in is off)")
+    op.add_argument("--email", default="", help="which passkey account, when more than one is waiting")
+
     return p
 
 
-NEEDS_NO_PACK = {"init", "ingest", "projects", "settings"}  # these work on a database that holds no project yet
+NEEDS_NO_PACK = {"init", "ingest", "projects", "settings", "owner-passkey"}  # these work on a database that holds no project yet
 
 
 def main(argv=None):
@@ -331,6 +335,13 @@ def main(argv=None):
                 try:
                     _print(bundles.init(conn, Path(args.bundle), by=args.by, upgrade=args.upgrade))
                 except bundles.BundleError as e:
+                    raise SystemExit(str(e)) from None
+            elif args.cmd == "owner-passkey":
+                from ..core import access
+
+                try:
+                    _print(access.owner_to_passkey(conn, args.email))
+                except access.AccessError as e:
                     raise SystemExit(str(e)) from None
             elif args.cmd in ("sources", "source"):
                 from . import sources as sources_cli
