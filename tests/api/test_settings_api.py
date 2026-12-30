@@ -61,7 +61,8 @@ def test_readiness_uses_effective_values_and_exposes_only_secret_references(clie
     model = next(s for s in result["settings"] if s["key"] == "agents.model")
     assert (model["value"], model["from"], model["environment"], model["restart"]) == (
         "environment-model", "environment", "FUZER_AGENT_MODEL", True)
-    assert result["deployment"] == {"mode": "local", "configured": False, "bootstrap_present": True}
+    assert result["deployment"] == {"mode": "local", "configured": False, "passkey": False,
+                                    "microsoft": False, "bootstrap_present": True}
     for key, value in (("agents.model", "stored-model"), ("agents.api_key", "env:READINESS_TEST_KEY")):
         assert client.put(f"/settings/{key}", json={
             "value": value, "project": "ocant", "reason": "readiness verification",
