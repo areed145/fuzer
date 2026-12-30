@@ -85,6 +85,7 @@ export function Identity() {
       {user?.inspect ? <ActingAs actor={user.actor} />
         : <p>{user?.owner ? "Owner · all human roles" : user?.roles.join(", ") || "No application roles"}</p>}
       {configure && <p><a href={href("/users")}>{user?.inspect ? "See users" : "Manage users"}</a></p>}
+      {session.passkey_sign_in && user && !user.passkey && !user.inspect && <p><a href="/auth/passkey">Sign in with a passkey from now on</a></p>}
       <SignOut />
     </div></>;
   }

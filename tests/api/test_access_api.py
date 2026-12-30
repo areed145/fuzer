@@ -1043,3 +1043,110 @@ def test_a_session_says_when_it_ends_and_a_demo_signing_in_again_keeps_its_actin
     with TestClient(app, base_url="https://testserver") as other:  # a fresh browser starts on every role
         demo_signed_in(other)
         assert other.get("/auth/me").json()["user"]["acting_here"] == []
+
+
+# Passkey sign-in through Cloudflare Access (core/cf_access.py): a fake Access team signs tokens with a key made here.
+ACCESS_TEAM = "team.cloudflareaccess.com"
+ACCESS_AUD = "test-audience-tag"
+
+
+@pytest.fixture
+def access_team(runtime, monkeypatch):
+    import time
+
+    import jwt
+    from cryptography.hazmat.primitives.asymmetric import rsa
+
+    from fuzer.core import cf_access
+
+    monkeypatch.setenv("FUZER_ACCESS_TEAM_DOMAIN", ACCESS_TEAM)
+    monkeypatch.setenv("FUZER_ACCESS_AUD", ACCESS_AUD)
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+
+    class Keys:
+        def get_signing_key_from_jwt(self, token):
+            if jwt.get_unverified_header(token).get("kid") != "k1":
+                raise jwt.PyJWKClientError("Unable to find a signing key that matches")
+            return type("Key", (), {"key": key.public_key()})()
+
+    monkeypatch.setattr(cf_access, "_keys", lambda: Keys())
+
+    def token(email="adam@example.com", *, aud=ACCESS_AUD, iss=f"https://{ACCESS_TEAM}", exp=600, signer=key, kid="k1"):
+        now = int(time.time())
+        return jwt.encode({"email": email, "aud": [aud], "iss": iss, "iat": now, "exp": now + exp, "sub": "x"},
+                          signer, algorithm="RS256", headers={"kid": kid})
+    return token
+
+
+def _passkey(client, token, **params):
+    return client.get("/auth/passkey", headers={"Cf-Access-Jwt-Assertion": token}, params=params, follow_redirects=False)
+
+
+def test_passkey_sign_in_is_off_until_access_is_set_up(runtime):
+    assert runtime.get("/auth/passkey", follow_redirects=False).status_code == 404
+    assert runtime.get("/auth/me").json()["passkey_sign_in"] is False
+
+
+def test_passkey_sign_in_checks_accesss_token_and_makes_a_pending_account(runtime, access_team):
+    from cryptography.hazmat.primitives.asymmetric import rsa
+
+    me = runtime.get("/auth/me").json()
+    assert me["passkey_sign_in"] is True and me["configured"] is True
+    stranger = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    for bad in ("", "not-a-token", access_team(aud="another-app"), access_team(iss="https://other.cloudflareaccess.com"),
+                access_team(exp=-3600), access_team(signer=stranger), access_team(kid="unknown")):
+        r = _passkey(runtime, bad)
+        assert r.status_code == 303 and r.headers["location"] == "/#/?signin=failed", bad
+    with db.connect() as conn:
+        assert conn.execute("select count(*) as n from access_session").fetchone()["n"] == 0
+    r = _passkey(runtime, access_team("New.Person@Example.com"), return_to="#/work")
+    assert r.status_code == 303 and r.headers["location"] == "/#/work"
+    runtime.cookies.set("__Host-fuzer_session", r.cookies["__Host-fuzer_session"], domain="testserver.local", path="/")
+    user = runtime.get("/auth/me").json()["user"]
+    assert user["display_name"] == "new.person@example.com" and user["passkey"] is True
+    assert user["enabled"] is False and user["owner"] is False  # an owner approves it, as a new Microsoft account
+    assert runtime.get("/stats").status_code == 403
+    assert _passkey(runtime, access_team(), return_to="https://evil.example/").headers["location"] == "/"
+
+
+def test_a_signed_in_microsoft_owner_links_their_passkey_and_keeps_owner_and_roles(runtime, access_team):
+    owner, _ = signed_in(runtime, owner=True, roles=("operator",))
+    assert runtime.get("/auth/me").json()["user"]["passkey"] is False
+    r = _passkey(runtime, access_team())
+    assert r.status_code == 303
+    token = r.cookies["__Host-fuzer_session"]
+    runtime.cookies.clear()
+    r = _passkey(runtime, access_team())  # later, from a browser that was never signed in with Microsoft
+    runtime.cookies.set("__Host-fuzer_session", r.cookies["__Host-fuzer_session"], domain="testserver.local", path="/")
+    user = runtime.get("/auth/me").json()["user"]
+    assert user["id"] == owner.id and user["owner"] is True and user["passkey"] is True and "operator" in user["roles"]
+    assert token
+    with db.connect() as conn:
+        assert conn.execute("select count(*) as n from access_account").fetchone()["n"] == 1
+        assert conn.execute("select 1 from access_event where action = 'passkey_linked'").fetchone()
+
+
+def test_trying_the_passkey_first_then_microsoft_then_the_passkey_again_joins_the_owner(runtime, access_team):
+    r = _passkey(runtime, access_team())
+    with db.connect() as conn:
+        pending = conn.execute("select id from access_account").fetchone()["id"]
+    owner, _ = signed_in(runtime, owner=True)
+    _passkey(runtime, access_team())
+    with db.connect() as conn:
+        rows = conn.execute("select id, tenant_id from access_account").fetchall()
+    assert [(row["id"], row["tenant_id"]) for row in rows] == [(owner.id, "cloudflare-access")]
+    assert pending != owner.id and r.status_code == 303
+
+
+def test_an_approved_passkey_account_is_never_taken_over_by_another_session(runtime, access_team):
+    r = _passkey(runtime, access_team("someone@example.com"))
+    with db.connect() as conn:
+        theirs = conn.execute("select id from access_account").fetchone()["id"]
+        conn.execute("update access_account set enabled = true where id = %s", (theirs,))
+        conn.commit()
+    other, _ = signed_in(runtime, owner=True)
+    r = _passkey(runtime, access_team("someone@example.com"))
+    runtime.cookies.set("__Host-fuzer_session", r.cookies["__Host-fuzer_session"], domain="testserver.local", path="/")
+    assert runtime.get("/auth/me").json()["user"]["id"] == theirs
+    with db.connect() as conn:
+        assert conn.execute("select tenant_id from access_account where id = %s", (other.id,)).fetchone()["tenant_id"] == TENANT

@@ -12,7 +12,7 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 from requests.exceptions import RequestException
 
-from ..core import access, clock, db, projects, settings
+from ..core import access, cf_access, clock, db, projects, settings
 from .security import cookie_name, csrf_check, identify
 
 router = APIRouter(prefix="/auth")
@@ -55,14 +55,17 @@ def me(request: Request):
         # fails (tour I, I11)
         ends = access.session_ends(conn, token) if person else None
         has_owner = bool(conn.execute("select 1 from access_account where owner").fetchone())
+        passkey = bool(person and conn.execute("select 1 from access_account where id = %s and tenant_id = %s",
+                                               (person.id, cf_access.TENANT)).fetchone())
         visible = access.projects_for(conn, person) if person else []
         here = projects.current(conn)
     return {"mode": "microsoft", "configured": True, "project": here,
             "user": None if person is None else {
                 **asdict(person), "actor": person.actor, "permissions": sorted(person.permissions),
                 "projects": visible, "acting_here": person.acting.get(db.scope().project or "", []),
-                "session_ends": ends},
-            "needs_owner": not has_owner, "demo_sign_in": access.demo_enabled()}
+                "session_ends": ends, "passkey": passkey},
+            "needs_owner": not has_owner, "demo_sign_in": access.demo_enabled(),
+            "passkey_sign_in": access.passkey_configured(), "microsoft_sign_in": access.microsoft_configured()}
 
 
 @router.get("/login")
@@ -130,6 +133,40 @@ def callback(request: Request):
     _cookie(response, "session", token, hours * 3600)
     response.delete_cookie(cookie_name("login"), path="/", secure=access.public_url().startswith("https://"),
                            httponly=True, samesite="lax")
+    return response
+
+
+def _return_to(value: str) -> str:
+    return value if value.startswith("#/") and len(value) <= 2048 else ""
+
+
+@router.get("/passkey")
+def passkey(request: Request, return_to: str = Query("", max_length=2048)):
+    """Passkey sign-in, as the other kk6gpv.net sites sign in: a Cloudflare Access app guards this one path, so a
+    request reaches it only after Access's login (a passkey through Pocket ID), carrying Access's signed token. The
+    token is checked here (core/cf_access.py) and Fuzer starts its own session for the account with that email. A
+    browser already signed in another way links that account to the passkey (access.passkey_sign_in)."""
+    if access.mode() != "microsoft" or not access.passkey_configured():
+        raise HTTPException(404, "Not Found")
+    try:
+        claims = cf_access.verify(cf_access.token_from(request))
+    except cf_access.AccessTokenError as e:
+        log.warning("Passkey sign-in refused: %s", e)
+        return RedirectResponse("/#/?signin=failed", status_code=303)
+    old = request.cookies.get(cookie_name("session"), "")
+    with db.connect() as conn:
+        current = access.session(conn, old) if old else None
+        try:
+            _, token = access.passkey_sign_in(conn, claims, current.id if current else "")
+        except access.AccessError as e:
+            log.warning("Passkey sign-in refused: %s", e)
+            return RedirectResponse("/#/?signin=failed", status_code=303)
+        if old:
+            conn.execute("delete from access_session where token_hash = %s", (access.digest(old),))
+            conn.commit()
+        hours = settings.get(conn, "access.session_hours")
+    response = RedirectResponse("/" + _return_to(return_to), status_code=303)
+    _cookie(response, "session", token, hours * 3600)
     return response
 
 

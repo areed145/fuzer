@@ -12,7 +12,7 @@ from urllib.parse import urlsplit
 
 from psycopg.types.json import Jsonb
 
-from . import settings
+from . import cf_access, settings
 
 PERMISSIONS = {
     "read": "Browse the shared facility and evidence",
@@ -96,21 +96,32 @@ def public_url() -> str:
     return value
 
 
-def configured() -> bool:
+def microsoft_configured() -> bool:
     return bool(os.environ.get("FUZER_MICROSOFT_CLIENT_ID") and os.environ.get("FUZER_MICROSOFT_CLIENT_SECRET")
                 and os.environ.get("FUZER_PUBLIC_URL"))
 
 
+def passkey_configured() -> bool:
+    """Passkey sign-in through Cloudflare Access (core/cf_access.py), as the other kk6gpv.net sites sign in."""
+    return cf_access.enabled() and bool(os.environ.get("FUZER_PUBLIC_URL"))
+
+
+def configured() -> bool:
+    """Some way for people to sign in is set up: a passkey through Cloudflare Access, Microsoft, or both."""
+    return passkey_configured() or microsoft_configured()
+
+
 def readiness() -> dict:
     """Deployment references only; presence is not proof of an identity-provider exchange."""
-    return {"mode": mode(), "configured": configured(),
+    return {"mode": mode(), "configured": configured(), "passkey": passkey_configured(),
+            "microsoft": microsoft_configured(),
             "bootstrap_present": bool(os.environ.get("FUZER_OWNER_BOOTSTRAP_TOKEN"))}
 
 
 def microsoft_client():
     import msal
 
-    if not configured():
+    if not microsoft_configured():
         raise AccessError("Microsoft sign-in is not configured. Ask the deployment owner to complete sign-in setup.")
     public_url()
     return msal.ConfidentialClientApplication(
@@ -245,7 +256,10 @@ def sign_in(conn, claims: dict) -> tuple[Principal, str]:
         "insert into access_account (id, tenant_id, object_id, display_name) values (%s, %s, %s, %s) "
         "on conflict (tenant_id, object_id) do update set display_name = excluded.display_name returning id",
         (uuid.uuid4().hex, tenant, subject, str(claims.get("name") or "Microsoft account")[:200])).fetchone()
-    account_id = row["id"]
+    return _start_session(conn, row["id"], "microsoft")
+
+
+def _start_session(conn, account_id: str, method: str) -> tuple[Principal, str]:
     conn.execute("insert into work_person (name, roles) values (%s, '{}') on conflict do nothing",
                  (ACTOR_PREFIX + account_id,))
     token, csrf = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
@@ -254,9 +268,50 @@ def sign_in(conn, claims: dict) -> tuple[Principal, str]:
     conn.execute(
         "insert into access_session (token_hash, account_id, csrf, expires_at) "
         "values (%s, %s, %s, now() + %s * interval '1 hour')", (digest(token), account_id, csrf, hours))
-    event(conn, ACTOR_PREFIX + account_id, "signed_in")
+    event(conn, ACTOR_PREFIX + account_id, "signed_in", method=method)
     conn.commit()
     return principal(conn, account_id, csrf), token
+
+
+def _unapproved(conn, account_id: str) -> bool:
+    """An account nobody has approved or granted anything: not enabled, not an owner, no roles or grants anywhere."""
+    row = conn.execute("select enabled, owner from access_account where id = %s", (account_id,)).fetchone()
+    if row is None or row["enabled"] or row["owner"]:
+        return False
+    return not any(conn.execute(f"select 1 from {table} where account_id = %s limit 1", (account_id,)).fetchone()
+                   for table in ("access_membership", "access_project_grant", "access_area_grant", "access_group_grant"))
+
+
+def passkey_sign_in(conn, claims: dict, current: str = "") -> tuple[Principal, str]:
+    """Sign in with the email Cloudflare Access verified (a passkey, on kk6gpv.net). The account is the one with that
+    email; a new email gets a new account that waits for an owner's approval, as a new Microsoft account does.
+
+    Linking: a browser already signed in to an account from another sign-in (Microsoft) proves both identities at
+    once, so that account takes the passkey identity and keeps its owner status, roles and history. A passkey account
+    nobody has approved yet (made by trying the passkey first) gives way to it. Never by email or name alone."""
+    email = claims["email"]
+    conn.execute("select pg_advisory_xact_lock(hashtext('access:passkey'))")
+    row = conn.execute("select id from access_account where tenant_id = %s and object_id = %s",
+                       (cf_access.TENANT, email)).fetchone()
+    existing = row["id"] if row else None
+    linked = None
+    if current and current != existing and current != DEMO_ID:
+        other = conn.execute("select tenant_id from access_account where id = %s", (current,)).fetchone()
+        if other and other["tenant_id"] != cf_access.TENANT and (existing is None or _unapproved(conn, existing)):
+            if existing:
+                conn.execute("delete from access_account where id = %s", (existing,))
+                event(conn, ACTOR_PREFIX + existing, "account_merged", into=ACTOR_PREFIX + current)
+            conn.execute("update access_account set tenant_id = %s, object_id = %s where id = %s",
+                         (cf_access.TENANT, email, current))
+            event(conn, ACTOR_PREFIX + current, "passkey_linked", email=email)
+            linked = current
+    account_id = linked or existing
+    if account_id is None:
+        name = str(claims.get("name") or "").strip() or email
+        account_id = conn.execute(
+            "insert into access_account (id, tenant_id, object_id, display_name) values (%s, %s, %s, %s) returning id",
+            (uuid.uuid4().hex, cf_access.TENANT, email, name[:200])).fetchone()["id"]
+    return _start_session(conn, account_id, "passkey")
 
 
 def demo_enabled() -> bool:

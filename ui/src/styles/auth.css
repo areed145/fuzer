@@ -26,3 +26,4 @@ main.auth-page h1 { margin: 0 0 8px; }
 .account-filters .ui-field:first-child { flex: 1 1 240px; }
 .access-account fieldset, .access-role fieldset { min-inline-size: 0; }
 .auth-page ol { padding-inline-start: 24px; line-height: 1.6; }
+.auth-key { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
