@@ -18,7 +18,7 @@ dependencies = [
     "pillow>=12.3,<14",
     "pypdf>=6.20,<6.22",
     "python-dotenv>=1.2",
-    "pyarrow>=25.0,<26",
+    "pyarrow>=25.0,<27",
     # The operations assistant (fuzer ask / chat, the Ask page): Microsoft Agent Framework on Claude.
     "agent-framework-core==1.23.0",
     "agent-framework-anthropic==1.0.0b261022",
