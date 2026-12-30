@@ -70,7 +70,7 @@ def configured(scope: str = "llm", *, person: bool = False) -> bool:
         return False
     from . import usage as metering
 
-    return person or metering.asked_by_person() or not metering.over_budget()
+    return person or metering.asked_by_person() or not metering.paused()
 
 
 def availability(scope: str = "llm") -> dict:
@@ -80,6 +80,8 @@ def availability(scope: str = "llm") -> dict:
         return {"available": False, "why": "No AI provider key is configured. An administrator sets it on Settings."}
     from . import usage as metering
 
+    if not metering.automated():
+        return {"available": False, "why": metering.AUTOMATION_OFF}
     if metering.over_budget():
         return {"available": False,
                 "why": f"AI is paused: this month's model spend (${metering.month_spend():.2f}) has reached its budget "

@@ -107,3 +107,23 @@ def test_a_spent_budget_turns_the_features_off_and_refuses_calls(meter, monkeypa
         assert usage.summary(meter)["budget"]["reached"]
     with settings.Overrides({"llm.budget_usd_month": 0.0}):
         assert llm.configured()  # no budget, no cap
+
+
+def test_turning_automated_use_off_leaves_only_a_persons_question(meter, monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
+    client = llm._meter(FakeAnthropic(), "anthropic", is_async=False)
+    with settings.Overrides({"llm.automated": False}):
+        assert not llm.configured() and llm.configured(person=True)
+        assert "llm.automated" in llm.availability()["why"]
+        assert usage.paused()
+        with pytest.raises(usage.AutomationOff):
+            client.messages.create(model="claude-opus-5-5", max_tokens=10, messages=[])
+        with usage.person():
+            assert llm.configured()
+            client.messages.create(model="claude-opus-5-5", max_tokens=10, messages=[])
+    with settings.Overrides({"llm.automated": True}):
+        assert llm.configured() and not usage.paused()
+
+
+def test_automated_use_ships_off():
+    assert settings.REGISTRY["llm.automated"].default is False
