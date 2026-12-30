@@ -77,6 +77,9 @@ export const when = (at: At, missing = "", seconds = false): string => shape(at,
 /** The day alone, in the same format: "Nov 14", or "Dec 30, 2025" in another year. */
 export const whenDay = (at: At, missing = ""): string => shape(at, missing, false, false);
 
+/** A week's tick on a date axis, without the year so neighbouring labels keep their room across New Year: "Jan 4". */
+export const whenTick = (at: number | Date): string => new Date(at).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+
 /** The hour of an instant on the viewer's clock, for a day's time axis: "6 AM". */
 export const whenHour = (at: number | Date): string => new Date(at).toLocaleTimeString("en-US", { hour: "numeric" });
 

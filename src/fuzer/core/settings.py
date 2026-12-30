@@ -106,6 +106,9 @@ register(
     Setting("llm.pid_model", "str", models.PID_MODEL, "Model that reads P&ID drawings", "LLM",
             env="FUZER_LLM_PID_MODEL"),
     Setting("llm.effort", "choice", models.DEFAULT_EFFORT, "Effort for the readers", "LLM", choices=EFFORTS, env="FUZER_LLM_EFFORT"),
+    Setting("llm.automated", "bool", False, "Let automated features (readers, briefs, watch, SRE diagnoses, daily "
+            "report drafts, workflow agent steps) call a model; off, only a person's own question does", "LLM",
+            env="FUZER_LLM_AUTOMATED", scopes=(GLOBAL,)),
     Setting("llm.budget_usd_month", "float", 20.0, "Estimated model spend all AI features may reach in a calendar "
             "month (USD, UTC months); at it they turn off until the month ends or it is raised (0: no budget)", "LLM",
             min=0, scopes=(GLOBAL,)),

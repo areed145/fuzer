@@ -39,6 +39,7 @@ os.environ.pop("FUZER_ANTHROPIC_API_KEY", None)
 # Nor a live facility's daily events (sources/live_events): the suites check each facility's fixed story; the live
 # events have their own tests, which turn them on.
 os.environ["FUZER_LIVE_EVENTS"] = "off"
+os.environ["FUZER_LLM_AUTOMATED"] = "on"  # tests exercise the automated features; production ships with them off
 os.environ["FUZER_AUTH_MODE"] = "local"  # Legacy API fixtures opt into trusted loopback attribution explicitly.
 
 PLANTS = {"ocant": ("ocant", "ocant")}  # name: (generator module, pack)

@@ -192,9 +192,9 @@ def run(connect: Callable, agents: dict[str, Agent], worker: str | None = None, 
                 except Exception as e:
                     conn.rollback()
                     log.warning("could not put failed agent steps back: %s", e)
-            if usage.over_budget():  # the month's AI budget is spent: steps wait, and resume once it is raised
+            if usage.paused():  # automated AI is off or the month's budget is spent: steps wait, and resume after
                 if not said:
-                    log.warning("The month's AI budget is spent: agent steps wait until it is raised or the month ends")
+                    log.warning("Automated AI is off or the month's budget is spent: agent steps wait")
                     said = True
                 time.sleep(max(poll, 60))
                 continue

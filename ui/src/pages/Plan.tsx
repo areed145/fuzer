@@ -2,7 +2,7 @@
  * turnaround work, inspections and the exceptions the IOC chose to plan sit side by side, so two jobs on one asset,
  * a person booked twice, and work that could ride along with a shutdown all show before they happen. */
 import { acronyms, detectorName, kindWord, person as personName, queue, say } from "../wording";
-import { count, money, when, whenDay, whenHour, estimate } from "../format";
+import { count, money, when, whenDay, whenHour, whenTick, estimate } from "../format";
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { api, type AtRisk, type Outage, type Outages, type PlanItem, type PlanRule, type ResourceLoad } from "../api";
 import { Badge, Button, Card, Checkbox, Input, PageHeader, Select, Empty, ErrorText, Line, Text, List, Field, Tabs, confirmDialog, promptDialog } from "../ui";
@@ -167,7 +167,7 @@ function PlanTimeline({ query, person, within }: { query: URLSearchParams; perso
   const lines = { "--today": `${today}%`, "--week": `${week}%`,
                   "--week-at": `${week < 100 && ticks.length ? (100 * weekAt(ticks[0])) / (100 - week) : 0}%` } as CSSProperties;
   const nowMark = today > 0 && today < 100 ? { at: today, text: days === 1 ? "Now" : "Today" } : null;
-  const labels = fitLabels(ticks.map((t) => ({ at: weekAt(t), text: days === 1 ? whenHour(t) : short(new Date(t).toISOString()) })),
+  const labels = fitLabels(ticks.map((t) => ({ at: weekAt(t), text: days === 1 ? whenHour(t) : whenTick(t) })),
                            axisWidth);
   const taWindow = turnaround?.window ? { left: pos(turnaround.window.start), right: pos(turnaround.window.end) } : null;
   const changed = () => { plan.reload(); scope.reload(); };

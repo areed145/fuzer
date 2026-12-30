@@ -12,12 +12,15 @@ results are kept the same way, at the batch price. So an administrator sees the 
   (`BudgetReached`). A person's own question (Ask, "remember this") runs inside `person()` and is never capped: its
   spend still counts toward the month, so it keeps the automated features off, but it isn't refused.
   At `llm.budget_alert_pct` of the cap the alert webhook is told once a month.
+- The setting `llm.automated` (off by default) is a switch for all automated use: while it is off, automated features
+  act as if the budget were spent (`paused()`), and only a person's own question calls a model.
 - `summary(conn, days)` is the page: totals, by day, by feature, by model and by project, with the budget.
 
 Metering never breaks a call: a failure to record is logged and the answer still goes back.
 """
 
 import logging
+import os
 import sys
 import threading
 import time
@@ -68,6 +71,23 @@ def asked_by_person() -> bool:
 
 class BudgetReached(RuntimeError):
     """The month's model spend has reached the setting llm.budget_usd_month."""
+
+
+class AutomationOff(BudgetReached):
+    """The setting llm.automated is off: only a person's own question may call a model."""
+
+
+AUTOMATION_OFF = ("Automated AI is turned off (setting llm.automated): only a person's own question calls a model. "
+                  "An administrator can turn it back on on Settings.")
+
+
+def automated() -> bool:
+    """Whether automated features may call a model at all (setting llm.automated)."""
+    try:
+        return bool(settings.get(None, "llm.automated"))
+    except Exception:  # no database (a unit test, a CLI before setup): the environment or the default decides
+        env = settings._setting("llm.automated").env
+        return str(os.environ.get(env, "")).lower() in ("true", "1", "yes", "on")
 
 
 @contextmanager
@@ -128,10 +148,18 @@ def over_budget() -> bool:
     return bool(cap) and month_spend() >= cap
 
 
+def paused() -> bool:
+    """Automated use may not call a model now: it is turned off, or the month's budget is spent."""
+    return not automated() or over_budget()
+
+
 def check() -> None:
-    """Refuse an automated call once the month's spend has reached its cap; a person's own question goes through."""
+    """Refuse an automated call while automated use is off or the month's spend has reached its cap; a person's own
+    question goes through."""
     if _person.get():
         return
+    if not automated():
+        raise AutomationOff(AUTOMATION_OFF)
     cap = budget()
     if cap and (spent := month_spend()) >= cap:
         raise BudgetReached(f"This month's model spend (${spent:.2f}) has reached its budget of ${cap:.2f} "

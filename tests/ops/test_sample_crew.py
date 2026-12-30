@@ -209,8 +209,12 @@ def test_most_rounds_are_walked_through_the_shift(crewed):
     late = end - timedelta(minutes=10)
     sample_crew.walk_rounds(sample_crew._Tick(crewed, late))
     runs = rounds.runs(crewed, late)
-    full = [r for r in runs if r["taken"] >= r["points"]]
-    assert len(full) >= 0.75 * len(runs)
+    # Each shift leaves a few rounds part done or not walked, picked by a hash of the round and the shift, so how many
+    # varies by date: every round not walked through is one the shift meant to leave, and most are walked.
+    left = sample_crew.ROUND_MISSED + sample_crew.ROUND_PARTLY
+    short = [r for r in runs if r["taken"] < r["points"]]
+    assert all(sample_crew._u(r["round"], r["shift_start"].isoformat()) < left for r in short)
+    assert len(short) <= max(3, 3 * left * len(runs))
     takers = {t["by"] for t in crewed.execute("select by from round_reading")}
     assert takers <= set(sample_crew.FIELD)
     readings = crewed.execute("select count(*) as n, count(*) filter (where not passed) as bad from round_reading "
