@@ -348,3 +348,11 @@ the register in the Databricks oil & gas data model: how much of it the register
 |---|---|
 | `action` (check / export) |  |
 | `--out` | export: the folder to write one <table>.csv per table to |
+
+## `fuzer owner-passkey`
+
+move the Microsoft owner's account to the passkey account waiting for approval, keeping its access and history (for when Microsoft sign-in is off)
+
+| Argument | What it does |
+|---|---|
+| `--email` | which passkey account, when more than one is waiting |

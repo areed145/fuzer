@@ -2995,6 +2995,46 @@ test("fresh Microsoft visitor gets a responsive sign-in entry without preloading
   assert.deepEqual(protectedRequests, []);
 });
 
+test("with only a passkey, opening Fuzer goes straight through Access and back to the page asked for", async () => {
+  let signedIn = false;
+  let works = true;
+  const passes = [];
+  await page.route("**/auth/me", (route) => route.fulfill({ json: { mode: "microsoft", configured: true,
+    user: signedIn ? signedInUser : null, passkey_sign_in: true, microsoft_sign_in: false } }));
+  await page.route("**/auth/logout", (route) => { signedIn = false; return route.fulfill({ json: { ok: true } }); });
+  await page.route("**/auth/passkey*", (route) => {
+    const back = new URL(route.request().url()).searchParams.get("return_to") ?? "";
+    passes.push(back);
+    signedIn = works;
+    return route.fulfill({ status: 303, headers: { location: `/${back}` } });
+  });
+  await page.goto(`${url}/#/settings`);
+  await page.getByRole("link", { name: "Skip to content" }).waitFor({ state: "attached" });
+  assert.deepEqual(passes, ["#/settings"]);
+  assert.equal(new URL(page.url()).hash.startsWith("#/settings"), true);
+
+  // signing out stays signed out, on a page that offers the passkey and not Microsoft
+  await page.getByRole("button", { name: /^Account/ }).click();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  const button = page.getByRole("link", { name: "Sign in with a passkey" });
+  await button.waitFor();
+  assert.equal(await button.getAttribute("href"), "/auth/passkey");
+  assert.equal(await page.getByRole("link", { name: "Continue with Microsoft" }).count(), 0);
+  assert.equal(passes.length, 1);
+
+  // a refused sign-in, and a session cookie that never sticks, both end on the page instead of going round
+  await page.goto(`${url}/#/?signin=failed`);
+  await page.reload();
+  await page.getByRole("alert").filter({ hasText: "Cloudflare Access" }).waitFor();
+  assert.equal(passes.length, 1);
+  works = false;
+  await page.evaluate(() => sessionStorage.clear());
+  await page.goto(`${url}/#/work`);
+  await page.reload();
+  await button.waitFor();
+  assert.equal(passes.length, 2);
+});
+
 test("the demo account signs in with its username and password beside Microsoft", async () => {
   await page.setViewportSize({ width: 390, height: 844 });
   let signedIn = false;

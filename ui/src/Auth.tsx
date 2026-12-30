@@ -44,6 +44,22 @@ function warm(): Kept | null {
   return k;
 }
 
+/** With a passkey as the only sign-in, Fuzer opens as the other kk6gpv.net sites do: straight through Cloudflare
+ * Access, which lets a browser already signed in there pass without a prompt. Once per half minute at most, so a
+ * browser that refuses Fuzer's cookie lands on the sign-in page instead of going round. */
+const PASSED = "fuzer.passkey.at";
+const passkeyOnly = (session: AuthSession | null) => !!session?.passkey_sign_in && session.microsoft_sign_in === false;
+function throughAccess(path: string): boolean {
+  try {
+    if (Date.now() - Number(sessionStorage.getItem(PASSED) ?? 0) < 30_000) return false;
+    sessionStorage.setItem(PASSED, String(Date.now()));
+  } catch { return false; }
+  location.replace(path);
+  return true;
+}
+const returning = (path: string) => location.hash.startsWith("#/") && !/[?&]signin=/.test(location.hash)
+  ? `${path}?return_to=${encodeURIComponent(location.hash)}` : path;
+
 const AuthContext = createContext<AuthSession | null>(null);
 export const useAuth = () => useContext(AuthContext);
 export const refreshAccess = () => window.dispatchEvent(new Event("fuzer:access-changed"));
@@ -91,6 +107,8 @@ export function AuthGate({ children }: { children: ReactNode }) {
     setError("Your session has ended. Reload sign-in to continue. Your saved work is kept.");
   };
   const admittedOnce = useRef(false);
+  // Opening the page goes through Access by itself; coming back to a tab that signed out or ended doesn't.
+  const opening = useRef(true);
   // The first check usually answers in a moment: showing the sign-in card for it, then swapping in the app, moved the
   // whole page as it opened (#1069). The card shows only when the check is slow.
   const [slowCheck, setSlowCheck] = useState(false);
@@ -101,6 +119,9 @@ export function AuthGate({ children }: { children: ReactNode }) {
       if (!active) return;
       // signed in a moment ago and now not: the session ended (its time ran out), not a first visit
       if (admittedOnce.current && value.mode === "microsoft" && !value.user) { expired(); return; }
+      if (opening.current && !value.user && passkeyOnly(value) && !/[?&]signin=/.test(location.hash)
+        && throughAccess(returning("/auth/passkey"))) return;
+      opening.current = false;
       setCsrf(value.user?.csrf ?? "");
       if (value.mode === "microsoft") setTrustedPerson(value.user?.actor ?? "");
       setSession(value); setError(""); setEnded(false); setOffline("");
@@ -146,7 +167,8 @@ export function AuthGate({ children }: { children: ReactNode }) {
   }, [ends]);
 
   const pending = session?.user;
-  const signInResult = query.get("signin");
+  const signInParam = query.get("signin");
+  const signInResult = signInParam === "out" ? null : signInParam;  // signed out on purpose: the plain sign-in page
   const admitted = session?.mode === "local" || !!session?.user?.enabled && (session.user.owner || session.user.permissions.includes("read"));
   // One heading per state, so the page says what happened before it says what to do.
   const state = admitted ? "admitted" : ended ? "ended" : error ? "check-failed" : !session ? "checking"
@@ -183,12 +205,10 @@ export function AuthGate({ children }: { children: ReactNode }) {
   // A passkey through Cloudflare Access, as the other kk6gpv.net sites sign in; Microsoft while it's still set up.
   const passkey = !!session?.passkey_sign_in;
   const microsoftOn = session?.microsoft_sign_in ?? !passkey;
-  const back = (path: string) => location.hash.startsWith("#/") && !signInResult
-    ? `${path}?return_to=${encodeURIComponent(location.hash)}` : path;
   const passkeyButton = passkey && <ButtonLink variant={session?.demo_sign_in ? "secondary" : "primary"}
-    className="auth-wide" href={back("/auth/passkey")}><PasskeyMark />Sign in with a passkey</ButtonLink>;
+    className="auth-wide" href={returning("/auth/passkey")}><PasskeyMark />Sign in with a passkey</ButtonLink>;
   const microsoft = microsoftOn && <ButtonLink variant={session?.demo_sign_in || passkey ? "secondary" : "primary"}
-    className="auth-wide" href={back("/auth/login")}><MicrosoftMark />Continue with Microsoft</ButtonLink>;
+    className="auth-wide" href={returning("/auth/login")}><MicrosoftMark />Continue with Microsoft</ButtonLink>;
   return (
     <main className="auth-page" id="main-content">
       <Logo />
@@ -245,7 +265,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
             {signInResult && <p role="alert">{signInResult === "unavailable"
               ? "Microsoft sign-in is temporarily unreachable. Try again shortly."
               : `Sign-in ${signInResult === "expired" ? "expired" : "could not be completed"}. Try again${passkey ? "" : "; you can choose a different Microsoft account"}.`}
-              {" "}If this continues, contact the deployment owner to check the application registration.</p>}
+              {" "}If this continues, contact the deployment owner to check {microsoftOn ? "the application registration" : "Cloudflare Access"}.</p>}
             {session.demo_sign_in && <>
               <PasswordSignIn onSignedIn={reload} />
               <div className="auth-or" aria-hidden="true">or</div>
@@ -300,7 +320,7 @@ export function SignOut() {
   return <>
     <Button size="sm" disabled={busy} onClick={async () => {
       setBusy(true); setError("");
-      try { await api.signOut(); keep(null); await forgetKept(); location.reload(); }
+      try { await api.signOut(); keep(null); await forgetKept(); location.hash = "#/?signin=out"; location.reload(); }
       catch (failure) { setError(errorMessage(failure)); setBusy(false); }
     }}>{busy ? "Signing out..." : "Sign out"}</Button>
     {error && <span role="alert">{error}</span>}

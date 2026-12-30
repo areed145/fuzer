@@ -282,6 +282,43 @@ def _unapproved(conn, account_id: str) -> bool:
                    for table in ("access_membership", "access_project_grant", "access_area_grant", "access_group_grant"))
 
 
+def _link_passkey(conn, account_id: str, email: str, pending: str | None):
+    """The account takes the passkey identity, keeping its id and so its owner status, roles and history. The
+    unapproved passkey account for that email, if there is one, gives way to it."""
+    if pending:
+        conn.execute("delete from access_account where id = %s", (pending,))
+        event(conn, ACTOR_PREFIX + pending, "account_merged", into=ACTOR_PREFIX + account_id)
+    conn.execute("update access_account set tenant_id = %s, object_id = %s where id = %s",
+                 (cf_access.TENANT, email, account_id))
+    event(conn, ACTOR_PREFIX + account_id, "passkey_linked", email=email)
+
+
+def owner_to_passkey(conn, email: str = "") -> dict:
+    """Move the one Microsoft owner to a passkey that has already signed in and waits for approval, for a deployment
+    where Microsoft sign-in is off. Run from the server's command line only (`fuzer owner-passkey`), never over HTTP:
+    whoever runs the deployment names the owner. Refuses whenever either side is not exactly one account."""
+    conn.execute("select pg_advisory_xact_lock(hashtext('access:passkey'))")
+    conn.execute("select pg_advisory_xact_lock(hashtext('access:owners'))")
+    owners = conn.execute("select id, tenant_id, display_name from access_account where owner").fetchall()
+    if any(o["tenant_id"] == cf_access.TENANT for o in owners):
+        raise AccessError("An owner already signs in with a passkey; they approve accounts in Settings → Users")
+    if len(owners) != 1:
+        raise AccessError(f"Expected one owner who signs in with Microsoft, found {len(owners)}. Nothing was changed.")
+    waiting = [r for r in conn.execute("select id, object_id from access_account where tenant_id = %s order by object_id",
+                                       (cf_access.TENANT,)).fetchall()
+               if _unapproved(conn, r["id"]) and email.strip().lower() in ("", r["object_id"])]
+    if not waiting:
+        raise AccessError("No passkey account is waiting for approval. Open Fuzer and sign in with the passkey first, "
+                          "then run this again.")
+    if len(waiting) > 1:
+        raise AccessError("More than one passkey account is waiting: " + ", ".join(r["object_id"] for r in waiting)
+                          + ". Name the owner's with --email.")
+    owner, passkey = owners[0], waiting[0]
+    _link_passkey(conn, owner["id"], passkey["object_id"], passkey["id"])
+    conn.commit()
+    return {"owner": owner["display_name"], "account": ACTOR_PREFIX + owner["id"], "passkey": passkey["object_id"]}
+
+
 def passkey_sign_in(conn, claims: dict, current: str = "") -> tuple[Principal, str]:
     """Sign in with the email Cloudflare Access verified (a passkey, on kk6gpv.net). The account is the one with that
     email; a new email gets a new account that waits for an owner's approval, as a new Microsoft account does.
@@ -298,12 +335,7 @@ def passkey_sign_in(conn, claims: dict, current: str = "") -> tuple[Principal, s
     if current and current != existing and current != DEMO_ID:
         other = conn.execute("select tenant_id from access_account where id = %s", (current,)).fetchone()
         if other and other["tenant_id"] != cf_access.TENANT and (existing is None or _unapproved(conn, existing)):
-            if existing:
-                conn.execute("delete from access_account where id = %s", (existing,))
-                event(conn, ACTOR_PREFIX + existing, "account_merged", into=ACTOR_PREFIX + current)
-            conn.execute("update access_account set tenant_id = %s, object_id = %s where id = %s",
-                         (cf_access.TENANT, email, current))
-            event(conn, ACTOR_PREFIX + current, "passkey_linked", email=email)
+            _link_passkey(conn, current, email, existing)
             linked = current
     account_id = linked or existing
     if account_id is None:
