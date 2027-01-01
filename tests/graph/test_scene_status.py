@@ -8,6 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from fuzer.api import app
+from fuzer.core import clock
 from fuzer.graph import queries, scene
 from fuzer.ops import at_risk, status_now
 
@@ -48,8 +49,11 @@ def test_open_work_carries_its_highest_band_as_homes_hotspots_band_it(ocant):
             assert v["work_band"] is None
 
 
-def test_the_counts_match_each_assets_status_card(ocant):
-    _conn, s, st = ocant
+def test_the_counts_match_each_assets_status_card(ocant, monkeypatch):
+    conn, s, _st = ocant
+    now = clock.now()  # one minute for both reads: an alarm can begin or end between two
+    monkeypatch.setattr(clock, "now", lambda: now)
+    st = status_now.status(conn, [i["id"] for i in s["items"]])
     client = TestClient(app)
     work = [i for i, v in st["status"].items() if v["open_work"]]
     ringing = [i for i, v in st["status"].items() if v["alarms"]][:3]
