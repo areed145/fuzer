@@ -10935,6 +10935,7 @@ test("A planner works a schedule on an interactive Gantt board: drags an activit
     await page.mouse.down();
     const [tx, ty] = await centre(to);
     await page.mouse.move(tx, ty, { steps: 6 });
+    await page.mouse.move(...(await centre(to)));  // where it is now, if the board moved meanwhile
   };
   // A planner reaches a schedule from Plan's Schedules page.
   await page.goto(`${url}/#/plan`);
@@ -10978,6 +10979,7 @@ test("A planner works a schedule on an interactive Gantt board: drags an activit
   await page.getByRole("button", { name: "Close" }).click();
   // Select an activity and drag the dot after it onto another: that one now follows it.
   await page.getByRole("button", { name: /^A0020 / }).click();
+  await page.getByRole("heading", { name: /A0020 / }).waitFor();  // its panel opens beside the board, which moves the board
   await dragTo(page.locator(".gb-link"), page.getByRole("button", { name: /^A0050 / }));
   await page.getByText("Drop on the activity that follows A0020").waitFor();
   await page.mouse.up();
@@ -13913,7 +13915,7 @@ test("Settings > Logs follows the service log and filters it to errors", async (
   await page.getByText("WARNING: slow tick").waitFor();
   await page.getByRole("button", { name: "Errors", exact: true }).click();
   await page.waitForFunction(() => !document.querySelector("main")?.textContent?.includes("slow tick"));
-  assert.match(await page.locator("main").innerText(), /ValueError: bad close-out/);
+  await page.getByText("ValueError: bad close-out").waitFor();  // both are gone while it loads
   assert.equal(asked.at(-1), "error");
   if (process.env.FUZER_SHOTS) {
     await page.screenshot({ path: `${process.env.FUZER_SHOTS}/logs-desktop.png`, fullPage: true });
