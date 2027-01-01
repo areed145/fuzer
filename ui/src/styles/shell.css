@@ -272,3 +272,7 @@ main[data-width="reading"] { max-width: 1200px; }
   background: var(--panel, var(--bg)); color: var(--muted); font-size: 0.8125rem; box-shadow: 0 2px 8px rgb(0 0 0 / 0.12);
   pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 900px) { .kept-notice { bottom: calc(68px + env(safe-area-inset-bottom)); z-index: 1102; } }
+/* In another site's page (FUZER_FRAMED_BY), which has the menu: the page alone. Doubled, to outrank ios.css and the phone rules. */
+:root.framed.framed .app { grid-template-columns: minmax(0, 1fr); background: none; }
+:root.framed.framed :is(.sidebar, .topbar, .bottombar, .scrim) { display: none; }
+:root.framed.framed .app > main { padding-bottom: 20px; }

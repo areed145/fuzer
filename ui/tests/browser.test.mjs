@@ -171,7 +171,8 @@ test("Wave 1 Downtime rankings fit mobile and recover a failed ranking read", as
     for (const name of ["By equipment", "By equipment class", "By reason"]) {
       const heading = page.getByRole("heading", { name, exact: true });
       await heading.scrollIntoViewIfNeeded();
-      const box = await heading.boundingBox();
+      if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/framed-${width}.png` });
+    const box = await heading.boundingBox();
       assert.ok(box.x >= 0 && box.x + box.width <= width);
     }
     await page.getByText("Oil lost (bbl)", { exact: true }).first().waitFor();
@@ -858,7 +859,8 @@ for (const [size, viewport] of [["phone", { width: 390, height: 844 }], ["deskto
     // one primary button on the card: the recommended option's
     assert.deepEqual(await card.locator(".ui-button-primary").allTextContents(), ["Dispatch now"]);
     if (size === "phone") {
-      const box = await card.getByRole("button", { name: "Dispatch now", exact: true }).boundingBox();
+      if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/framed-${width}.png` });
+    const box = await card.getByRole("button", { name: "Dispatch now", exact: true }).boundingBox();
       assert.ok(box && box.height >= 44, `tap target ${box?.height}`);
       const width = await page.evaluate(() => document.documentElement.scrollWidth);
       assert.ok(width <= 390, `no sideways scroll (${width})`);
@@ -901,6 +903,7 @@ for (const [size, viewport] of [["phone", { width: 390, height: 640 }], ["deskto
     const send = card.locator(".case-option-form").getByRole("button", { name: "Dispatch now", exact: true });
     await send.waitFor();
     await page.waitForTimeout(300);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/framed-${width}.png` });
     const box = await send.boundingBox();
     assert.ok(box && box.y + box.height <= viewport.height - 40, `clear of the bottom edge (${box?.y} + ${box?.height} of ${viewport.height})`);
     await card.getByRole("button", { name: "Choose who…" }).click();  // closed again: the one tap is back
@@ -1174,6 +1177,7 @@ for (const [size, viewport] of [["phone", { width: 390, height: 844 }], ["iPad l
     await option.getByRole("status").filter({ hasText: "Dispatching…" }).waitFor();
     const done = page.getByRole("status").filter({ hasText: "Dispatched to Kai Moana. The choice and why are on the case." });
     await done.waitFor();
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/framed-${width}.png` });
     const box = await done.boundingBox();
     assert.ok(box && box.y >= 0 && box.y + box.height <= viewport.height, `the confirmation is in view (${box?.y})`);
     assert.deepEqual(chosen, [{ by: "riley", option: "dispatch", to: "kai", ask: "Walk down PTW-30015 isolations before the valve is touched" }]);
@@ -4814,6 +4818,7 @@ for (const [name, width, height] of [["phone", 390, 844], ["desktop", 1440, 900]
     await page.goto(`${url}/#/inbox`);
     const note = page.getByRole("textbox", { name: "Note to the IOC", exact: true });
     await note.waitFor();
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/framed-${width}.png` });
     const box = await note.boundingBox();
     assert.ok(box.y + box.height <= height, `the Note to the IOC is in the first screen (top ${box.y})`);
     const firstJob = await page.locator(".field-job").first().boundingBox();
@@ -5914,7 +5919,8 @@ test("a handover's notes and acknowledge are in the first screen on a phone and 
     await ack.waitFor();
     assert.equal(await notes.inputValue(), "Compressor B on recycle overnight", "the saved notes are in the box, not said twice");
     for (const [what, el] of [["Outgoing notes", notes], ["Save notes", page.getByRole("button", { name: "Save notes" })], ["Acknowledge", ack]]) {
-      const box = await el.boundingBox();
+      if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/framed-${width}.png` });
+    const box = await el.boundingBox();
       assert.ok(box && box.y >= 0 && box.y + box.height <= viewport.height, `${what} below the first ${viewport.width} px screen: ${JSON.stringify(box)}`);
     }
     assert.equal(await page.evaluate(() => window.scrollY), 0);
@@ -6693,7 +6699,8 @@ for (const [bundle, type, job] of LOOP_JOBS) {
     assert.doesNotMatch(await card.innerText(), /\bfz-[\w-]+/, "no raw ids on the job");
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "fits 390 px");
     for (const name of ["On site", "Done"]) {
-      const box = await card.getByRole("button", { name, exact: true }).boundingBox();
+      if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/framed-${width}.png` });
+    const box = await card.getByRole("button", { name, exact: true }).boundingBox();
       assert.ok(box && box.height >= 44 && box.width >= 44, `${name} is a 44 px tap target, got ${box?.width}x${box?.height}`);
     }
   });
@@ -10900,6 +10907,7 @@ test("Ask's Gantt from a schedule on the plan draws at phone, iPad and desktop w
     await plot.waitFor();
     // a phone names the bars by code, leaving the width to the bars; wider screens add the name
     await page.locator(".figure-plot").last().getByText(w < 520 ? "A0100" : "A0100 Decouple", { exact: w < 520 }).first().waitFor();
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/framed-${width}.png` });
     const box = await page.locator(".figure-plot").last().boundingBox();
     assert.ok(box.width <= w, `the Gantt fits a ${w} px screen`);
     if (process.env.GANTT_SHOTS) await page.locator(".figure").last().screenshot({ path: `${process.env.GANTT_SHOTS}/gantt-${w}.png` });
@@ -11675,6 +11683,7 @@ for (const [size, viewport] of [["phone", { width: 390, height: 844 }], ["deskto
     // one free note, at the top of the page, before the jobs (P5.27b, #1380): the job's own note stays on its card
     assert.equal(await page.getByRole("heading", { name: "Note to the IOC" }).count(), 1);
     assert.ok((await note.boundingBox()).y < (await jobCard.boundingBox()).y, "the free note sits above the jobs");
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/framed-${width}.png` });
     const box = await note.boundingBox();
     assert.ok(box.width >= Math.min(viewport.width - 80, 600), `the note takes the card's width (${box.width})`);
     await note.fill("20-K-2300A lube oil pressure dropping, 28 psig, was 35");
@@ -12046,6 +12055,7 @@ for (const [size, viewport] of [["phone", { width: 390, height: 844 }], ["deskto
     await current.waitFor();
     assert.equal(await current.getAttribute("aria-current"), "page");
     await page.waitForTimeout(300);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/framed-${width}.png` });
     const box = await current.boundingBox();
     assert.ok(box.x >= 0 && box.x + box.width <= viewport.width, `Messages is on the screen (${box.x}, ${box.width})`);
     if (size === "desktop") for (const b of await chips.locator("a").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().right)))
@@ -12278,6 +12288,7 @@ for (const [size, viewport] of PHONE_IPAD) {
     await form.getByLabel("What it was").waitFor();
     await page.waitForTimeout(300);
     const bar = await page.locator(".topbar").boundingBox();
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/framed-${width}.png` });
     const box = await form.boundingBox();
     const field = await form.getByLabel("What it was").boundingBox();
     assert.ok(box && field && box.y >= (bar ? bar.y + bar.height : 0) - 1 && field.y + field.height <= viewport.height,
@@ -13243,6 +13254,7 @@ for (const [size, viewport] of PHONE_DESK) {
     await history.getByRole("link", { name: "40009001" }).waitFor();
     await history.getByRole("link", { name: /Planned line shutdown for C1-XV-3001/ }).waitFor();
     const windows = await card.getByRole("list", { name: "Windows" }).boundingBox();
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/framed-${width}.png` });
     const box = await history.boundingBox();
     if (size === "desktop") assert.ok(box.x > windows.x + windows.width - 1 && box.y < windows.y + windows.height, "beside the windows");
     else assert.ok(box.y >= windows.y + windows.height - 1, "under the windows on a phone");
@@ -13915,4 +13927,23 @@ test("Settings > Logs follows the service log and filters it to errors", async (
     await page.setViewportSize({ width: 390, height: 844 });
     await page.screenshot({ path: `${process.env.FUZER_SHOTS}/logs-phone.png`, fullPage: true });
   }
+});
+
+test("in another site's page Fuzer leaves out its own menu, on a desk and a phone", async () => {
+  await page.route("**/framing.html", (route) => route.fulfill({ contentType: "text/html",
+    body: `<body style="margin:0"><iframe src="/#/browse" style="border:0;width:100vw;height:100vh"></iframe>` }));
+  for (const [width, height] of [[1280, 700], [390, 700]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto(`${url}/framing.html`);
+    const fuzer = page.frameLocator("iframe");
+    await fuzer.locator("#main-content").waitFor();
+    for (const part of [".sidebar", ".topbar", ".bottombar"]) assert.equal(await fuzer.locator(part).isVisible(), false, `${part} at ${width}`);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/framed-${width}.png` });
+    const box = await fuzer.locator("#main-content").boundingBox();
+    assert.ok(box.width > width - 40, `the page has the width, ${box.width} of ${width}`);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/framed-${width}.png` });
+  }
+  await page.goto(`${url}/#/browse`);
+  await page.setViewportSize({ width: 1280, height: 700 });
+  assert.equal(await page.locator(".sidebar").isVisible(), true);
 });

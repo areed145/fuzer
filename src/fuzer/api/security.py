@@ -5,6 +5,7 @@ import functools
 import hmac
 import inspect
 import json
+import os
 import re
 import time
 from contextvars import ContextVar
@@ -478,9 +479,20 @@ class ProjectScope:
             return projects.scope(conn, name)
 
 
+def framing() -> tuple[bytes, bytes]:
+    """Who may show Fuzer in a frame: Fuzer itself, and the one origin FUZER_FRAMED_BY names."""
+    other = os.environ.get("FUZER_FRAMED_BY", "").strip().rstrip("/")
+    if not other:
+        return b"x-frame-options", b"SAMEORIGIN"
+    if not re.fullmatch(r"https?://[a-z0-9.-]+(:\d+)?", other):
+        raise access.AccessError("Set FUZER_FRAMED_BY to one origin, such as https://conn.example.net, without a path")
+    return b"content-security-policy", f"frame-ancestors 'self' {other}".encode()
+
+
 class RequestBounds:
     def __init__(self, app):
         self.app = app
+        self.framing = framing()
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
@@ -499,8 +511,7 @@ class RequestBounds:
             if message["type"] == "http.response.start":
                 headers = list(message.get("headers", []))
                 headers.extend([(b"x-content-type-options", b"nosniff"),
-                                (b"referrer-policy", b"no-referrer"),
-                                (b"x-frame-options", b"SAMEORIGIN")])
+                                (b"referrer-policy", b"no-referrer"), self.framing])
                 if not scope["path"].startswith("/assets/"):
                     headers.append((b"cache-control", b"no-store"))
                 elif HASHED_ASSET.search(scope["path"]):  # a new build gives it a new name: never ask again (#1069)
