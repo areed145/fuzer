@@ -3016,6 +3016,7 @@ test("with only a passkey, opening Fuzer goes straight through Access and back t
   // signing out stays signed out, on a page that offers the passkey and not Microsoft
   await page.getByRole("button", { name: /^Account/ }).click();
   await page.getByRole("button", { name: "Sign out" }).click();
+  await page.waitForURL(/signin=out/);  // or the next page is opened while this one still loads
   const button = page.getByRole("link", { name: "Sign in with a passkey" });
   await button.waitFor();
   assert.equal(await button.getAttribute("href"), "/auth/passkey");
@@ -5862,6 +5863,7 @@ test("a handover reads in a minute on a phone: what needs the lead first, three 
 // P5.26i (#1371): a normal shift read on a phone was nine screens, 162 lines, and its times had no day. Each section shows
 // three lines, and every time says its day.
 test("a normal shift's handover is under three phone screens and every time carries its date (P5.26i)", async () => {
+  await page.clock.setFixedTime(new Date("2026-12-30T03:00:00Z"));  // the year shows on a date of another year
   const row = { id: 10, shift_start: "2026-11-24T18:00:00Z", shift_end: "2026-11-25T06:00:00Z", state: "draft",
     status: "not acknowledged", acknowledged_by: null, acknowledged_at: null, item_id: 43, lines: 120, notes_by: "bo" };
   await page.route("**/handovers", (route) => route.fulfill({ json: [row] }));
@@ -10933,6 +10935,7 @@ test("A planner works a schedule on an interactive Gantt board: drags an activit
     await page.mouse.down();
     const [tx, ty] = await centre(to);
     await page.mouse.move(tx, ty, { steps: 6 });
+    await page.mouse.move(...(await centre(to)));  // where it is now, if the board moved meanwhile
   };
   // A planner reaches a schedule from Plan's Schedules page.
   await page.goto(`${url}/#/plan`);
@@ -10976,6 +10979,7 @@ test("A planner works a schedule on an interactive Gantt board: drags an activit
   await page.getByRole("button", { name: "Close" }).click();
   // Select an activity and drag the dot after it onto another: that one now follows it.
   await page.getByRole("button", { name: /^A0020 / }).click();
+  await page.getByRole("heading", { name: /A0020 / }).waitFor();  // its panel opens beside the board, which moves the board
   await dragTo(page.locator(".gb-link"), page.getByRole("button", { name: /^A0050 / }));
   await page.getByText("Drop on the activity that follows A0020").waitFor();
   await page.mouse.up();
@@ -11021,6 +11025,7 @@ test("A planner works a schedule on an interactive Gantt board: drags an activit
 });
 
 test("A resource owner sees demand against capacity, the overload and its cheapest move, and sets capacity for a while at phone, iPad and desktop widths (P5.18)", async () => {
+  await page.clock.setFixedTime(new Date("2026-12-30T03:00:00Z"));  // the year shows on a date of another year
   const load = JSON.parse(readFileSync(new URL("./fixtures/resource-load-ocant.json", import.meta.url)));
   const posted = [];
   load.resources.find((r) => r.code === "OPS").routine_load = { quantity: 0.4, source: "Rounds and checks", basis: "64 round checks a shift at 4 minutes each, over a 12-hour shift" };
@@ -11598,6 +11603,7 @@ for (const [size, viewport] of [["phone", { width: 390, height: 844 }], ["deskto
 // done closes as log only.
 for (const [size, viewport] of [["phone", { width: 390, height: 844 }], ["desktop", { width: 1440, height: 900 }]]) {
   test(`P5.26a a message's case leads with the message and closes as log only (${size})`, async () => {
+    await page.clock.setFixedTime(new Date("2026-12-30T03:00:00Z"));  // the year shows on a date of another year
     await page.setViewportSize(viewport);
     await page.addInitScript(() => localStorage.setItem("fuzer.reviewer", "riley"));
     const message = { id: "MSG-0013", channel: "radio", channel_label: "Radio call", sender: "PP CRO", subject: null,
@@ -13061,6 +13067,7 @@ for (const [size, viewport] of PHONE_DESK) {
 // ---- P5.31c (#1441): a Harrier outage window, its moves and its notices read one clock and one volume ---------------
 for (const [size, viewport] of PHONE_DESK) {
   test(`P5.31c an outage window, its moves and its customer notices read one clock and one volume (${size})`, async () => {
+    await page.clock.setFixedTime(new Date("2026-12-30T03:00:00Z"));  // the year shows on a date of another year
     await page.setViewportSize(viewport);
     await page.addInitScript(() => localStorage.setItem("fuzer.reviewer", "pat"));
     // plan times as the API now sends them: on the plant's clock, no offset (the clock the notices are written in)
@@ -13908,7 +13915,7 @@ test("Settings > Logs follows the service log and filters it to errors", async (
   await page.getByText("WARNING: slow tick").waitFor();
   await page.getByRole("button", { name: "Errors", exact: true }).click();
   await page.waitForFunction(() => !document.querySelector("main")?.textContent?.includes("slow tick"));
-  assert.match(await page.locator("main").innerText(), /ValueError: bad close-out/);
+  await page.getByText("ValueError: bad close-out").waitFor();  // both are gone while it loads
   assert.equal(asked.at(-1), "error");
   if (process.env.FUZER_SHOTS) {
     await page.screenshot({ path: `${process.env.FUZER_SHOTS}/logs-desktop.png`, fullPage: true });
