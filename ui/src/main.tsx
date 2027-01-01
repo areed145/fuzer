@@ -344,8 +344,6 @@ function HealthIndicator({ health, rebuildError }: { health?: JobsHealth; rebuil
   );
 }
 
-// Inside another site's page (FUZER_FRAMED_BY), that site has the menu, so Fuzer leaves its own out (shell.css).
-if (window.self !== window.top) document.documentElement.classList.add("framed");
 // Before the first render, so a cold launch of the installed app resumes on the last page (P5.14a).
 startIos();
 watchScrollers();
